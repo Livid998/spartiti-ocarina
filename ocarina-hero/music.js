@@ -1,7 +1,7 @@
 "use strict";
 
 const OcarinaHeroMusic = ((midi) => {
-  const keys = ["A", "S", "D", "F", "G"];
+  const keys = ["A", "S", "D", "F", "G", "H", "J", "K", "L", "Q", "W", "E"];
   const HIT_WINDOW = 0.18;
   const PERFECT_WINDOW = 0.085;
 
@@ -45,18 +45,41 @@ const OcarinaHeroMusic = ((midi) => {
       hold: end - start >= ticksPerBeat * 1.5 && secondsAt(end) - secondsAt(start) >= 0.4,
     }));
 
-    const pitches = [...new Set(notes.map(({ pitch }) => pitch))].sort((a, b) => a - b);
-    const lanes = keys.map((key) => ({ key, pitches: [] }));
-    const pitchLane = new Map();
-    for (const [index, pitch] of pitches.entries()) {
-      const lane = pitches.length <= lanes.length
-        ? index + Math.floor((lanes.length - pitches.length) / 2)
-        : Math.round(index * (lanes.length - 1) / (pitches.length - 1));
-      lanes[lane].pitches.push(pitch);
-      pitchLane.set(pitch, lane);
+    const low = notes.reduce((minimum, note) => Math.min(minimum, note.pitch), 127);
+    const high = notes.reduce((maximum, note) => Math.max(maximum, note.pitch), 0);
+    return { notes, duration: notes.at(-1)?.end ?? 0, low, high, bpm, variable, polyphonic };
+  }
+
+  function makeKeyboard(pitches) {
+    return [...new Set(pitches)].sort((a, b) => a - b).map((pitch, index) => ({ pitch, key: keys[index] }));
+  }
+
+  function playSections(chart) {
+    const parts = [];
+    let first = 0;
+    let pitches = new Set();
+    for (const [index, { pitch }] of chart.notes.entries()) {
+      if (!pitches.has(pitch) && pitches.size === keys.length) {
+        parts.push(chart.notes.slice(first, index));
+        first = index;
+        pitches = new Set();
+      }
+      pitches.add(pitch);
     }
-    for (const note of notes) note.lane = pitchLane.get(note.pitch);
-    return { notes, lanes, duration: notes.at(-1)?.end ?? 0, bpm, variable, polyphonic };
+    if (pitches.size) parts.push(chart.notes.slice(first));
+
+    return parts.map((part, index) => {
+      const offset = index ? part[0].start : 0;
+      const lanes = makeKeyboard(part.map(({ pitch }) => pitch));
+      const columns = new Map(lanes.map(({ pitch }, lane) => [pitch, lane]));
+      const notes = part.map((note) => ({
+        ...note,
+        start: note.start - offset,
+        end: note.end - offset,
+        lane: columns.get(note.pitch),
+      }));
+      return { notes, lanes, offset, duration: notes.at(-1).end };
+    });
   }
 
   function makeTrack(sequence, ticksPerBeat) {
@@ -198,7 +221,7 @@ const OcarinaHeroMusic = ((midi) => {
     return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
   }
 
-  return { keys, makeChart, builtInSongs, RhythmRound, formatTime };
+  return { makeChart, makeKeyboard, playSections, builtInSongs, RhythmRound, formatTime };
 })(typeof module === "object" ? require("../midi.js") : OcarinaMidi);
 
 if (typeof module === "object") module.exports = OcarinaHeroMusic;

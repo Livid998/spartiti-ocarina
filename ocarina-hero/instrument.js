@@ -1,85 +1,89 @@
 "use strict";
 
 const OcarinaHeroInstrument = (() => {
-  const attack = 0.018;
-  const strength = 0.74;
+  const ATTACK = 0.016;
+  const SETTLE = 0.11;
+  const PEAK = 0.39;
+  const BODY = 0.32;
   const active = new Set();
   let context;
-  let output;
-  let readyBank;
-  let samples;
+  let wave;
+  let latest;
 
   async function prepare() {
     const Audio = window.AudioContext ?? window.webkitAudioContext;
     if (!Audio) throw new Error("Apri la demo in un browser con supporto per l’audio.");
     if (!context) {
       context = new Audio({ latencyHint: "interactive" });
-      output = context.createDynamicsCompressor();
-      output.threshold.value = -17;
-      output.ratio.value = 3;
-      output.connect(context.destination);
+      // One rounded oscillator, with enough upper harmonics to stay clear on phone speakers.
+      const harmonics = Float32Array.of(0, 1, .128, .082, .026, .019, .008);
+      wave = context.createPeriodicWave(new Float32Array(harmonics.length), harmonics);
     }
-
-    const resumed = context.state === "running" ? Promise.resolve() : context.resume();
-    readyBank ??= Promise.all(OcarinaHeroSamples.map(async ({ pitch, loopStart, loopEnd, wave }) => {
-      const bytes = Uint8Array.from(atob(wave), (character) => character.charCodeAt(0));
-      const buffer = await context.decodeAudioData(bytes.buffer);
-      return { pitch, loopStart, loopEnd, buffer };
-    })).then((decoded) => {
-      samples = decoded;
-    }).catch((error) => {
-      readyBank = null;
-      throw error;
-    });
-
-    await Promise.all([resumed, readyBank]);
+    if (context.state !== "running") await context.resume();
   }
 
   function note(pitch, when = context.currentTime, duration) {
-    const sample = samples.reduce((best, item) =>
-      Math.abs(item.pitch - pitch) < Math.abs(best.pitch - pitch) ? item : best
-    );
-    const source = context.createBufferSource();
-    const envelope = context.createGain();
-    const start = Math.max(when, context.currentTime);
-    let releaseAt = Infinity;
-    source.buffer = sample.buffer;
-    source.playbackRate.value = 2 ** ((pitch - sample.pitch) / 12);
-    source.loop = true;
-    source.loopStart = sample.loopStart;
-    source.loopEnd = sample.loopEnd;
-    source.connect(envelope).connect(output);
-    envelope.gain.setValueAtTime(0, start);
-    envelope.gain.linearRampToValueAtTime(strength, start + attack);
+    const start = Math.max(when, context.currentTime + 0.009);
+    latest?.endAt(start);
 
-    function release(at = context.currentTime, fade = 0.085) {
-      const time = Math.max(at, context.currentTime);
-      if (time >= releaseAt) return;
-      releaseAt = time;
-      const level = strength * Math.min(1, Math.max(0, (time - start) / attack));
-      if (context.state === "running" && releaseAt >= start && typeof envelope.gain.cancelAndHoldAtTime === "function") {
-        envelope.gain.cancelAndHoldAtTime(time);
-      } else {
-        envelope.gain.cancelScheduledValues(time);
-        envelope.gain.setValueAtTime(level, time);
+    const source = context.createOscillator();
+    const envelope = context.createGain();
+    const frequency = 440 * 2 ** ((pitch - 69) / 12);
+    let end = Infinity;
+
+    source.setPeriodicWave(wave);
+    source.frequency.value = frequency;
+    source.detune.setValueAtTime(-5, start);
+    source.detune.linearRampToValueAtTime(0, start + .027);
+    source.connect(envelope).connect(context.destination);
+    envelope.gain.setValueAtTime(0, start);
+    envelope.gain.linearRampToValueAtTime(PEAK, start + ATTACK);
+    envelope.gain.linearRampToValueAtTime(BODY, start + SETTLE);
+
+    function endAt(when) {
+      const now = context.currentTime;
+      const stopAt = Math.max(now, when);
+      if (stopAt >= end) return;
+      end = stopAt;
+      if (stopAt <= start) {
+        source.stop(stopAt);
+        return;
       }
-      envelope.gain.linearRampToValueAtTime(0, time + fade);
-      source.stop(time + fade + 0.005);
+
+      const fadeAt = Math.max(now, start, stopAt - .019);
+      const gain = envelope.gain;
+      if (typeof gain.cancelAndHoldAtTime === "function") {
+        gain.cancelAndHoldAtTime(fadeAt);
+      } else {
+        const age = fadeAt - start;
+        const level = age < ATTACK ? PEAK * age / ATTACK
+          : age < SETTLE ? PEAK + (BODY - PEAK) * (age - ATTACK) / (SETTLE - ATTACK)
+          : BODY;
+        gain.cancelScheduledValues(fadeAt);
+        gain.setValueAtTime(level, fadeAt);
+      }
+      gain.linearRampToValueAtTime(0, stopAt);
+      source.stop(stopAt);
     }
 
-    active.add(release);
+    const voice = { endAt };
+    latest = voice;
+    active.add(voice);
     source.onended = () => {
-      active.delete(release);
+      if (latest === voice) latest = null;
+      active.delete(voice);
       source.disconnect();
       envelope.disconnect();
     };
     source.start(start);
-    if (duration !== undefined) release(start + Math.max(.02, duration));
-    return release;
+    if (duration !== undefined) endAt(start + Math.max(.025, duration));
+    return () => endAt(context.currentTime + .025);
   }
 
   function stop() {
-    for (const release of active) release(context.currentTime, 0.015);
+    if (!context) return;
+    for (const voice of active) voice.endAt(context.currentTime + .012);
+    latest = null;
   }
 
   return {
