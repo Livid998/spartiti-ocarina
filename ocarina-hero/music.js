@@ -77,7 +77,17 @@ const OcarinaHeroMusic = ((midi) => {
         start: note.start - offset,
         end: note.end - offset,
         lane: columns.get(note.pitch),
+        spacing: Infinity,
       }));
+      const preceding = new Map();
+      for (const note of notes) {
+        const previous = preceding.get(note.lane);
+        if (previous) {
+          note.spacing = note.start - previous.start;
+          previous.spacing = Math.min(previous.spacing, note.spacing);
+        }
+        preceding.set(note.lane, note);
+      }
       return { notes, lanes, offset, duration: notes.at(-1).end };
     });
   }

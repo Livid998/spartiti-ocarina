@@ -570,7 +570,9 @@
       if (head < -21 || head > height + 20) continue;
       const center = (note.lane + .5) * laneWidth;
       const brickWidth = laneWidth * .84;
-      const brickHeight = Math.max(21, Math.min(36, laneWidth * .35, height * .19));
+      const defaultHeight = Math.max(21, Math.min(36, laneWidth * .35, height * .19));
+      const available = note.spacing * travel / (run?.speed ?? 1) - 3;
+      const brickHeight = Math.min(defaultHeight, Math.max(1, available));
       const tint = colors[note.lane];
       if (note.hold && tail < head - 6) {
         const gradient = pen.createLinearGradient(0, tail, 0, head);
@@ -592,11 +594,14 @@
       pen.shadowBlur = 0;
       pen.strokeStyle = "#fff4d4a0";
       pen.stroke();
-      pen.font = `700 ${Math.max(10, Math.min(16, laneWidth * .21))}px system-ui, sans-serif`;
-      pen.textAlign = "center";
-      pen.textBaseline = "middle";
-      pen.fillStyle = "#232b1d";
-      pen.fillText(OcarinaMidi.noteName(note.pitch), center, head, Math.max(1, brickWidth - 4));
+      if (brickHeight >= 13) {
+        const fontSize = Math.min(16, Math.floor(brickHeight * .74), Math.max(10, laneWidth * .21));
+        pen.font = `700 ${fontSize}px system-ui, sans-serif`;
+        pen.textAlign = "center";
+        pen.textBaseline = "middle";
+        pen.fillStyle = "#232b1d";
+        pen.fillText(OcarinaMidi.noteName(note.pitch), center, head, Math.max(1, brickWidth - 4));
+      }
     }
   }
 
