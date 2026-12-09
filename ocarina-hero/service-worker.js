@@ -1,6 +1,6 @@
 "use strict";
 
-const release = "repertorio";
+const release = "repertorio-2";
 const root = new URL("./", self.location.href);
 const cachePrefix = "ocarina-hero-offline-";
 const cacheName = cachePrefix + release;

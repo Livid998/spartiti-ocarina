@@ -141,8 +141,8 @@ img { display: block; -webkit-user-drag: none; }
   background-repeat: no-repeat;
   box-shadow: inset 0 0 0 1px #fff3bd39;
 }
-[data-cover="classici"] { background-image: url("assets/covers/classici.jpg"); }
-[data-cover="tradizione"] { background-image: url("assets/covers/tradizione-e-avventura.jpg"); }
+.featured-art[data-cover="classici"], .song-symbol[data-cover="classici"] { background-image: url("assets/covers/classici.jpg"); }
+.featured-art[data-cover="tradizione"], .song-symbol[data-cover="tradizione"] { background-image: url("assets/covers/tradizione-e-avventura.jpg"); }
 .featured-art[data-cover] img, .song-symbol[data-cover]::before { display: none; }
 .cover { width: 100%; filter: drop-shadow(0 7px 5px #0b110b99); transform: rotate(-12deg); }
 .featured-copy { min-width: 0; }

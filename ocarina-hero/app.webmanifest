@@ -3,7 +3,7 @@
   "name": "Ocarina Hero",
   "short_name": "Ocarina Hero",
   "lang": "it",
-  "start_url": "./?v=repertorio#brani",
+  "start_url": "./?v=repertorio-2#brani",
   "scope": "./",
   "display": "standalone",
   "background_color": "#141e1b",
