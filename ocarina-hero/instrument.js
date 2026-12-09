@@ -3,8 +3,8 @@
 const OcarinaHeroInstrument = (() => {
   const LEVEL = 0.18;
   const active = new Set();
+  const latest = new Map();
   let context;
-  let latest;
 
   async function prepare() {
     const Audio = window.AudioContext ?? window.webkitAudioContext;
@@ -15,9 +15,9 @@ const OcarinaHeroInstrument = (() => {
     if (context.state !== "running") await context.resume();
   }
 
-  function note(pitch, when = context.currentTime, duration) {
+  function note(pitch, when = context.currentTime, duration, { volume = 1, channel = "player" } = {}) {
     const start = Math.max(when, context.currentTime + .004);
-    latest?.endAt(start);
+    latest.get(channel)?.endAt(start);
 
     const source = context.createOscillator();
     const envelope = context.createGain();
@@ -25,6 +25,7 @@ const OcarinaHeroInstrument = (() => {
     const length = duration === undefined ? Infinity : Math.max(.02, duration);
     const attack = Math.min(.025, length * .25);
     const decay = length * .9;
+    const peak = LEVEL * volume;
     let end = start + length;
 
     // Same sine tone and envelope as the MIDI converter's preview.
@@ -32,7 +33,7 @@ const OcarinaHeroInstrument = (() => {
     source.frequency.value = frequency;
     source.connect(envelope).connect(context.destination);
     envelope.gain.setValueAtTime(0, start);
-    envelope.gain.linearRampToValueAtTime(LEVEL, start + attack);
+    envelope.gain.linearRampToValueAtTime(peak, start + attack);
     if (Number.isFinite(length)) envelope.gain.linearRampToValueAtTime(0, start + decay);
 
     function endAt(when) {
@@ -51,9 +52,9 @@ const OcarinaHeroInstrument = (() => {
         gain.cancelAndHoldAtTime(fadeAt);
       } else {
         const age = fadeAt - start;
-        const level = age < attack ? LEVEL * age / attack
-          : Number.isFinite(decay) ? LEVEL * Math.max(0, (decay - age) / (decay - attack))
-          : LEVEL;
+        const level = age < attack ? peak * age / attack
+          : Number.isFinite(decay) ? peak * Math.max(0, (decay - age) / (decay - attack))
+          : peak;
         gain.cancelScheduledValues(fadeAt);
         gain.setValueAtTime(level, fadeAt);
       }
@@ -62,10 +63,10 @@ const OcarinaHeroInstrument = (() => {
     }
 
     const voice = { endAt };
-    latest = voice;
+    latest.set(channel, voice);
     active.add(voice);
     source.onended = () => {
-      if (latest === voice) latest = null;
+      if (latest.get(channel) === voice) latest.delete(channel);
       active.delete(voice);
       source.disconnect();
       envelope.disconnect();
@@ -78,7 +79,7 @@ const OcarinaHeroInstrument = (() => {
   function stop() {
     if (!context) return;
     for (const voice of active) voice.endAt(context.currentTime + .012);
-    latest = null;
+    latest.clear();
   }
 
   return {

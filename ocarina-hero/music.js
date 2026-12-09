@@ -1,6 +1,6 @@
 "use strict";
 
-const OcarinaHeroMusic = ((midi, baseScores) => {
+const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
   const keys = ["A", "S", "D", "F", "G", "H", "J", "K", "L", "Q", "W", "E"];
   const gameKeys = ["A", "S", "D", "J", "K", "L"];
   // C4–D5. Each pair uses one pad from each thumb's group.
@@ -8,9 +8,12 @@ const OcarinaHeroMusic = ((midi, baseScores) => {
     [0], [0, 3], [1], [1, 3], [2], [3], [2, 3], [4],
     [2, 4], [5], [2, 5], [1, 4], [0, 4], [1, 5], [0, 5],
   ];
-  const HIT_WINDOW = 0.18;
-  const PERFECT_WINDOW = 0.085;
-  const PAIR_WINDOW = 0.08;
+  const gameModes = {
+    facile: { label: "Facile", gap: .32, pairGap: .88, hit: .245, perfect: .12, pair: .14, release: .24, hold: .95, look: 3.1 },
+    normale: { label: "Normale", gap: .17, pairGap: .42, hit: .205, perfect: .095, pair: .10, release: .17, hold: .55, look: 2.65 },
+    esperto: { label: "Esperto", gap: .09, pairGap: 0, hit: .18, perfect: .085, pair: .08, release: .13, hold: 0, look: 2.2 },
+  };
+  const gradeLabels = { tranquillo: "Tranquillo", medio: "Medio", impegnativo: "Impegnativo" };
 
   function tempoTimeline(ticksPerBeat, tempoChanges = []) {
     const atTick = new Map([[0, 500000]]);
@@ -49,6 +52,7 @@ const OcarinaHeroMusic = ((midi, baseScores) => {
       pitch: note.pitch,
       start: secondsAt(start),
       end: secondsAt(end),
+      accent: Math.min(start % ticksPerBeat, ticksPerBeat - start % ticksPerBeat) < ticksPerBeat * .08,
       hold: end - start >= ticksPerBeat * 1.5 && secondsAt(end) - secondsAt(start) >= 0.4,
     }));
 
@@ -95,16 +99,69 @@ const OcarinaHeroMusic = ((midi, baseScores) => {
     return [...new Set(pitches)].sort((a, b) => a - b).map((pitch, index) => ({ pitch, key: keys[index] }));
   }
 
-  function makePlayChart(chart) {
-    const notes = [];
+  function foldPitch(pitch) {
+    while (pitch < 60) pitch += 12;
+    while (pitch > 74) pitch -= 12;
+    return pitch;
+  }
+
+  function estimateDifficulty({ notes }) {
+    if (notes.length < 2) return "tranquillo";
+    let first = 0;
+    const density = [];
+    let pairs = 0;
+    let rapidPairs = 0;
+    for (const [index, note] of notes.entries()) {
+      while (notes[first].start < note.start - 2) first++;
+      density.push((index - first + 1) / 2);
+      if (fingerings[foldPitch(note.pitch) - 60].length === 2) {
+        pairs++;
+        if (index && note.start - notes[index - 1].start < .35) rapidPairs++;
+      }
+    }
+    density.sort((a, b) => a - b);
+    const busy = density[Math.floor((density.length - 1) * .85)];
+    const score = busy + 1.3 * pairs / notes.length + 2.2 * rapidPairs / notes.length;
+    return score >= 5 ? "impegnativo" : score >= 3.1 ? "medio" : "tranquillo";
+  }
+
+  function thinForMode(notes, mode) {
+    const selected = [];
+    let pairAt = -Infinity;
+    for (const note of notes) {
+      const last = selected.at(-1);
+      if (last && note.start - last.start < mode.gap - .000001) {
+        const before = selected.at(-2);
+        const replace = mode !== gameModes.esperto && note.accent && !last.accent &&
+          note.pads.length === 1 && last.pads.length === 1 &&
+          before && last.start - before.end < .55 && note.start - before.start >= mode.gap;
+        if (replace) selected[selected.length - 1] = note;
+        continue;
+      }
+      if (note.pads.length === 2) {
+        if (note.start - pairAt < mode.pairGap) continue;
+        pairAt = note.start;
+      }
+      selected.push(note);
+    }
+    return selected;
+  }
+
+  function makePlayChart(chart, level = "esperto") {
+    const mode = gameModes[level] ?? gameModes.esperto;
+    const melody = chart.notes.map((note) => {
+      const pitch = foldPitch(note.pitch);
+      return { ...note, pitch, pads: fingerings[pitch - 60] };
+    });
+    let selected = thinForMode(melody, gameModes.esperto);
+    if (mode !== gameModes.esperto) selected = thinForMode(selected, gameModes.normale);
+    if (mode === gameModes.facile) selected = thinForMode(selected, mode);
+    const targets = new Set(selected);
+    const notes = selected.map((note) => ({
+      ...note, hold: note.hold && note.end - note.start >= mode.hold, spacing: Infinity,
+    }));
     const previous = [];
-    for (const note of chart.notes) {
-      // Combine very close attacks in the game chart so both thumbs have time to move.
-      if (notes.length && note.start - notes.at(-1).start < .09) continue;
-      let pitch = note.pitch;
-      while (pitch < 60) pitch += 12;
-      while (pitch > 74) pitch -= 12;
-      const playable = { ...note, pitch, pads: fingerings[pitch - 60], spacing: Infinity };
+    for (const playable of notes) {
       for (const pad of playable.pads) {
         const last = previous[pad];
         if (last) {
@@ -114,9 +171,22 @@ const OcarinaHeroMusic = ((midi, baseScores) => {
         }
         previous[pad] = playable;
       }
-      notes.push(playable);
     }
-    return { duration: chart.duration, notes };
+    return { duration: chart.duration, notes, mode, guide: melody.filter((note) => !targets.has(note)) };
+  }
+
+  function practicePhrase(chart, preferredStart = 0) {
+    if (!chart.notes.length) return chart;
+    const pivot = chart.notes.find((note) => note.start >= preferredStart) ?? chart.notes[0];
+    const from = pivot.start;
+    const until = Math.min(chart.duration, from + 26);
+    const slice = (notes) => notes.filter((note) => note.start >= from && note.start < until).map((note) => ({
+      ...note,
+      hold: note.hold && Math.min(note.end, until) - note.start >= .4,
+      start: note.start - from,
+      end: Math.min(note.end, until) - from,
+    }));
+    return { ...chart, duration: until - from, notes: slice(chart.notes), guide: slice(chart.guide) };
   }
 
   function starsFor(accuracy, coverage) {
@@ -159,8 +229,9 @@ const OcarinaHeroMusic = ((midi, baseScores) => {
   }
 
   function builtInSongs() {
-    const simpleSong = (id, title, bpm, palette, sequence, author = "Melodia tradizionale") => ({
-      id, title, author, palette, bpm,
+    const simpleSong = (id, title, bpm, palette, sequence, category = "tradizionali") => ({
+      id, title, palette, category,
+      author: category === "originali" ? "Melodia originale" : "Melodia tradizionale",
       ticksPerBeat: 96,
       tempoChanges: [{ tick: 0, microseconds: Math.round(60000000 / bpm) }],
       parts: [makeTrack(sequence, 96)],
@@ -172,28 +243,69 @@ const OcarinaHeroMusic = ((midi, baseScores) => {
     const lights = [[67, .5], [69, .5], 74, [71, .5], [67, .5], 69,
       71, [72, .5], [71, .5], 74, [76, .5], [74, .5]];
     const storm = [62, [69, .5], [65, .5], 64, [67, .5], [69, .5], 72, 67];
+    const bridge = [62, [65, .5], [67, .5], 69, [67, .5], [65, .5], 64, 62, [60, 2]];
+    const lantern = [60, [64, 2], 67, 69, [67, 2], 64, 65, [62, 2], 60, [62, 3]];
+    const ruins = [[62, .5], [65, .5], [69, 1.5], [68, .5], 65, [67, .5], [65, .5], 62, [60, 2]];
+    const ring = [67, [67, .5], [69, .5], 69, 67, [64, 2], 67, 69, [67, .5], [64, 1.5]];
+    const farewell = [[55, 1], [60, 1.5], [60, .5], 60, 64, [62, 1.5], [60, .5], 62, 64,
+      [60, 1.5], [60, .5], 64, 67, [69, 3], 69, [67, 1.5], [64, .5], 64, 60, [62, 2], [60, 1]];
     return [
-      simpleSong("lucciole", "Sentiero delle lucciole", 112, "verde", [
-        ...lights, 76, [74, .5], [72, .5], 71, 74, [72, .5], [69, .5], [67, 2], [null, 1],
-        ...lights, 72, 76, [74, .5], [71, .5], 69, [71, .5], [69, .5], [67, 3],
-      ], "Melodia originale"),
-      simpleSong("pioggia", "Pioggia sulle torri", 110, "blu", [
-        ...storm, 74, [72, .5], [69, .5], 67, [65, .5], [64, .5], [62, 2],
-        ...storm, [76, .5], [74, .5], 72, 69, [65, .5], [64, .5], [62, 2],
-      ], "Melodia originale"),
-      ...baseScores,
       simpleSong("martino", "Fra Martino", 100, "menta", [
         ...bellMotif, ...bellMotif, 64, 65, [67, 2], 64, 65, [67, 2],
         ...bellRun, ...bellRun, 60, 55, [60, 2], 60, 55, [60, 2],
       ]),
+      ...baseScores.map((item) => ({ ...item, category: "classica" })),
+      ...repertoire,
       simpleSong("stellina", "Brilla, brilla, stellina", 94, "pesca", [
         ...starStart, ...starMiddle, ...starMiddle, ...starStart,
       ]),
+      simpleSong("girotondo", "Giro giro tondo", 96, "pesca", [
+        ...ring, 67, [69, .5], [67, .5], 71, 71, 67, 65, 64, 60, [60, 2], [null, 1],
+        ...ring, 67, [69, .5], [67, .5], 71, 71, 67, 65, 64, 60, [60, 2],
+      ]),
+      {
+        ...simpleSong("auld-lang-syne", "Auld Lang Syne", 91, "lilla", [
+          ...farewell, [null, 1],
+          69, [67, 1.5], [64, .5], 64, 60, [62, 1.5], [60, .5], 62, 69,
+          [67, 1.5], [64, .5], 64, 67, [69, 3], 72,
+          [67, 1.5], [64, .5], 64, 60, [62, 2], [60, 3],
+        ]),
+        author: "Tradizionale scozzese",
+        source: "https://hymnary.org/tune/auld_lang_syne",
+        attribution: "Hymnary · Melodia tradizionale di pubblico dominio",
+      },
+      simpleSong("lucciole", "Sentiero delle lucciole", 112, "verde", [
+        ...lights, 76, [74, .5], [72, .5], 71, 74, [72, .5], [69, .5], [67, 2], [null, 1],
+        ...lights, 72, 76, [74, .5], [71, .5], 69, [71, .5], [69, .5], [67, 3],
+      ], "originali"),
+      simpleSong("pioggia", "Pioggia sulle torri", 110, "blu", [
+        ...storm, 74, [72, .5], [69, .5], 67, [65, .5], [64, .5], [62, 2],
+        ...storm, [76, .5], [74, .5], 72, 69, [65, .5], [64, .5], [62, 2],
+      ], "originali"),
+      simpleSong("ponte-rame", "Il ponte di rame", 104, "pesca", [
+        ...bridge, 62, 67, [69, .5], [71, .5], [72, 2], 71, 67, 65, [62, 2], [null, 1],
+        [65, .5], [67, .5], 69, 72, 71, [69, 1.5], [65, .5], [67, 2],
+        67, 65, 64, [67, .5], [64, .5], 62, 60, [62, 2], [null, 1],
+        ...bridge, [62, .5], [65, .5], 67, [69, 1.5], [67, .5], 65, 64, 62, [60, 3],
+      ], "originali"),
+      simpleSong("lanterna-lago", "Lanterna sul lago", 82, "menta", [
+        ...lantern, 60, [64, 2], 67, 69, [67, 2], 64, 65, [64, 2], 62, [60, 3],
+        64, [69, 2], 67, 64, [65, 2], 60, 62, [67, 2], 65, [64, 3],
+        69, [67, 2], 64, 67, [64, 2], 60, 65, [62, 2], 60, [62, 2], [null, 1],
+        ...lantern.slice(0, -1), [60, 3],
+      ], "originali"),
+      simpleSong("vento-rovine", "Vento tra le rovine", 110, "lilla", [
+        ...ruins, [62, .5], [65, .5], [69, 1.5], [72, .5], 71, 69, 67, [69, 2], [null, 1],
+        [65, .5], [69, .5], [74, 1.5], [72, .5], [71, .5], [69, .5], 65, 64, [65, .5], [67, .5], 69, [72, 2],
+        74, [72, .5], [69, .5], [68, .5], [69, .5], 65, [67, .5], [65, .5], [62, 2], [null, .5],
+        ...ruins, 65, [67, .5], [65, .5], 64, [62, 3],
+      ], "originali"),
     ];
   }
 
   class RhythmRound {
     constructor(chart, speed) {
+      this.mode = chart.mode ?? gameModes.esperto;
       this.notes = chart.notes.map((note) => ({
         ...note, start: note.start / speed, end: note.end / speed, status: "waiting",
       }));
@@ -230,7 +342,7 @@ const OcarinaHeroMusic = ((midi, baseScores) => {
     }
 
     advance(time) {
-      while (this.cursor < this.notes.length && time > this.notes[this.cursor].start + HIT_WINDOW) {
+      while (this.cursor < this.notes.length && time > this.notes[this.cursor].start + this.mode.hit) {
         const note = this.notes[this.cursor++];
         if (note.status === "waiting") this.judge(note, "miss", time);
       }
@@ -250,10 +362,10 @@ const OcarinaHeroMusic = ((midi, baseScores) => {
 
     closest(pad, time) {
       let target;
-      let distance = HIT_WINDOW;
+      let distance = this.mode.hit;
       for (let index = this.cursor; index < this.notes.length; index++) {
         const note = this.notes[index];
-        if (note.start > time + HIT_WINDOW) break;
+        if (note.start > time + this.mode.hit) break;
         const offset = Math.abs(note.start - time);
         if (note.pads.includes(pad) && note.status === "waiting" && offset < distance) {
           target = note;
@@ -268,7 +380,7 @@ const OcarinaHeroMusic = ((midi, baseScores) => {
       this.advance(time);
       const touch = { time, used: false };
       this.pressed.set(pad, touch);
-      if (time < -HIT_WINDOW) return null;
+      if (time < -this.mode.hit) return null;
 
       const suspended = [...this.suspended].find((note) => note.pads.includes(pad));
       if (suspended) {
@@ -282,7 +394,7 @@ const OcarinaHeroMusic = ((midi, baseScores) => {
       // Finish the pair the player just started, even when the next note is close.
       const pair = [...this.pressed.values()].find((other) =>
         !other.used && other.target?.status === "waiting" && other.target.pads.includes(pad) &&
-        time - other.time <= PAIR_WINDOW && Math.abs(time - other.target.start) < HIT_WINDOW);
+        time - other.time <= this.mode.pair && Math.abs(time - other.target.start) < this.mode.hit);
       const target = pair?.target ?? this.closest(pad, time);
 
       if (!target) {
@@ -293,15 +405,16 @@ const OcarinaHeroMusic = ((midi, baseScores) => {
       }
 
       if (target.pads.length === 2) {
-        const partner = this.pressed.get(target.pads.find((lane) => lane !== pad));
-        if (!partner || (!partner.used && time - partner.time > PAIR_WINDOW)) {
+        const otherPad = target.pads.find((lane) => lane !== pad);
+        const partner = this.pressed.get(otherPad);
+        if (!partner || (!partner.used && time - partner.time > this.mode.pair)) {
           touch.target = target;
-          this.last = { rating: "pair", time, pads: target.pads };
+          this.last = { rating: "pair", time, pads: [otherPad] };
           return null;
         }
       }
       for (const lane of target.pads) this.pressed.get(lane).used = true;
-      const rating = Math.abs(time - target.start) <= PERFECT_WINDOW ? "perfect" : "good";
+      const rating = Math.abs(time - target.start) <= this.mode.perfect ? "perfect" : "good";
       if (target.hold) {
         target.status = "held";
         target.rating = rating;
@@ -319,7 +432,7 @@ const OcarinaHeroMusic = ((midi, baseScores) => {
       for (const note of this.held) {
         if (!note.pads.includes(pad)) continue;
         this.held.delete(note);
-        const tolerance = Math.min(0.13, (note.end - note.start) * 0.18);
+        const tolerance = Math.min(this.mode.release, (note.end - note.start) * this.mode.release / .72);
         this.judge(note, time >= note.end - tolerance ? note.rating : "short", time);
       }
     }
@@ -338,10 +451,12 @@ const OcarinaHeroMusic = ((midi, baseScores) => {
     return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
   }
 
-  return { makeChart, monophonicTrack, arrangeTrack, makeKeyboard, makePlayChart, gameKeys, starsFor, makeTrack, validScore, builtInSongs, RhythmRound, formatTime };
+  return { makeChart, monophonicTrack, arrangeTrack, makeKeyboard, makePlayChart, practicePhrase,
+    estimateDifficulty, gradeLabels, gameModes, gameKeys, starsFor, makeTrack, validScore, builtInSongs, RhythmRound, formatTime };
 })(
   typeof module === "object" ? require("../midi.js") : OcarinaMidi,
-  typeof module === "object" ? require("./base-scores.js") : OcarinaHeroBaseScores
+  typeof module === "object" ? require("./base-scores.js") : OcarinaHeroBaseScores,
+  typeof module === "object" ? require("./repertoire.js") : OcarinaHeroRepertoire
 );
 
 if (typeof module === "object") module.exports = OcarinaHeroMusic;

@@ -95,6 +95,7 @@ const OcarinaHeroBaseScores = [
       },
       {
         "label": "Finale integrale della Nona",
+        "practiceFrom": 409,
         "source": "https://musescore.com/openscore/scores/5733014",
         "attribution": "OpenScore · Hansen Wu · CC0 1.0 · riduzione per ocarina",
         "license": "https://creativecommons.org/publicdomain/zero/1.0/",

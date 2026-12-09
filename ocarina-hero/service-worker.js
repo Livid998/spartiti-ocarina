@@ -1,6 +1,6 @@
 "use strict";
 
-const release = "due-pollici";
+const release = "repertorio";
 const root = new URL("./", self.location.href);
 const cachePrefix = "ocarina-hero-offline-";
 const cacheName = cachePrefix + release;
@@ -12,17 +12,20 @@ const images = [
 const assets = new Set([
   "app.webmanifest?v=" + release,
   "style.css?v=" + release,
-  "score-link.js?v=" + release,
+  "score-link.js?v=due-pollici",
   "score-qr.js?v=qr-offline",
   "game.js?v=" + release,
   "vendor/qrcode-generator.js?v=2.0.4",
   "vendor/jsQR.js?v=1.4.0",
   "../midi.js?v=hero",
   "base-scores.js?v=" + release,
+  "repertoire.js?v=" + release,
   "music.js?v=" + release,
-  "instrument.js?v=midi",
+  "instrument.js?v=" + release,
   "editor.js?v=spartiti",
   "assets/ocarina-rame.png",
+  "assets/covers/classici.jpg",
+  "assets/covers/tradizione-e-avventura.jpg",
   "assets/instrument-serif.woff2",
   ...images.map((name) => "assets/icons/" + name + ".png"),
 ].map((asset) => new URL(asset, root).href));
