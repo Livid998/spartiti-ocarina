@@ -194,19 +194,21 @@ const OcarinaMidi = (() => {
     const actions = [];
     let pitch = 60;
     let steps = 4;
+    let previousRest = false;
     for (const [index, event] of events.entries()) {
-      if (event.pitch === null) throw new Error("La prova vocale richiede tre note consecutive.");
       if (index > 0) {
         actions.push("plus");
-        if (!calibration.copyPitch) pitch = 60;
+        if (!calibration.copyPitch || previousRest) pitch = 60;
         if (!calibration.copyLength) steps = 4;
       }
 
-      const pitchChange = event.pitch - pitch;
+      previousRest = event.pitch === null;
+      const pitchChange = previousRest ? 0 : event.pitch - pitch;
       const lengthChange = event.steps - steps;
       actions.push(...Array(Math.abs(pitchChange)).fill(pitchChange > 0 ? "raise" : "lower"));
       actions.push(...Array(Math.abs(lengthChange)).fill(lengthChange > 0 ? "longer" : "shorter"));
-      pitch = event.pitch;
+      if (previousRest) actions.push("pause");
+      else pitch = event.pitch;
       steps = event.steps;
     }
     return actions;

@@ -4,8 +4,17 @@ const byId = (id) => document.getElementById(id);
 const { readMidi, toMelody, noteName, voicePlan, demoMidi } = OcarinaMidi;
 const number = new Intl.NumberFormat("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const speech = window.speechSynthesis;
+const editorCommands = {
+  plus: "Tap Aggiungi",
+  raise: "Tap Alza",
+  lower: "Tap Abbassa",
+  shorter: "Tap Accorcia",
+  longer: "Tap Allunga",
+  pause: "Tap Pausa",
+};
+const clipNames = new Map(Object.values(editorCommands).map((text) => [text.toLowerCase(), text.slice(4).toLowerCase()]));
 const voiceRecordings = new Map();
-const canRecord = Boolean(navigator.mediaDevices?.getUserMedia && window.MediaRecorder && window.AudioContext);
+const canRecord = Boolean(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
 let title = "";
 let midi;
 let events = [];
@@ -14,7 +23,8 @@ let listening;
 let speaking = false;
 let voiceRun = 0;
 let nextCommand;
-let voiceAudio;
+let voiceMedia;
+let voiceObjectUrl;
 let capture;
 
 function command(steps) {
@@ -171,25 +181,20 @@ function exportCsv() {
 }
 
 function currentVoicePlan() {
-  const phrase = events.slice(0, 3);
-  const playable = phrase.length === 3 && phrase.every(({ pitch, steps }) =>
-    pitch !== null && pitch >= 48 && pitch <= 84 && steps <= 16
+  const phrase = events.slice(0, Number(byId("voice-limit").value));
+  const playable = phrase.length && phrase.every(({ pitch, steps }) =>
+    (pitch === null || (pitch >= 48 && pitch <= 84)) && steps <= 16
   );
   const needsLengthCalibration = phrase.some(({ steps }) => steps !== 4);
   byId("new-length").disabled = !needsLengthCalibration;
   const plus = byId("plus").value.trim();
   const calibrated = plus && byId("new-pitch").value &&
     (!needsLengthCalibration || byId("new-length").value);
-  if (!playable) return { message: "La prova richiede tre note consecutive nell’estensione da Do3 a Do6 e di durata fino a 4 s." };
+  if (!phrase.length) return { message: "Carica una traccia con almeno una nota." };
+  if (!playable) return { message: "La prova vocale usa l’estensione da Do3 a Do6 e durate fino a 4 s." };
   if (!calibrated) return { message: "Completa le impostazioni dei comandi per questa sequenza." };
 
-  const words = {
-    plus,
-    raise: "Tap Alza",
-    lower: "Tap Abbassa",
-    shorter: "Tap Accorcia",
-    longer: "Tap Allunga",
-  };
+  const words = { ...editorCommands, plus };
   const commands = voicePlan(phrase, {
     copyPitch: byId("new-pitch").value === "copy",
     copyLength: byId("new-length").value === "copy",
@@ -197,21 +202,31 @@ function currentVoicePlan() {
   return { commands, target: phrase.map(({ pitch }) => noteName(pitch)).join(" · ") };
 }
 
+function canPlayCommand(mode, command) {
+  if (mode === "synthetic") return Boolean(speech);
+  if (mode === "recorded") return voiceRecordings.has(command);
+  return clipNames.has(command.toLowerCase());
+}
+
 function refreshVoiceButtons() {
   const { commands, target, message } = currentVoicePlan();
-  const recorded = byId("voice-source").value === "recorded";
+  const mode = byId("voice-source").value;
+  const recorded = mode === "recorded";
+  const testCommand = byId("test-command").value;
   const busy = speaking || Boolean(capture);
-  const canPlay = recorded ? canRecord : Boolean(speech);
-  const ready = commands && (!recorded || commands.every((command) => voiceRecordings.has(command)));
+  const ready = commands?.every((command) => canPlayCommand(mode, command));
   const preview = byId("voice-preview");
-  preview.textContent = message ?? `Sequenza attesa: ${target}.`;
-  byId("run-voice").disabled = busy || !canPlay || !ready;
-  byId("test-voice").disabled = busy || !canPlay || (recorded && !voiceRecordings.has("Tap Alza"));
+  preview.textContent = message ?? `${commands.length} comandi · Sequenza attesa: ${target}.`;
+  if (commands && !ready && !recorded && mode !== "synthetic") {
+    preview.textContent = "Per un comando personalizzato, usa la tua registrazione o la voce del browser.";
+  }
+  byId("run-voice").disabled = busy || !ready;
+  byId("test-voice").disabled = busy || !canPlayCommand(mode, testCommand);
   byId("stop-voice").disabled = !speaking;
-  byId("voice-source").disabled = busy;
+  for (const id of ["voice-source", "voice-limit", "command-gap", "test-command"]) byId(id).disabled = busy;
   byId("voice-recordings").hidden = !recorded;
   if (recorded) {
-    renderRecordings([...new Set(["Tap Alza", ...(commands ?? [])])]);
+    renderRecordings([...new Set([testCommand, ...(commands ?? [])])]);
     if (!canRecord) byId("recording-status").textContent = "Apri la pagina HTTPS in un browser con accesso al microfono.";
   }
 }
@@ -291,9 +306,15 @@ function stopSpeaking(message) {
   voiceRun++;
   clearTimeout(nextCommand);
   speaking = false;
-  if (voiceAudio) {
-    voiceAudio.close().catch(() => {});
-    voiceAudio = null;
+  if (voiceMedia) {
+    voiceMedia.onended = null;
+    voiceMedia.onerror = null;
+    voiceMedia.pause();
+    voiceMedia.removeAttribute("src");
+    voiceMedia.load();
+    voiceMedia = null;
+    if (voiceObjectUrl) URL.revokeObjectURL(voiceObjectUrl);
+    voiceObjectUrl = null;
   } else {
     speech?.cancel();
   }
@@ -301,78 +322,55 @@ function stopSpeaking(message) {
   refreshVoiceButtons();
 }
 
-function speakCommands(commands, completion) {
+function playCommands(commands, completion) {
   stopListening();
-  const voice = speech.getVoices().find((item) => item.lang.toLowerCase().startsWith("it") && item.localService);
+  const mode = byId("voice-source").value;
+  const delay = Number(byId("command-gap").value);
+  const generated = mode === "sara" || mode === "nicola";
+  const media = mode === "synthetic" ? null : new Audio();
+  const voice = media ? null : speech.getVoices().find((item) => item.lang.toLowerCase().startsWith("it") && item.localService);
   const run = ++voiceRun;
+  voiceMedia = media;
   speaking = true;
   refreshVoiceButtons();
 
-  function speak(index) {
+  function play(index) {
     if (run !== voiceRun) return;
     if (index >= commands.length) {
       stopSpeaking(completion);
       return;
     }
-    const utterance = new SpeechSynthesisUtterance(commands[index]);
-    utterance.lang = "it-IT";
-    if (voice) utterance.voice = voice;
-    utterance.rate = 0.9;
-    byId("voice-status").textContent = `${index + 1}/${commands.length} · ${commands[index]}`;
-    utterance.onend = () => {
-      if (run === voiceRun) nextCommand = setTimeout(() => speak(index + 1), 900);
-    };
-    utterance.onerror = () => {
-      if (run === voiceRun) stopSpeaking("La voce italiana non è disponibile o non ha risposto.");
-    };
-    speech.speak(utterance);
-  }
-
-  speak(0);
-}
-
-async function playRecordings(commands, completion) {
-  stopListening();
-  const audio = new AudioContext();
-  const run = ++voiceRun;
-  voiceAudio = audio;
-  speaking = true;
-  refreshVoiceButtons();
-  byId("voice-status").textContent = "Apertura delle registrazioni…";
-
-  try {
-    await audio.resume();
-    const buffers = new Map(await Promise.all([...new Set(commands)].map(async (command) => {
-      const data = await voiceRecordings.get(command).arrayBuffer();
-      return [command, await audio.decodeAudioData(data)];
-    })));
-
-    function play(index) {
+    const command = commands[index];
+    const next = () => {
       if (run !== voiceRun) return;
-      if (index >= commands.length) {
-        stopSpeaking(completion);
-        return;
+      if (index === commands.length - 1) stopSpeaking(completion);
+      else nextCommand = setTimeout(() => play(index + 1), delay);
+    };
+    const failed = () => {
+      if (run === voiceRun) stopSpeaking(`Il browser non ha potuto riprodurre «${command}».`);
+    };
+    byId("voice-status").textContent = `${index + 1}/${commands.length} · ${command}`;
+    if (media) {
+      if (!generated) {
+        if (voiceObjectUrl) URL.revokeObjectURL(voiceObjectUrl);
+        voiceObjectUrl = URL.createObjectURL(voiceRecordings.get(command));
       }
-      const command = commands[index];
-      const clip = audio.createBufferSource();
-      clip.buffer = buffers.get(command);
-      clip.connect(audio.destination);
-      clip.onended = () => {
-        if (run === voiceRun) nextCommand = setTimeout(() => play(index + 1), 1100);
-      };
-      byId("voice-status").textContent = `${index + 1}/${commands.length} · ${command}`;
-      clip.start();
+      media.onended = next;
+      media.onerror = failed;
+      media.src = generated ? `voice/${mode}-${clipNames.get(command.toLowerCase())}.wav` : voiceObjectUrl;
+      media.play().catch(failed);
+    } else {
+      const utterance = new SpeechSynthesisUtterance(command);
+      utterance.lang = "it-IT";
+      if (voice) utterance.voice = voice;
+      utterance.rate = 0.9;
+      utterance.onend = next;
+      utterance.onerror = failed;
+      speech.speak(utterance);
     }
-
-    play(0);
-  } catch {
-    if (run === voiceRun) stopSpeaking("Il browser non ha potuto riprodurre le registrazioni. Prova a registrare di nuovo.");
   }
-}
 
-function playCommands(commands, completion) {
-  if (byId("voice-source").value === "recorded") playRecordings(commands, completion);
-  else speakCommands(commands, completion);
+  play(0);
 }
 
 byId("demo").addEventListener("click", loadDemo);
@@ -391,13 +389,18 @@ byId("file").addEventListener("change", async (event) => {
 });
 for (const id of ["track", "beat", "transpose"]) byId(id).addEventListener("change", refresh);
 for (const id of ["plus", "new-pitch", "new-length"]) byId(id).addEventListener("input", refreshVoiceButtons);
-byId("voice-source").addEventListener("change", () => {
-  byId("voice-status").textContent = "";
-  refreshVoiceButtons();
-});
+for (const id of ["voice-source", "voice-limit", "test-command"]) {
+  byId(id).addEventListener("change", () => {
+    byId("voice-status").textContent = "";
+    refreshVoiceButtons();
+  });
+}
 byId("listen").addEventListener("click", listen);
 byId("export").addEventListener("click", exportCsv);
-byId("test-voice").addEventListener("click", () => playCommands(["Tap Alza"], "Verifica che il Do sia diventato Do♯."));
+byId("test-voice").addEventListener("click", () => {
+  const command = byId("test-command").value;
+  playCommands([command], "Verifica la modifica su iPhone. Per la sequenza, riparti da un solo Do.");
+});
 byId("stop-voice").addEventListener("click", () => stopSpeaking("Prova interrotta."));
 byId("run-voice").addEventListener("click", () => {
   const { commands, target } = currentVoicePlan();

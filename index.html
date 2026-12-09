@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Spartiti per ocarina</title>
-  <link rel="stylesheet" href="style.css?v=voce">
-  <script src="midi.js" defer></script>
-  <script src="app.js?v=voce" defer></script>
+  <link rel="stylesheet" href="style.css?v=comandi">
+  <script src="midi.js?v=comandi" defer></script>
+  <script src="app.js?v=comandi" defer></script>
 </head>
 <body>
   <main>
@@ -74,25 +74,54 @@
       <details class="panel voice">
         <summary>Prova su iPhone</summary>
         <p>Attiva <strong>Controllo vocale</strong> su iPhone e apri un nuovo spartito di prova con un solo Do centrale selezionato, della durata di 1 s. Avvicina il telefono agli altoparlanti del PC.</p>
-        <div class="voice-source">
-          <label for="voice-source">Voce dei comandi</label>
-          <select id="voice-source">
-            <option value="recorded" selected>La tua voce</option>
-            <option value="synthetic">Voce sintetica del computer</option>
-          </select>
+        <div class="voice-fields">
+          <div>
+            <label for="voice-source">Voce dei comandi</label>
+            <select id="voice-source">
+              <option value="sara" selected>Sara · voce generata</option>
+              <option value="nicola">Nicola · voce generata</option>
+              <option value="recorded">La tua voce</option>
+              <option value="synthetic">Voce del browser</option>
+            </select>
+          </div>
+          <div>
+            <label for="voice-limit">Sequenza di prova</label>
+            <select id="voice-limit">
+              <option value="3" selected>Prime tre note o pause</option>
+              <option value="15">Fino a quindici note o pause</option>
+            </select>
+          </div>
+          <div>
+            <label for="command-gap">Attesa tra comandi</label>
+            <select id="command-gap">
+              <option value="1100">1,1 s</option>
+              <option value="1800" selected>1,8 s</option>
+              <option value="2600">2,6 s</option>
+            </select>
+          </div>
         </div>
-        <div id="voice-recordings">
+        <div id="voice-recordings" hidden>
           <p>Registra le frasi al microfono del computer prima di aprire lo spartito di prova sull’iPhone. Le registrazioni restano in questa scheda.</p>
           <div id="recording-controls" class="voice-check"></div>
           <p id="recording-status" class="hint" role="status"></p>
         </div>
-        <div class="voice-check">
-          <button id="test-voice" type="button">Prova «Tap Alza»</button>
-          <span class="hint">Se il Do diventa Do♯, riportalo al Do prima della prova completa.</span>
+        <div class="voice-check command-check">
+          <div>
+            <label for="test-command">Comando singolo</label>
+            <select id="test-command">
+              <option value="Tap Alza">Alza</option>
+              <option value="Tap Abbassa">Abbassa</option>
+              <option value="Tap Aggiungi">Aggiungi</option>
+              <option value="Tap Accorcia">Accorcia</option>
+              <option value="Tap Allunga">Allunga</option>
+              <option value="Tap Pausa">Pausa</option>
+            </select>
+          </div>
+          <button id="test-voice" type="button">Riproduci comando</button>
         </div>
 
         <div class="voice-check">
-          <button id="run-voice" type="button" disabled>Inserisci le prime tre note</button>
+          <button id="run-voice" type="button" disabled>Inserisci sequenza di prova</button>
           <button id="stop-voice" type="button" disabled>Interrompi</button>
           <span id="voice-status" class="hint" role="status"></span>
         </div>
@@ -114,8 +143,7 @@
             <div>
               <label for="new-length">Durata di ogni nuova nota</label>
               <select id="new-length">
-                <option value="">Da verificare</option>
-                <option value="reset">1,00 s</option>
+                <option value="reset" selected>1,00 s</option>
                 <option value="copy">Durata della precedente</option>
               </select>
             </div>

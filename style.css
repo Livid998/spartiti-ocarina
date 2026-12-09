@@ -57,7 +57,7 @@ tr.rest td { color: var(--muted); }
 .voice p:not(.hint) { margin-top: 10px; max-width: 72ch; line-height: 1.5; }
 .voice-check { margin-top: 12px; gap: 10px; }
 .voice-check .hint { margin-top: 0; }
-.voice-source { max-width: 20rem; }
+.command-check { align-items: flex-end; }
 .voice-settings { margin-top: 14px; }
 .voice-settings summary { font-size: .875rem; }
 .voice-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
