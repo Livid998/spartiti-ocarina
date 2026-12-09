@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Spartiti per ocarina</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="midi.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Spartiti per ocarina</h1>
+      <p>Converti una traccia MIDI in note e durate per l’editor di Zelda Notes.</p>
+    </header>
+
+    <div class="workspace">
+      <section class="panel source" aria-labelledby="source-title">
+        <h2 id="source-title">Brano</h2>
+        <div class="source-actions">
+          <label class="button primary file-button">
+            Apri MIDI
+            <input id="file" type="file" accept=".mid,.midi,audio/midi,audio/x-midi">
+          </label>
+          <button id="demo" type="button">Carica Inno alla gioia</button>
+        </div>
+        <p id="file-status" class="message" role="status"></p>
+
+        <label for="track">Traccia melodica</label>
+        <select id="track"></select>
+        <div class="two-col">
+          <div>
+            <label for="beat">Semiminima</label>
+            <select id="beat">
+              <option value="2">0,50 s</option>
+              <option value="3">0,75 s</option>
+              <option value="4" selected>1,00 s</option>
+              <option value="5">1,25 s</option>
+              <option value="6">1,50 s</option>
+              <option value="8">2,00 s</option>
+            </select>
+          </div>
+          <div>
+            <label for="transpose">Tonalità (semitoni)</label>
+            <input id="transpose" type="number" min="-24" max="24" step="1" value="0">
+          </div>
+        </div>
+        <p class="hint">Le durate nell’editor avanzano a passi di 0,25 s.</p>
+      </section>
+
+      <section class="panel result" aria-labelledby="score-title">
+        <div class="score-header">
+          <div>
+            <h2 id="score-title">Sequenza</h2>
+            <p id="summary" class="hint" role="status"></p>
+          </div>
+          <div class="score-actions">
+            <button type="button" id="listen" title="Anteprima dei primi 30 secondi" disabled>Ascolta</button>
+            <button type="button" id="export" disabled>Scarica CSV</button>
+          </div>
+        </div>
+        <p id="conversion-status" class="message" role="status" hidden></p>
+        <div class="table-wrap" tabindex="0" aria-label="Note della sequenza">
+          <table>
+            <thead>
+              <tr><th scope="col">N.</th><th scope="col">Nota</th><th scope="col">Durata</th><th scope="col">Comando</th></tr>
+            </thead>
+            <tbody id="sequence"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <details class="panel voice">
+        <summary>Prova su iPhone</summary>
+        <p>Attiva <strong>Controllo vocale</strong> su iPhone e apri un nuovo spartito di prova con un solo Do centrale selezionato, della durata di 1 s. Avvicina il telefono agli altoparlanti del PC.</p>
+        <div class="voice-check">
+          <button id="test-voice" type="button">Pronuncia «Tap Alza»</button>
+          <span class="hint">Verifica che il Do diventi Do♯. Poi torna al Do.</span>
+        </div>
+
+        <div class="voice-check">
+          <button id="run-voice" type="button" disabled>Inserisci le prime tre note</button>
+          <button id="stop-voice" type="button" disabled>Interrompi</button>
+          <span id="voice-status" class="hint" role="status"></span>
+        </div>
+        <p id="voice-preview" class="hint"></p>
+        <details class="voice-settings">
+          <summary>Impostazioni dei comandi</summary>
+          <div class="voice-fields">
+            <div>
+              <label for="plus">Comando per il pulsante +</label>
+              <input id="plus" type="text" value="Tap Aggiungi" maxlength="70" autocomplete="off">
+            </div>
+            <div>
+              <label for="new-pitch">Altezza di ogni nuova nota</label>
+              <select id="new-pitch">
+                <option value="reset">Do centrale</option>
+                <option value="copy" selected>Altezza della precedente</option>
+              </select>
+            </div>
+            <div>
+              <label for="new-length">Durata di ogni nuova nota</label>
+              <select id="new-length">
+                <option value="">Da verificare</option>
+                <option value="reset">1,00 s</option>
+                <option value="copy">Durata della precedente</option>
+              </select>
+            </div>
+          </div>
+        </details>
+      </details>
+    </div>
+  </main>
+</body>
+</html>
