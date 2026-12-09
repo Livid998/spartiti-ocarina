@@ -1,11 +1,12 @@
 "use strict";
 
 (() => {
-  const { makeChart, makeKeyboard, playSections, validScore, builtInSongs, RhythmRound, formatTime } = OcarinaHeroMusic;
+  const { makeChart, monophonicTrack, arrangeTrack, makeKeyboard, playSections, validScore, builtInSongs, RhythmRound, formatTime } = OcarinaHeroMusic;
   const instrument = OcarinaHeroInstrument;
   const $ = (id) => document.getElementById(id);
   const screens = ["brani", "editor", "catalogo", "ascolta", "suona", "gioca"];
-  const build = Number(document.querySelector('meta[name="ocarina-build"]').content);
+  const release = document.querySelector('meta[name="ocarina-build"]');
+  const build = Number(release.content);
   const catalogEntries = new Map(
     [...document.querySelectorAll(".catalog-list a[data-midi]")].map((link) => [
       link.dataset.midi.normalize("NFC").toLowerCase(),
@@ -17,14 +18,17 @@
     "#d7b4a1", "#b6c8df", "#e7d99d", "#a8cfbc", "#e1b8c5", "#c3c4e5"];
   const ratings = { perfect: "Perfetto", good: "Bene", hold: "Tieni premuto", short: "Troppo corta", miss: "Mancata", extra: "Fuori tempo" };
   const freeLanes = makeKeyboard([60, 62, 64, 65, 67, 69, 71, 72]);
-  const localSongs = readLibrary();
-  const library = [...builtInSongs(), ...localSongs];
+  const presets = builtInSongs();
+  let storedSongs = readLibrary() ?? [];
+  const sessionSongs = new Map();
+  const library = [...presets, ...storedSongs];
   const inputs = new Map();
   const selectedTracks = new Map();
   const gameField = makeSurface("lanes");
   const listenField = makeSurface("listen-roll");
   let screen;
   let song;
+  let activeTrack;
   let chart;
   let listenPitches = [];
   let sections = [];
@@ -48,10 +52,10 @@
   function readLibrary() {
     try {
       const saved = JSON.parse(localStorage.getItem(libraryKey) ?? "[]");
-      if (!Array.isArray(saved)) return [];
+      if (!Array.isArray(saved)) return null;
       return saved.filter((item) => validScore(item) && /^(midi|score|edit)-/.test(item.id));
     } catch {
-      return [];
+      return null;
     }
   }
 
@@ -94,13 +98,15 @@
     if (item === song) return;
     song = item;
     const track = $("track");
-    track.replaceChildren(...song.parts.map(({ label }, index) => new Option(label, index)));
-    const preferred = song.preferredTrack;
-    const defaultTrack = Number.isInteger(preferred) && song.parts[preferred] ? preferred
-      : Math.max(0, song.parts.findIndex(({ label }) => /melodia|melody|lead|canto/i.test(label)));
-    track.value = String(selectedTracks.get(song.id) ?? defaultTrack);
-    $("track-control").hidden = song.parts.length < 2;
+    const options = song.parts.map(({ label }, index) => new Option(label, index));
+    const multiTrack = song.parts.length > 1;
+    if (multiTrack) options.unshift(new Option("Melodia da più tracce", "arrangement"));
+    track.replaceChildren(...options);
+    track.value = selectedTracks.get(song.id) ?? (multiTrack ? "arrangement" : "0");
+    if (track.selectedIndex < 0) track.selectedIndex = 0;
+    $("track-control").hidden = !multiTrack;
     $("edit-score").hidden = !song.id.startsWith("edit-");
+    $("delete-score").hidden = presets.includes(song);
     for (const id of ["feature-title", "listen-title", "game-title"]) write(id, song.title);
     for (const id of ["feature-author", "listen-author"]) write(id, song.author);
     chooseTrack();
@@ -108,9 +114,13 @@
   }
 
   function chooseTrack() {
-    const index = Number($("track").value);
-    selectedTracks.set(song.id, index);
-    chart = makeChart(song.parts[index], song.ticksPerBeat, song.tempoChanges);
+    const choice = $("track").value;
+    selectedTracks.set(song.id, choice);
+    const preferred = song.preferredTrack;
+    const primary = Number.isInteger(preferred) && song.parts[preferred] ? preferred
+      : Math.max(0, song.parts.findIndex(({ label }) => /melodia|melody|lead|canto|solo/i.test(label)));
+    activeTrack = choice === "arrangement" ? arrangeTrack(song.parts, primary, song.ticksPerBeat) : song.parts[Number(choice)];
+    chart = makeChart(activeTrack, song.ticksPerBeat, song.tempoChanges);
     listenPitches = [...new Set(chart.notes.map(({ pitch }) => pitch))].sort((a, b) => b - a);
     sections = playSections(chart);
     const tempo = chart.variable ? "Tempo variabile" : `${Math.round(chart.bpm)} BPM`;
@@ -137,19 +147,45 @@
     return prefix + "-" + suffix;
   }
 
-  function persistLibrary(changes) {
-    try {
-      const merged = new Map([...localSongs, ...readLibrary(), ...changes].map((item) => [item.id, item]));
-      localStorage.setItem(libraryKey, JSON.stringify([...merged.values()]));
-      return true;
-    } catch {
-      return false;
+  function syncLibrary(saved) {
+    storedSongs = saved;
+    const local = new Map(saved.map((item) => [item.id, item]));
+    for (const [id, item] of sessionSongs) local.set(id, item);
+    const previousIndex = library.indexOf(song);
+    library.splice(presets.length, library.length - presets.length, ...local.values());
+    const current = presets.includes(song) ? song : local.get(song.id);
+    if (!current) {
+      selectedTracks.delete(song.id);
+      selectSong(library[Math.min(previousIndex, library.length - 1)] ?? library[0]);
+    } else if (current !== song && JSON.stringify(current) !== JSON.stringify(song)) {
+      selectSong(current);
+    } else {
+      song = current;
+      renderLibrary();
     }
   }
 
-  function showLibraryStatus(text) {
+  function persistLibrary(changes, removedId) {
+    const latest = readLibrary() ?? storedSongs;
+    const saved = new Map(latest.map((item) => [item.id, item]));
+    for (const item of changes) saved.set(item.id, item);
+    const removed = saved.delete(removedId);
+    try {
+      if (changes.length || removed) localStorage.setItem(libraryKey, JSON.stringify([...saved.values()]));
+    } catch {
+      for (const item of changes) sessionSongs.set(item.id, item);
+      syncLibrary(latest);
+      return false;
+    }
+    for (const item of changes) sessionSongs.delete(item.id);
+    sessionSongs.delete(removedId);
+    syncLibrary([...saved.values()]);
+    return true;
+  }
+
+  function showLibraryStatus(text, isError = false) {
     const status = $("file-status");
-    status.classList.remove("is-error");
+    status.classList.toggle("is-error", isError);
     status.textContent = text;
     status.hidden = false;
     $("brani").scrollTop = 0;
@@ -187,14 +223,6 @@
 
   function saveEditorScore(draft) {
     const item = { ...draft, id: draft.id ?? localId("edit") };
-    const localIndex = localSongs.findIndex(({ id }) => id === item.id);
-    if (localIndex < 0) {
-      localSongs.push(item);
-      library.push(item);
-    } else {
-      localSongs[localIndex] = item;
-      library[library.findIndex(({ id }) => id === item.id)] = item;
-    }
     const saved = persistLibrary([item]);
     selectSong(item);
     showLibraryStatus(saved ? "Spartito salvato nella libreria." : "Spartito disponibile per questa sessione.");
@@ -252,8 +280,6 @@
       return;
     }
 
-    library.push(...added);
-    localSongs.push(...added);
     const saved = persistLibrary(added);
     selectSong(added[0]);
     const count = added.length === 1 ? "Spartito aggiunto" : `${added.length} spartiti aggiunti`;
@@ -268,29 +294,25 @@
     try {
       const item = await OcarinaHeroScoreLink.readLink(encoded);
       if (token !== importToken) return;
-      const existing = localSongs.find(({ id }) => id === item.id);
+      const existing = library.find(({ id }) => id === item.id);
       if (existing) {
         selectSong(existing);
         showLibraryStatus(existing.title + " è già nella libreria.");
         return;
       }
-      library.push(item);
-      localSongs.push(item);
       const saved = persistLibrary([item]);
       selectSong(item);
       showLibraryStatus(saved ? item.title + " aggiunto alla libreria." : item.title + " disponibile per questa sessione.");
     } catch (error) {
       if (token !== importToken) return;
-      const status = $("file-status");
-      status.classList.add("is-error");
-      status.textContent = error.message || "Impossibile aprire lo spartito dal link.";
+      showLibraryStatus(error.message || "Impossibile aprire lo spartito dal link.", true);
     }
   }
 
   function route() {
     let requested = location.hash.slice(1);
-    if (requested.startsWith("spartito=")) {
-      const scoreLink = requested.slice("spartito=".length);
+    const scoreLink = OcarinaHeroScoreLink.payloadFromHash(location.hash);
+    if (scoreLink !== null) {
       history.replaceState(history.state, "", "#brani");
       requested = "brani";
       importLinkedScore(scoreLink);
@@ -795,6 +817,27 @@
   });
   $("new-score").addEventListener("click", () => editor.load());
   $("edit-score").addEventListener("click", () => editor.load(song));
+  const deleteDialog = $("delete-dialog");
+  let pendingDelete;
+  $("delete-score").addEventListener("click", () => {
+    pendingDelete = song;
+    write("delete-description", "«" + song.title + "» verrà rimosso dalla libreria di questo dispositivo.");
+    deleteDialog.showModal();
+  });
+  $("delete-form").addEventListener("submit", (event) => {
+    if (event.submitter?.value !== "delete") return;
+    event.preventDefault();
+    const { id, title } = pendingDelete;
+    const removed = persistLibrary([], id);
+    if (removed) selectedTracks.delete(id);
+    deleteDialog.close();
+    showLibraryStatus(removed ? "«" + title + "» eliminato dalla libreria." : "Impossibile eliminare lo spartito.", !removed);
+  });
+  OcarinaHeroScoreQR.wire({
+    getShareScore: () => ({ ...song, preferredTrack: undefined, parts: [monophonicTrack(activeTrack)] }),
+    shareAddress: new URL("./?v=" + release.dataset.version, location.href),
+    onScan: importLinkedScore,
+  });
   $("track").addEventListener("change", chooseTrack);
   $("section-select").addEventListener("change", (event) => chooseSection(Number(event.target.value)));
   $("game-speed").addEventListener("change", () => { reset(); refresh(); });
@@ -835,13 +878,9 @@
   });
   window.addEventListener("pageshow", checkVersion);
   window.addEventListener("storage", (event) => {
-    if (event.key !== libraryKey) return;
-    const known = new Set(localSongs.map(({ id }) => id));
-    const added = readLibrary().filter(({ id }) => !known.has(id));
-    if (!added.length) return;
-    localSongs.push(...added);
-    library.push(...added);
-    renderLibrary();
+    if (event.key !== libraryKey && event.key !== null) return;
+    const saved = readLibrary();
+    if (saved) syncLibrary(saved);
   });
 
   selectSong(library[0]);

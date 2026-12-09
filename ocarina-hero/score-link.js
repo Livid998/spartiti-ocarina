@@ -3,6 +3,7 @@
 const OcarinaHeroScoreLink = (({ validScore }) => {
   const maxScoreBytes = 5 * 1024 * 1024;
   const maxLinkCharacters = 65536;
+  const fragment = "#spartito=";
 
   function writeNumber(bytes, number) {
     while (number > 127) {
@@ -32,6 +33,24 @@ const OcarinaHeroScoreLink = (({ validScore }) => {
       previousEnd = end;
     }
     return Uint8Array.from(bytes);
+  }
+
+  async function createLink(score, address) {
+    if (typeof CompressionStream !== "function") throw new Error("Per creare un QR serve un browser aggiornato.");
+    const bytes = encodeScore(score);
+    if (bytes.length > maxScoreBytes) throw new Error("Lo spartito supera i 5 MB.");
+    const gzip = new Blob([bytes]).stream().pipeThrough(new CompressionStream("gzip"));
+    const compressed = new Uint8Array(await new Response(gzip).arrayBuffer());
+    const encoded = btoa(Array.from(compressed, (byte) => String.fromCharCode(byte)).join(""))
+      .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    if (encoded.length > maxLinkCharacters) throw new Error("Lo spartito è troppo lungo per un QR.");
+    const url = new URL(address);
+    url.hash = fragment + encoded;
+    return url.href;
+  }
+
+  function payloadFromHash(hash) {
+    return hash.startsWith(fragment) ? hash.slice(fragment.length) : null;
   }
 
   function decodeScore(bytes, id) {
@@ -98,7 +117,7 @@ const OcarinaHeroScoreLink = (({ validScore }) => {
     return decodeScore(bytes, "score-link-" + fingerprint);
   }
 
-  return { encodeScore, readLink };
+  return { encodeScore, createLink, readLink, payloadFromHash };
 })(typeof module === "object" ? require("./music.js") : OcarinaHeroMusic);
 
 if (typeof module === "object") module.exports = OcarinaHeroScoreLink;

@@ -51,6 +51,39 @@ const OcarinaHeroMusic = ((midi, baseScores) => {
     return { notes, duration, low, high, bpm, variable, polyphonic };
   }
 
+  function monophonicTrack(track) {
+    const { intervals } = midi.melodyIntervals(track.notes);
+    const notes = intervals.filter(({ note }) => note).map(({ note, start, end }) => ({ pitch: note.pitch, start, end }));
+    return { label: "Melodia", notes, endTick: track.endTick ?? intervals.at(-1)?.end };
+  }
+
+  function arrangeTrack(parts, primaryIndex, ticksPerBeat) {
+    const primary = monophonicTrack(parts[primaryIndex]);
+    const backing = monophonicTrack({ notes: parts.flatMap((part, index) => index === primaryIndex ? [] : part.notes) });
+    const endTick = parts.reduce((end, part) => Math.max(end, part.endTick ?? 0), Math.max(primary.endTick, backing.endTick ?? 0));
+    const notes = [];
+    let cursor = 0;
+    let previousEnd = 0;
+
+    function fillRest(start, end) {
+      // Keep short rests in the lead and use the other instruments in longer gaps.
+      if (end - start < ticksPerBeat) return;
+      while (backing.notes[cursor]?.end <= start) cursor++;
+      for (let index = cursor; backing.notes[index]?.start < end; index++) {
+        const note = backing.notes[index];
+        notes.push({ pitch: note.pitch, start: Math.max(start, note.start), end: Math.min(end, note.end) });
+      }
+    }
+
+    for (const note of primary.notes) {
+      fillRest(previousEnd, note.start);
+      notes.push(note);
+      previousEnd = note.end;
+    }
+    fillRest(previousEnd, endTick);
+    return { label: "Melodia da più tracce", notes, endTick };
+  }
+
   function makeKeyboard(pitches) {
     return [...new Set(pitches)].sort((a, b) => a - b).map((pitch, index) => ({ pitch, key: keys[index] }));
   }
@@ -247,7 +280,7 @@ const OcarinaHeroMusic = ((midi, baseScores) => {
     return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
   }
 
-  return { makeChart, makeKeyboard, playSections, makeTrack, validScore, builtInSongs, RhythmRound, formatTime };
+  return { makeChart, monophonicTrack, arrangeTrack, makeKeyboard, playSections, makeTrack, validScore, builtInSongs, RhythmRound, formatTime };
 })(
   typeof module === "object" ? require("../midi.js") : OcarinaMidi,
   typeof module === "object" ? require("./base-scores.js") : OcarinaHeroBaseScores

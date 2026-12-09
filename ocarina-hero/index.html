@@ -5,21 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Suona l’ocarina e segui le note a tempo.">
   <meta name="theme-color" content="#141e1b">
-  <meta name="ocarina-build" content="1">
+  <meta name="ocarina-build" content="2" data-version="qr-offline">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Ocarina Hero</title>
-  <link rel="manifest" href="app.webmanifest?v=collegamenti">
+  <link rel="manifest" href="app.webmanifest?v=qr-offline">
   <link rel="apple-touch-icon" href="assets/icons/app-180.png">
   <link rel="icon" href="assets/icons/app-192.png">
-  <link rel="stylesheet" href="style.css?v=collegamenti">
+  <link rel="stylesheet" href="style.css?v=qr-offline">
   <script src="../midi.js?v=hero" defer></script>
   <script src="base-scores.js?v=spartiti" defer></script>
-  <script src="music.js?v=spartiti" defer></script>
+  <script src="music.js?v=qr-offline" defer></script>
   <script src="instrument.js?v=midi" defer></script>
   <script src="editor.js?v=spartiti" defer></script>
-  <script src="score-link.js?v=collegamenti" defer></script>
-  <script src="game.js?v=collegamenti" defer></script>
+  <script src="score-link.js?v=qr-offline" defer></script>
+  <script src="vendor/qrcode-generator.js?v=2.0.4" defer></script>
+  <script src="vendor/jsQR.js?v=1.4.0" defer></script>
+  <script src="score-qr.js?v=qr-offline" defer></script>
+  <script src="game.js?v=qr-offline" defer></script>
 </head>
 <body data-screen="brani">
   <div class="app-shell">
@@ -59,14 +62,23 @@
             </div>
           </div>
         </div>
-        <a id="edit-score" href="#editor" class="button secondary" hidden>Modifica spartito</a>
-        <label id="track-control" class="select-control" hidden>
-          <span class="sr-only">Traccia MIDI</span>
-          <select id="track"></select>
-        </label>
+        <div class="score-tools">
+          <label id="track-control" class="select-control" hidden>
+            <span class="sr-only">Traccia MIDI</span>
+            <select id="track"></select>
+          </label>
+          <div class="actions">
+            <a id="edit-score" href="#editor" class="button secondary" hidden>Modifica</a>
+            <button type="button" class="button secondary" id="show-score-qr">Mostra QR</button>
+            <button type="button" class="button secondary" id="delete-score" hidden>Elimina</button>
+          </div>
+        </div>
         <div class="library-tools">
           <h2 class="library-heading">Libreria</h2>
-          <a class="button secondary" href="#catalogo"><img src="assets/icons/library.png" alt="" draggable="false"> Catalogo MIDI</a>
+          <div class="actions">
+            <button type="button" class="button secondary" id="scan-score-qr">Scansiona QR</button>
+            <a class="button secondary" href="#catalogo">Catalogo MIDI</a>
+          </div>
         </div>
         <ul id="library" class="song-list"></ul>
       </section>
@@ -288,5 +300,35 @@
       <a href="#gioca"><img src="assets/icons/game.png" alt="" draggable="false"><span>Gioca</span></a>
     </nav>
   </div>
+  <dialog id="share-dialog" class="sheet" aria-labelledby="share-heading">
+    <h2 id="share-heading">Codice QR</h2>
+    <p id="share-title" class="meta"></p>
+    <img id="share-image" alt="Codice QR dello spartito" hidden>
+    <p id="share-status" class="notice" role="status"></p>
+    <div class="sheet-actions">
+      <a id="share-download" class="button primary" download hidden>Salva QR</a>
+      <a id="share-file" class="button secondary" download hidden>Salva spartito</a>
+      <form method="dialog"><button class="button secondary" autofocus>Chiudi</button></form>
+    </div>
+  </dialog>
+  <dialog id="scan-dialog" class="sheet" aria-labelledby="scan-heading">
+    <h2 id="scan-heading">Scansiona QR</h2>
+    <video id="qr-video" playsinline muted hidden></video>
+    <p id="scan-status" class="notice" role="status"></p>
+    <div class="sheet-actions">
+      <button id="use-camera" class="button primary" type="button">Fotocamera</button>
+      <button id="pick-qr-image" class="button secondary" type="button">Da immagine</button>
+      <form method="dialog"><button class="button secondary" autofocus>Chiudi</button></form>
+    </div>
+    <input id="qr-image-file" type="file" accept="image/*" hidden>
+  </dialog>
+  <dialog id="delete-dialog" class="sheet" aria-labelledby="delete-heading" aria-describedby="delete-description">
+    <h2 id="delete-heading">Eliminare lo spartito?</h2>
+    <p id="delete-description" class="meta"></p>
+    <form id="delete-form" method="dialog" class="sheet-actions">
+      <button class="button secondary" value="cancel" autofocus>Annulla</button>
+      <button class="button danger" value="delete">Elimina spartito</button>
+    </form>
+  </dialog>
 </body>
 </html>

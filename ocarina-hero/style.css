@@ -144,10 +144,11 @@ img { display: block; -webkit-user-drag: none; }
 .featured .actions .button { min-height: 44px; gap: 5px; padding-inline: 9px; border-radius: 9px; font-size: .81rem; }
 .featured .actions img { width: 16px; height: 16px; }
 #offline-ready, #file-status { margin-bottom: 10px; }
-#track-control { margin-top: 10px; }
-#edit-score { margin-top: 10px; }
+.score-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 10px; }
+.score-tools .actions { flex-wrap: wrap; }
+.score-tools .button, .library-tools .button { min-height: 44px; padding-inline: 9px; font-size: .79rem; }
 .library-tools { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 14px 0 9px; }
-.library-tools .button img { width: 16px; height: 16px; }
+.library-tools .actions { flex-wrap: wrap; justify-content: flex-end; }
 .library-heading { font-size: .86rem; font-weight: 660; color: #d4d8c8; }
 .song-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; list-style: none; margin: 0; padding: 0; }
 .song-card {
@@ -186,6 +187,28 @@ img { display: block; -webkit-user-drag: none; }
 .song-symbol img { width: 31px; height: 31px; }
 .song-description { min-width: 0; padding-inline: 3px; }
 .song-description strong, .song-description small { display: block; overflow: hidden; text-overflow: ellipsis; }
+
+.sheet {
+  box-sizing: border-box;
+  width: min(420px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: clamp(14px, 4vw, 22px);
+  color: var(--paper);
+  background: #20332d;
+  border: 1px solid #827253;
+  border-radius: 17px;
+}
+.sheet::backdrop { background: #08100de0; }
+.sheet h2 { font: 400 2rem/1 "Instrument Serif", Georgia, serif; }
+.sheet p { margin-top: 8px; overflow-wrap: anywhere; }
+.sheet-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 14px; }
+.sheet-actions .button { min-height: 44px; }
+.sheet img, .sheet video { display: block; margin: 12px auto 0; border-radius: 6px; }
+.sheet img { width: auto; height: auto; max-width: 100%; max-height: 63dvh; image-rendering: pixelated; }
+.sheet video { width: 100%; max-height: 52dvh; object-fit: contain; background: #0b130f; }
+.button.danger { background: #783d35; color: var(--paper); border-color: #b66858; }
+.button.danger:hover:enabled { background: #91483d; }
 .song-description strong { font-weight: 660; font-size: .87rem; line-height: 1.2; overflow-wrap: anywhere; }
 .song-description small { margin-top: 4px; color: var(--muted); font-size: .72rem; white-space: nowrap; }
 

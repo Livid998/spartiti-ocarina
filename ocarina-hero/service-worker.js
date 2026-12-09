@@ -1,6 +1,6 @@
 "use strict";
 
-const release = "collegamenti";
+const release = "qr-offline";
 const root = new URL("./", self.location.href);
 const cachePrefix = "ocarina-hero-offline-";
 const cacheName = cachePrefix + release;
@@ -13,10 +13,13 @@ const assets = new Set([
   "app.webmanifest?v=" + release,
   "style.css?v=" + release,
   "score-link.js?v=" + release,
+  "score-qr.js?v=" + release,
   "game.js?v=" + release,
+  "vendor/qrcode-generator.js?v=2.0.4",
+  "vendor/jsQR.js?v=1.4.0",
   "../midi.js?v=hero",
   "base-scores.js?v=spartiti",
-  "music.js?v=spartiti",
+  "music.js?v=" + release,
   "instrument.js?v=midi",
   "editor.js?v=spartiti",
   "assets/ocarina-rame.png",
@@ -43,10 +46,12 @@ async function activateOffline() {
 
 async function openPage(request) {
   try {
-    return await fetch(request);
+    const page = await fetch(request);
+    if (page.ok) return page;
   } catch {
-    return (await caches.open(cacheName)).match(shell).then((response) => response ?? Response.error());
+    // A cached copy also works when GitHub Pages is unreachable.
   }
+  return (await (await caches.open(cacheName)).match(shell)) ?? Response.error();
 }
 
 async function openAsset(request) {
