@@ -1,6 +1,6 @@
 "use strict";
 
-const OcarinaHeroMusic = ((midi) => {
+const OcarinaHeroMusic = ((midi, baseScores) => {
   const keys = ["A", "S", "D", "F", "G", "H", "J", "K", "L", "Q", "W", "E"];
   const HIT_WINDOW = 0.18;
   const PERFECT_WINDOW = 0.085;
@@ -47,7 +47,8 @@ const OcarinaHeroMusic = ((midi) => {
 
     const low = notes.reduce((minimum, note) => Math.min(minimum, note.pitch), 127);
     const high = notes.reduce((maximum, note) => Math.max(maximum, note.pitch), 0);
-    return { notes, duration: notes.at(-1)?.end ?? 0, low, high, bpm, variable, polyphonic };
+    const duration = Math.max(notes.at(-1)?.end ?? 0, secondsAt(track.endTick ?? 0));
+    return { notes, duration, low, high, bpm, variable, polyphonic };
   }
 
   function makeKeyboard(pitches) {
@@ -88,7 +89,8 @@ const OcarinaHeroMusic = ((midi) => {
         }
         preceding.set(note.lane, note);
       }
-      return { notes, lanes, offset, duration: notes.at(-1).end };
+      const duration = index === parts.length - 1 ? chart.duration - offset : notes.at(-1).end;
+      return { notes, lanes, offset, duration };
     });
   }
 
@@ -97,22 +99,30 @@ const OcarinaHeroMusic = ((midi) => {
     const notes = [];
     for (const entry of sequence) {
       const [pitch, beats] = Array.isArray(entry) ? entry : [entry, 1];
-      const end = start + beats * ticksPerBeat;
+      const end = start + Math.round(beats * ticksPerBeat);
       if (pitch !== null) notes.push({ pitch, start, end });
       start = end;
     }
-    return { label: "Melodia", notes };
+    return { label: "Melodia", notes, endTick: start };
+  }
+
+  function validScore(item) {
+    return typeof item?.id === "string" && item.id.length > 0 &&
+      typeof item.title === "string" && item.title.trim().length > 0 && typeof item.author === "string" &&
+      (item.palette === undefined || typeof item.palette === "string") &&
+      Number.isInteger(item.ticksPerBeat) && item.ticksPerBeat > 0 &&
+      Array.isArray(item.tempoChanges) && item.tempoChanges.every((tempo) =>
+        Number.isInteger(tempo?.tick) && tempo.tick >= 0 &&
+        Number.isInteger(tempo.microseconds) && tempo.microseconds > 0) &&
+      Array.isArray(item.parts) && item.parts.length > 0 && item.parts.every((part) =>
+        typeof part?.label === "string" && Array.isArray(part.notes) && part.notes.length > 0 &&
+        (part.endTick === undefined || (Number.isFinite(part.endTick) && part.endTick > 0)) &&
+        part.notes.every((note) => Number.isInteger(note?.pitch) && note.pitch >= 0 && note.pitch <= 127 &&
+          Number.isFinite(note.start) && note.start >= 0 && Number.isFinite(note.end) && note.end > note.start &&
+          (part.endTick === undefined || note.end <= part.endTick)));
   }
 
   function builtInSongs() {
-    const demo = midi.readMidi(midi.demoMidi());
-    const first = demo.parts[0].notes;
-    const offset = first.at(-1).end;
-    const second = first.map((note, index) => ({
-      pitch: index >= 12 ? note.pitch - 2 : note.pitch,
-      start: note.start + offset,
-      end: note.end + offset,
-    }));
     const simpleSong = (id, title, bpm, palette, sequence, author = "Melodia tradizionale") => ({
       id, title, author, palette, bpm,
       ticksPerBeat: 96,
@@ -135,12 +145,7 @@ const OcarinaHeroMusic = ((midi) => {
         ...storm, 74, [72, .5], [69, .5], 67, [65, .5], [64, .5], [62, 2],
         ...storm, [76, .5], [74, .5], 72, 69, [65, .5], [64, .5], [62, 2],
       ], "Melodia originale"),
-      {
-        id: "inno", title: "Inno alla gioia", author: "Ludwig van Beethoven", palette: "lilla", bpm: 96,
-        ticksPerBeat: demo.ticksPerBeat,
-        tempoChanges: [{ tick: 0, microseconds: 625000 }],
-        parts: [{ label: "Melodia", notes: [...first, ...second] }],
-      },
+      ...baseScores,
       simpleSong("martino", "Fra Martino", 100, "menta", [
         ...bellMotif, ...bellMotif, 64, 65, [67, 2], 64, 65, [67, 2],
         ...bellRun, ...bellRun, 60, 55, [60, 2], 60, 55, [60, 2],
@@ -242,7 +247,10 @@ const OcarinaHeroMusic = ((midi) => {
     return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
   }
 
-  return { makeChart, makeKeyboard, playSections, builtInSongs, RhythmRound, formatTime };
-})(typeof module === "object" ? require("../midi.js") : OcarinaMidi);
+  return { makeChart, makeKeyboard, playSections, makeTrack, validScore, builtInSongs, RhythmRound, formatTime };
+})(
+  typeof module === "object" ? require("../midi.js") : OcarinaMidi,
+  typeof module === "object" ? require("./base-scores.js") : OcarinaHeroBaseScores
+);
 
 if (typeof module === "object") module.exports = OcarinaHeroMusic;

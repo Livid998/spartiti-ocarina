@@ -1,10 +1,10 @@
 "use strict";
 
 (() => {
-  const { makeChart, makeKeyboard, playSections, builtInSongs, RhythmRound, formatTime } = OcarinaHeroMusic;
+  const { makeChart, makeKeyboard, playSections, validScore, builtInSongs, RhythmRound, formatTime } = OcarinaHeroMusic;
   const instrument = OcarinaHeroInstrument;
   const $ = (id) => document.getElementById(id);
-  const screens = ["brani", "catalogo", "ascolta", "suona", "gioca"];
+  const screens = ["brani", "editor", "catalogo", "ascolta", "suona", "gioca"];
   const catalogEntries = new Map(
     [...document.querySelectorAll(".catalog-list a[data-midi]")].map((link) => [
       link.dataset.midi.normalize("NFC").toLowerCase(),
@@ -36,6 +36,7 @@
   let frame = 0;
   let gamePads = [];
   const freePads = makePads("suona", freeLanes, $("free-pads"));
+  const editor = OcarinaHeroEditor({ onSave: saveEditorScore, onPreview: previewEditorNote });
 
   function write(id, text) {
     const node = $(id);
@@ -46,17 +47,7 @@
     try {
       const saved = JSON.parse(localStorage.getItem(libraryKey) ?? "[]");
       if (!Array.isArray(saved)) return [];
-      return saved.filter((item) =>
-        typeof item?.id === "string" && item.id.startsWith("midi-") &&
-        typeof item.title === "string" && typeof item.author === "string" &&
-        Number.isInteger(item.ticksPerBeat) && item.ticksPerBeat > 0 &&
-        Array.isArray(item.tempoChanges) && item.tempoChanges.every((tempo) =>
-          Number.isInteger(tempo?.tick) && tempo.tick >= 0 &&
-          Number.isInteger(tempo.microseconds) && tempo.microseconds > 0) &&
-        Array.isArray(item.parts) && item.parts.length && item.parts.every((part) =>
-          typeof part?.label === "string" && Array.isArray(part.notes) && part.notes.length &&
-          part.notes.every((note) => Number.isInteger(note?.pitch) && note.pitch >= 0 && note.pitch <= 127 &&
-            Number.isFinite(note.start) && note.start >= 0 && Number.isFinite(note.end) && note.end > note.start)));
+      return saved.filter((item) => validScore(item) && /^(midi|score|edit)-/.test(item.id));
     } catch {
       return [];
     }
@@ -107,6 +98,7 @@
       : Math.max(0, song.parts.findIndex(({ label }) => /melodia|melody|lead|canto/i.test(label)));
     track.value = String(selectedTracks.get(song.id) ?? defaultTrack);
     $("track-control").hidden = song.parts.length < 2;
+    $("edit-score").hidden = !song.id.startsWith("edit-");
     for (const id of ["feature-title", "listen-title", "game-title"]) write(id, song.title);
     for (const id of ["feature-author", "listen-author"]) write(id, song.author);
     chooseTrack();
@@ -138,7 +130,51 @@
     refresh();
   }
 
-  async function importMidi(files) {
+  function localId(prefix) {
+    const suffix = globalThis.crypto?.randomUUID?.() ?? Date.now() + "-" + Math.random().toString(36).slice(2);
+    return prefix + "-" + suffix;
+  }
+
+  function persistLibrary() {
+    try {
+      localStorage.setItem(libraryKey, JSON.stringify(localSongs));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function showLibraryStatus(text) {
+    const status = $("file-status");
+    status.classList.remove("is-error");
+    status.textContent = text;
+    status.hidden = false;
+  }
+
+  function saveEditorScore(draft) {
+    const item = { ...draft, id: draft.id ?? localId("edit") };
+    const localIndex = localSongs.findIndex(({ id }) => id === item.id);
+    if (localIndex < 0) {
+      localSongs.push(item);
+      library.push(item);
+    } else {
+      localSongs[localIndex] = item;
+      library[library.findIndex(({ id }) => id === item.id)] = item;
+    }
+    const saved = persistLibrary();
+    selectSong(item);
+    showLibraryStatus(saved ? "Spartito salvato nella libreria." : "Spartito disponibile per questa sessione.");
+    location.hash = "brani";
+    return item.id;
+  }
+
+  async function previewEditorNote(pitch) {
+    const token = runToken;
+    await instrument.prepare();
+    if (screen === "editor" && token === runToken) instrument.note(pitch, instrument.time, .42);
+  }
+
+  async function importScores(files) {
     if (!files.length) return;
     const token = ++importToken;
     const status = $("file-status");
@@ -149,13 +185,20 @@
     const errors = [];
     for (const file of files) {
       try {
-        if (file.size > 5 * 1024 * 1024) throw new Error("Scegli file MIDI fino a 5 MB.");
+        if (file.size > 5 * 1024 * 1024) throw new Error("Scegli file fino a 5 MB.");
         const data = await file.arrayBuffer();
         if (token !== importToken) return;
-        const catalog = catalogEntries.get(file.name.normalize("NFC").toLowerCase());
+        const filename = file.name.normalize("NFC").toLowerCase();
+        if (filename.endsWith(".json")) {
+          const score = JSON.parse(new TextDecoder().decode(data));
+          if (!validScore(score)) throw new Error("Il file JSON non è uno spartito Ocarina Hero valido.");
+          added.push({ ...score, id: localId("score") });
+          continue;
+        }
+        const catalog = catalogEntries.get(filename);
         const title = file.name.replace(/\.midi?$/i, "").trim() || "MIDI senza titolo";
         added.push({
-          id: "midi-" + (globalThis.crypto?.randomUUID?.() ?? Date.now() + "-" + Math.random().toString(36).slice(2)),
+          id: localId("midi"),
           title: catalog?.title ?? title,
           preferredTrack: catalog?.preferredTrack,
           author: "MIDI importato",
@@ -164,7 +207,7 @@
         });
       } catch (error) {
         if (token !== importToken) return;
-        errors.push(error.message || "Impossibile leggere il MIDI.");
+        errors.push(error instanceof SyntaxError ? "Il file JSON non è leggibile." : error.message || "Impossibile leggere lo spartito.");
       }
     }
     if (!added.length) {
@@ -177,18 +220,11 @@
 
     library.push(...added);
     localSongs.push(...added);
-    let saved = true;
-    try {
-      localStorage.setItem(libraryKey, JSON.stringify(localSongs));
-    } catch {
-      saved = false;
-    }
+    const saved = persistLibrary();
     selectSong(added[0]);
-    const count = added.length === 1 ? "MIDI aggiunto" : `${added.length} MIDI aggiunti`;
+    const count = added.length === 1 ? "Spartito aggiunto" : `${added.length} spartiti aggiunti`;
     const detail = errors.length === 1 ? " Un file non è stato letto." : errors.length ? ` ${errors.length} file non sono stati letti.` : "";
-    status.classList.remove("is-error");
-    status.textContent = `${count} ${saved ? "alla libreria." : "per questa sessione."}${detail}`;
-    status.hidden = false;
+    showLibraryStatus(`${count} ${saved ? "alla libreria." : "per questa sessione."}${detail}`);
     if (screen === "catalogo") location.hash = "brani";
   }
 
@@ -199,8 +235,8 @@
     reset();
     screen = next;
     document.body.dataset.screen = screen;
-    const tab = screen === "catalogo" ? "brani" : screen;
-    $("import-button").hidden = tab !== "brani";
+    const tab = screen === "catalogo" || screen === "editor" ? "brani" : screen;
+    $("import-button").hidden = screen !== "brani" && screen !== "catalogo";
     for (const id of screens) $(id).hidden = id !== screen;
     for (const link of document.querySelectorAll(".navigation a")) {
       if (link.hash === "#" + tab) link.setAttribute("aria-current", "page");
@@ -689,9 +725,11 @@
 
   $("import-button").addEventListener("click", () => $("midi-file").click());
   $("midi-file").addEventListener("change", (event) => {
-    importMidi([...event.target.files]);
+    importScores([...event.target.files]);
     event.target.value = "";
   });
+  $("new-score").addEventListener("click", () => editor.load());
+  $("edit-score").addEventListener("click", () => editor.load(song));
   $("track").addEventListener("change", chooseTrack);
   $("section-select").addEventListener("change", (event) => chooseSection(Number(event.target.value)));
   $("game-speed").addEventListener("change", () => { reset(); refresh(); });
