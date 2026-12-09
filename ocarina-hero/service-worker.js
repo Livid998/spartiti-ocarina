@@ -1,6 +1,6 @@
 "use strict";
 
-const release = "qr-offline";
+const release = "due-pollici";
 const root = new URL("./", self.location.href);
 const cachePrefix = "ocarina-hero-offline-";
 const cacheName = cachePrefix + release;
@@ -13,12 +13,12 @@ const assets = new Set([
   "app.webmanifest?v=" + release,
   "style.css?v=" + release,
   "score-link.js?v=" + release,
-  "score-qr.js?v=" + release,
+  "score-qr.js?v=qr-offline",
   "game.js?v=" + release,
   "vendor/qrcode-generator.js?v=2.0.4",
   "vendor/jsQR.js?v=1.4.0",
   "../midi.js?v=hero",
-  "base-scores.js?v=spartiti",
+  "base-scores.js?v=" + release,
   "music.js?v=" + release,
   "instrument.js?v=midi",
   "editor.js?v=spartiti",

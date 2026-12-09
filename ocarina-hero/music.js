@@ -2,8 +2,15 @@
 
 const OcarinaHeroMusic = ((midi, baseScores) => {
   const keys = ["A", "S", "D", "F", "G", "H", "J", "K", "L", "Q", "W", "E"];
+  const gameKeys = ["A", "S", "D", "J", "K", "L"];
+  // C4–D5. Each pair uses one pad from each thumb's group.
+  const fingerings = [
+    [0], [0, 3], [1], [1, 3], [2], [3], [2, 3], [4],
+    [2, 4], [5], [2, 5], [1, 4], [0, 4], [1, 5], [0, 5],
+  ];
   const HIT_WINDOW = 0.18;
   const PERFECT_WINDOW = 0.085;
+  const PAIR_WINDOW = 0.08;
 
   function tempoTimeline(ticksPerBeat, tempoChanges = []) {
     const atTick = new Map([[0, 500000]]);
@@ -88,43 +95,35 @@ const OcarinaHeroMusic = ((midi, baseScores) => {
     return [...new Set(pitches)].sort((a, b) => a - b).map((pitch, index) => ({ pitch, key: keys[index] }));
   }
 
-  function playSections(chart) {
-    const parts = [];
-    let first = 0;
-    let pitches = new Set();
-    for (const [index, { pitch }] of chart.notes.entries()) {
-      if (!pitches.has(pitch) && pitches.size === keys.length) {
-        parts.push(chart.notes.slice(first, index));
-        first = index;
-        pitches = new Set();
-      }
-      pitches.add(pitch);
-    }
-    if (pitches.size) parts.push(chart.notes.slice(first));
-
-    return parts.map((part, index) => {
-      const offset = index ? part[0].start : 0;
-      const lanes = makeKeyboard(part.map(({ pitch }) => pitch));
-      const columns = new Map(lanes.map(({ pitch }, lane) => [pitch, lane]));
-      const notes = part.map((note) => ({
-        ...note,
-        start: note.start - offset,
-        end: note.end - offset,
-        lane: columns.get(note.pitch),
-        spacing: Infinity,
-      }));
-      const preceding = new Map();
-      for (const note of notes) {
-        const previous = preceding.get(note.lane);
-        if (previous) {
-          note.spacing = note.start - previous.start;
-          previous.spacing = Math.min(previous.spacing, note.spacing);
+  function makePlayChart(chart) {
+    const notes = [];
+    const previous = [];
+    for (const note of chart.notes) {
+      // Combine very close attacks in the game chart so both thumbs have time to move.
+      if (notes.length && note.start - notes.at(-1).start < .09) continue;
+      let pitch = note.pitch;
+      while (pitch < 60) pitch += 12;
+      while (pitch > 74) pitch -= 12;
+      const playable = { ...note, pitch, pads: fingerings[pitch - 60], spacing: Infinity };
+      for (const pad of playable.pads) {
+        const last = previous[pad];
+        if (last) {
+          const gap = playable.start - last.start;
+          playable.spacing = Math.min(playable.spacing, gap);
+          last.spacing = Math.min(last.spacing, gap);
         }
-        preceding.set(note.lane, note);
+        previous[pad] = playable;
       }
-      const duration = index === parts.length - 1 ? chart.duration - offset : notes.at(-1).end;
-      return { notes, lanes, offset, duration };
-    });
+      notes.push(playable);
+    }
+    return { duration: chart.duration, notes };
+  }
+
+  function starsFor(accuracy, coverage) {
+    if (coverage >= 95 && accuracy >= 92) return 3;
+    if (coverage >= 80 && accuracy >= 80) return 2;
+    if (coverage >= 60 && accuracy >= 65) return 1;
+    return 0;
   }
 
   function makeTrack(sequence, ticksPerBeat) {
@@ -139,16 +138,20 @@ const OcarinaHeroMusic = ((midi, baseScores) => {
     return { label: "Melodia", notes, endTick: start };
   }
 
+  function validTiming(ticksPerBeat, tempoChanges) {
+    return Number.isInteger(ticksPerBeat) && ticksPerBeat > 0 &&
+      Array.isArray(tempoChanges) && tempoChanges.every((tempo) => Number.isInteger(tempo?.tick) &&
+        tempo.tick >= 0 && Number.isInteger(tempo.microseconds) && tempo.microseconds > 0);
+  }
+
   function validScore(item) {
     return typeof item?.id === "string" && item.id.length > 0 &&
       typeof item.title === "string" && item.title.trim().length > 0 && typeof item.author === "string" &&
       (item.palette === undefined || typeof item.palette === "string") &&
-      Number.isInteger(item.ticksPerBeat) && item.ticksPerBeat > 0 &&
-      Array.isArray(item.tempoChanges) && item.tempoChanges.every((tempo) =>
-        Number.isInteger(tempo?.tick) && tempo.tick >= 0 &&
-        Number.isInteger(tempo.microseconds) && tempo.microseconds > 0) &&
+      validTiming(item.ticksPerBeat, item.tempoChanges) &&
       Array.isArray(item.parts) && item.parts.length > 0 && item.parts.every((part) =>
         typeof part?.label === "string" && Array.isArray(part.notes) && part.notes.length > 0 &&
+        validTiming(part.ticksPerBeat ?? item.ticksPerBeat, part.tempoChanges ?? item.tempoChanges) &&
         (part.endTick === undefined || (Number.isFinite(part.endTick) && part.endTick > 0)) &&
         part.notes.every((note) => Number.isInteger(note?.pitch) && note.pitch >= 0 && note.pitch <= 127 &&
           Number.isFinite(note.start) && note.start >= 0 && Number.isFinite(note.end) && note.end > note.start &&
@@ -196,27 +199,34 @@ const OcarinaHeroMusic = ((midi, baseScores) => {
       }));
       this.duration = chart.duration / speed;
       this.cursor = 0;
-      this.holds = new Map();
+      this.held = new Set();
+      this.suspended = new Set();
+      this.grace = 0;
+      this.pressed = new Map();
       this.score = 0;
       this.combo = 0;
       this.bestCombo = 0;
-      this.judged = 0;
+      this.hits = 0;
       this.extra = 0;
       this.last = null;
     }
 
     get accuracy() {
-      return this.judged + this.extra ? this.score / (this.judged + this.extra) : null;
+      return this.hits + this.extra ? this.score / (this.hits + this.extra) : null;
+    }
+
+    get coverage() {
+      return this.notes.length ? 100 * this.hits / this.notes.length : 0;
     }
 
     judge(note, rating, time) {
       const points = rating === "perfect" ? 100 : rating === "good" ? 65 : 0;
       note.status = points ? "played" : "missed";
-      this.judged++;
+      if (points) this.hits++;
       this.score += points;
       this.combo = points ? this.combo + 1 : 0;
       this.bestCombo = Math.max(this.combo, this.bestCombo);
-      this.last = { rating, time, lane: note.lane };
+      this.last = { rating, time, pads: note.pads };
     }
 
     advance(time) {
@@ -224,54 +234,102 @@ const OcarinaHeroMusic = ((midi, baseScores) => {
         const note = this.notes[this.cursor++];
         if (note.status === "waiting") this.judge(note, "miss", time);
       }
-      for (const [input, note] of this.holds) {
+      for (const note of this.held) {
         if (time >= note.end) {
-          this.holds.delete(input);
+          this.held.delete(note);
           this.judge(note, note.rating, time);
+        }
+      }
+      for (const note of this.suspended) {
+        if (time >= note.end || time > this.grace) {
+          this.suspended.delete(note);
+          this.judge(note, time >= note.end ? note.rating : "short", time);
         }
       }
     }
 
-    press(lane, time, input) {
-      if (time < -HIT_WINDOW) return null;
-      this.advance(time);
+    closest(pad, time) {
       let target;
       let distance = HIT_WINDOW;
       for (let index = this.cursor; index < this.notes.length; index++) {
         const note = this.notes[index];
         if (note.start > time + HIT_WINDOW) break;
         const offset = Math.abs(note.start - time);
-        if (note.lane === lane && note.status === "waiting" && offset <= distance) {
+        if (note.pads.includes(pad) && note.status === "waiting" && offset < distance) {
           target = note;
           distance = offset;
         }
       }
+      return target;
+    }
+
+    press(pad, time) {
+      if (this.pressed.has(pad)) return null;
+      this.advance(time);
+      const touch = { time, used: false };
+      this.pressed.set(pad, touch);
+      if (time < -HIT_WINDOW) return null;
+
+      const suspended = [...this.suspended].find((note) => note.pads.includes(pad));
+      if (suspended) {
+        if (!suspended.pads.every((lane) => this.pressed.has(lane))) return null;
+        this.suspended.delete(suspended);
+        this.held.add(suspended);
+        for (const lane of suspended.pads) this.pressed.get(lane).used = true;
+        return suspended;
+      }
+
+      // Finish the pair the player just started, even when the next note is close.
+      const pair = [...this.pressed.values()].find((other) =>
+        !other.used && other.target?.status === "waiting" && other.target.pads.includes(pad) &&
+        time - other.time <= PAIR_WINDOW && Math.abs(time - other.target.start) < HIT_WINDOW);
+      const target = pair?.target ?? this.closest(pad, time);
 
       if (!target) {
         this.combo = 0;
         this.extra++;
-        this.last = { rating: "extra", time, lane };
+        this.last = { rating: "extra", time, pads: [pad] };
         return null;
       }
-      const rating = distance <= PERFECT_WINDOW ? "perfect" : "good";
+
+      if (target.pads.length === 2) {
+        const partner = this.pressed.get(target.pads.find((lane) => lane !== pad));
+        if (!partner || (!partner.used && time - partner.time > PAIR_WINDOW)) {
+          touch.target = target;
+          this.last = { rating: "pair", time, pads: target.pads };
+          return null;
+        }
+      }
+      for (const lane of target.pads) this.pressed.get(lane).used = true;
+      const rating = Math.abs(time - target.start) <= PERFECT_WINDOW ? "perfect" : "good";
       if (target.hold) {
         target.status = "held";
         target.rating = rating;
-        this.holds.set(input, target);
-        this.last = { rating: "hold", time, lane };
+        this.held.add(target);
+        this.last = { rating: "hold", time, pads: target.pads };
       } else {
         this.judge(target, rating, time);
       }
       return target;
     }
 
-    release(input, time) {
+    release(pad, time) {
       this.advance(time);
-      const note = this.holds.get(input);
-      if (!note) return;
-      this.holds.delete(input);
-      const tolerance = Math.min(0.13, (note.end - note.start) * 0.18);
-      this.judge(note, time >= note.end - tolerance ? note.rating : "short", time);
+      this.pressed.delete(pad);
+      for (const note of this.held) {
+        if (!note.pads.includes(pad)) continue;
+        this.held.delete(note);
+        const tolerance = Math.min(0.13, (note.end - note.start) * 0.18);
+        this.judge(note, time >= note.end - tolerance ? note.rating : "short", time);
+      }
+    }
+
+    suspend(time) {
+      this.advance(time);
+      for (const note of this.held) this.suspended.add(note);
+      this.held.clear();
+      this.pressed.clear();
+      this.grace = time + .22;
     }
   }
 
@@ -280,7 +338,7 @@ const OcarinaHeroMusic = ((midi, baseScores) => {
     return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
   }
 
-  return { makeChart, monophonicTrack, arrangeTrack, makeKeyboard, playSections, makeTrack, validScore, builtInSongs, RhythmRound, formatTime };
+  return { makeChart, monophonicTrack, arrangeTrack, makeKeyboard, makePlayChart, gameKeys, starsFor, makeTrack, validScore, builtInSongs, RhythmRound, formatTime };
 })(
   typeof module === "object" ? require("../midi.js") : OcarinaMidi,
   typeof module === "object" ? require("./base-scores.js") : OcarinaHeroBaseScores

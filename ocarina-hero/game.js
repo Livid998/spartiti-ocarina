@@ -1,7 +1,8 @@
 "use strict";
 
 (() => {
-  const { makeChart, monophonicTrack, arrangeTrack, makeKeyboard, playSections, validScore, builtInSongs, RhythmRound, formatTime } = OcarinaHeroMusic;
+  const { makeChart, monophonicTrack, arrangeTrack, makeKeyboard, makePlayChart, gameKeys,
+    starsFor, validScore, builtInSongs, RhythmRound, formatTime } = OcarinaHeroMusic;
   const instrument = OcarinaHeroInstrument;
   const $ = (id) => document.getElementById(id);
   const screens = ["brani", "editor", "catalogo", "ascolta", "suona", "gioca"];
@@ -14,12 +15,22 @@
     ])
   );
   const libraryKey = "ocarinaHero.library.v1";
-  const colors = ["#e6c782", "#a9cfb0", "#f2cd88", "#9accc9", "#edbc97", "#c3dca5",
-    "#d7b4a1", "#b6c8df", "#e7d99d", "#a8cfbc", "#e1b8c5", "#c3c4e5"];
-  const ratings = { perfect: "Perfetto", good: "Bene", hold: "Tieni premuto", short: "Troppo corta", miss: "Mancata", extra: "Fuori tempo" };
+  const recordsKey = "ocarinaHero.records.v1";
+  const colors = ["#a6d8b7", "#88d4d8", "#a8bcef", "#f1d084", "#f0ac86", "#e6abd1", "#c3dca5", "#b6c8df"];
+  const padSymbols = [
+    "M16 4a12 12 0 1 0 0 24 12 12 0 0 0 0-24",
+    "M16 3 30 27H2Z",
+    "M5 5h22v22H5Z",
+    "M16 2 30 16 16 30 2 16Z",
+    "M8 5h16l7 11-7 11H8L1 16Z",
+    "M12 3h8v9h9v8h-9v9h-8v-9H3v-8h9Z",
+  ].map((path) => new Path2D(path));
+  const ratings = { perfect: "Perfetto", good: "Bene", hold: "Tieni premuto", pair: "Premi entrambi",
+    short: "Troppo corta", miss: "Mancata", extra: "Fuori tempo" };
   const freeLanes = makeKeyboard([60, 62, 64, 65, 67, 69, 71, 72]);
   const presets = builtInSongs();
   let storedSongs = readLibrary() ?? [];
+  let records = readRecords();
   const sessionSongs = new Map();
   const library = [...presets, ...storedSongs];
   const inputs = new Map();
@@ -31,8 +42,8 @@
   let activeTrack;
   let chart;
   let listenPitches = [];
-  let sections = [];
-  let sectionIndex = 0;
+  let playChart;
+  let padBounds = [];
   let session;
   let result;
   let loading = false;
@@ -40,8 +51,8 @@
   let runToken = 0;
   let importToken = 0;
   let frame = 0;
-  let gamePads = [];
   const freePads = makePads("suona", freeLanes, $("free-pads"));
+  const gamePads = makePads("gioca", gameKeys.map((key) => ({ key })), $("pads"));
   const editor = OcarinaHeroEditor({ onSave: saveEditorScore, onPreview: previewEditorNote });
 
   function write(id, text) {
@@ -57,6 +68,53 @@
     } catch {
       return null;
     }
+  }
+
+  function readRecords() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(recordsKey) ?? "[]");
+      return new Map(saved.filter(([id, record]) => typeof id === "string" &&
+        Number.isInteger(record?.stars) && record.stars >= 0 && record.stars <= 3 &&
+        Number.isSafeInteger(record.score) && record.score >= 0 &&
+        Number.isFinite(record.speed) && record.speed > 0));
+    } catch {
+      return new Map();
+    }
+  }
+
+  function starText(count) {
+    return "★".repeat(count) + "☆".repeat(3 - count);
+  }
+
+  function scoreText(points) {
+    return points.toLocaleString("it-IT") + " punti";
+  }
+
+  function updateRecordDisplay() {
+    const record = records.get(song.id);
+    $("feature-record").hidden = !record;
+    if (record) write("feature-record", starText(record.stars) + " · " + scoreText(record.score) + " · " + Math.round(record.speed * 100) + "%");
+  }
+
+  function saveRecord(round, speed) {
+    const entry = { stars: starsFor(round.accuracy ?? 0, round.coverage), score: round.score, speed };
+    const current = new Map([...records, ...readRecords()]);
+    const best = current.get(song.id);
+    const improved = !best || entry.stars > best.stars || (entry.stars === best.stars &&
+      (entry.score > best.score || (entry.score === best.score && entry.speed > best.speed)));
+    if (improved) current.set(song.id, entry);
+    records = current;
+    updateRecordDisplay();
+    renderLibrary();
+    let saved = true;
+    if (improved) {
+      try {
+        localStorage.setItem(recordsKey, JSON.stringify([...records]));
+      } catch {
+        saved = false;
+      }
+    }
+    return { entry, improved, saved, best: current.get(song.id) };
   }
 
   function renderLibrary() {
@@ -85,6 +143,14 @@
       const author = document.createElement("small");
       author.textContent = item.author;
       description.append(title, author);
+      const record = records.get(item.id);
+      if (record) {
+        const score = document.createElement("span");
+        score.className = "song-record";
+        score.textContent = starText(record.stars) + " · " + record.score.toLocaleString("it-IT");
+        score.setAttribute("aria-label", record.stars + " stelle su 3, " + scoreText(record.score));
+        description.append(score);
+      }
       button.append(symbol, description);
       button.addEventListener("click", () => selectSong(item));
       row.append(button);
@@ -100,15 +166,18 @@
     const track = $("track");
     const options = song.parts.map(({ label }, index) => new Option(label, index));
     const multiTrack = song.parts.length > 1;
-    if (multiTrack) options.unshift(new Option("Melodia da più tracce", "arrangement"));
+    const arrangement = multiTrack && !song.movements;
+    if (arrangement) options.unshift(new Option("Melodia da più tracce", "arrangement"));
     track.replaceChildren(...options);
-    track.value = selectedTracks.get(song.id) ?? (multiTrack ? "arrangement" : "0");
+    track.value = selectedTracks.get(song.id) ?? (arrangement ? "arrangement" : "0");
     if (track.selectedIndex < 0) track.selectedIndex = 0;
     $("track-control").hidden = !multiTrack;
+    write("track-label", song.movements ? "Versione o movimento" : "Traccia MIDI");
     $("edit-score").hidden = !song.id.startsWith("edit-");
     $("delete-score").hidden = presets.includes(song);
     for (const id of ["feature-title", "listen-title", "game-title"]) write(id, song.title);
     for (const id of ["feature-author", "listen-author"]) write(id, song.author);
+    updateRecordDisplay();
     chooseTrack();
     renderLibrary();
   }
@@ -116,29 +185,29 @@
   function chooseTrack() {
     const choice = $("track").value;
     selectedTracks.set(song.id, choice);
-    const preferred = song.preferredTrack;
-    const primary = Number.isInteger(preferred) && song.parts[preferred] ? preferred
-      : Math.max(0, song.parts.findIndex(({ label }) => /melodia|melody|lead|canto|solo/i.test(label)));
-    activeTrack = choice === "arrangement" ? arrangeTrack(song.parts, primary, song.ticksPerBeat) : song.parts[Number(choice)];
-    chart = makeChart(activeTrack, song.ticksPerBeat, song.tempoChanges);
+    if (choice === "arrangement") {
+      const preferred = song.preferredTrack;
+      const primary = Number.isInteger(preferred) && song.parts[preferred] ? preferred
+        : Math.max(0, song.parts.findIndex(({ label }) => /melodia|melody|lead|canto|solo/i.test(label)));
+      activeTrack = arrangeTrack(song.parts, primary, song.ticksPerBeat);
+    } else {
+      activeTrack = song.parts[Number(choice)];
+    }
+    chart = makeChart(activeTrack, activeTrack.ticksPerBeat ?? song.ticksPerBeat, activeTrack.tempoChanges ?? song.tempoChanges);
     listenPitches = [...new Set(chart.notes.map(({ pitch }) => pitch))].sort((a, b) => b - a);
-    sections = playSections(chart);
+    playChart = makePlayChart(chart);
     const tempo = chart.variable ? "Tempo variabile" : `${Math.round(chart.bpm)} BPM`;
     write("feature-meta", `${formatTime(chart.duration)} · ${tempo}${chart.polyphonic ? " · Voce più alta" : ""}`);
-    const select = $("section-select");
-    select.replaceChildren(...sections.map((_, index) => new Option(`Frase ${index + 1} di ${sections.length}`, index)));
-    $("section-control").hidden = sections.length < 2;
-    select.value = "0";
-    chooseSection(0);
-  }
-
-  function chooseSection(index) {
-    sectionIndex = index;
+    const source = activeTrack.source ?? song.source;
+    const attribution = activeTrack.attribution ?? song.attribution;
+    const showCredit = typeof attribution === "string" && typeof source === "string" && /^https:\/\//.test(source);
+    $("edition-credit").hidden = !showCredit;
+    if (showCredit) {
+      $("edition-source").href = source;
+      write("edition-source", attribution);
+    }
+    write("game-meta", song.movements && song.parts.length > 1 ? activeTrack.label : "");
     reset();
-    const section = sections[index];
-    gamePads = makePads("gioca", section?.lanes ?? [], $("pads"));
-    const extra = sections.length > 1 ? ` · Frase ${index + 1}/${sections.length}` : "";
-    write("game-meta", `${section?.lanes.length ?? 0} tasti${extra}`);
     refresh();
   }
 
@@ -211,11 +280,22 @@
   }
 
   async function prepareOffline() {
-    if (!("serviceWorker" in navigator)) return;
+    if (!("serviceWorker" in navigator) || !("caches" in window)) return;
+    const cacheName = "ocarina-hero-offline-" + release.dataset.version;
+    const page = new URL("./?v=" + release.dataset.version, location.href);
+    async function updateOfflineStatus() {
+      try {
+        const cached = await caches.match(page.href, { cacheName });
+        $("offline-ready").hidden = !cached || !navigator.serviceWorker.controller;
+      } catch {
+        $("offline-ready").hidden = true;
+      }
+    }
     try {
       await navigator.serviceWorker.register("./service-worker.js", { updateViaCache: "none" });
+      navigator.serviceWorker.addEventListener("controllerchange", updateOfflineStatus);
       await navigator.serviceWorker.ready;
-      $("offline-ready").hidden = false;
+      await updateOfflineStatus();
     } catch {
       // Some browser sessions disable service workers and can still use the online app.
     }
@@ -330,7 +410,7 @@
       else link.removeAttribute("aria-current");
     }
     window.scrollTo(0, 0);
-    resize(gameField);
+    resizeGame();
     resize(listenField);
     refresh();
   }
@@ -344,7 +424,7 @@
     session = null;
     result = null;
     write("listen-status", "");
-    write("game-status", "Premi sulla linea e tieni le note lunghe.");
+    write("game-status", "Premi quando la nota entra nel tasto.");
     write("free-status", "Tocca un tasto o usa la tastiera.");
   }
 
@@ -358,14 +438,13 @@
     write("listen-label", listening ? "Pausa" : listenRun ? "Riprendi" : "Riproduci");
     $("game-icon").src = playing ? "assets/icons/pause.png" : "assets/icons/play.png";
     $("listen-icon").src = listening ? "assets/icons/pause.png" : "assets/icons/play.png";
-    $("game-toggle").disabled = loading || !sections.length;
+    $("game-toggle").disabled = loading || !playChart.notes.length;
     $("listen-toggle").disabled = loading || !chart.notes.length;
     $("listen-restart").disabled = loading || !listenRun;
     $("game-stop").hidden = !playRun;
     $("replay").disabled = loading;
     $("results").hidden = !result;
     $("game-speed").disabled = Boolean(playRun) || loading;
-    $("section-select").disabled = Boolean(playRun) || loading;
     $("listen-speed").disabled = Boolean(listenRun) || loading;
     paintPads();
     render();
@@ -388,7 +467,7 @@
   async function start(mode) {
     if (mode !== screen) return;
     reset();
-    const part = mode === "gioca" ? sections[sectionIndex] : chart;
+    const part = mode === "gioca" ? playChart : chart;
     if (!part?.notes.length) {
       refresh();
       return;
@@ -406,7 +485,7 @@
       const lead = mode === "gioca" ? 2.4 : .15;
       session = {
         mode, round, speed, lead, started: instrument.time + lead, paused: null,
-        nextSound: 0, crossed: 0, suspendedHolds: new Map(), grace: 0,
+        nextSound: 0, crossed: 0, voices: new Map(),
       };
       loading = false;
       write(status, mode === "gioca" ? "Preparati" : "Ascolto in corso");
@@ -424,13 +503,10 @@
     if (!session || session.paused !== null) return;
     const time = elapsed(session);
     session.paused = time;
-    if (session.mode === "gioca") {
-      session.round.advance(time);
-      for (const note of session.round.holds.values()) session.suspendedHolds.set(note.lane, note);
-      session.round.holds.clear();
-    }
+    if (session.mode === "gioca") session.round.suspend(time);
     cancelAnimationFrame(frame);
     instrument.stop();
+    session.voices.clear();
     inputs.clear();
     write(session.mode === "gioca" ? "game-status" : "listen-status", "In pausa");
     refresh();
@@ -452,7 +528,6 @@
       const time = run.paused;
       run.started = instrument.time - time;
       run.paused = null;
-      run.grace = time + .22;
       run.nextSound = firstAfter(run.round.notes, time, "end");
       loading = false;
       write(run.mode === "gioca" ? "game-status" : "listen-status", run.mode === "gioca" ? "" : "Ascolto in corso");
@@ -480,12 +555,7 @@
       while (run.crossed < notes.length && notes[run.crossed].start <= time) run.crossed++;
     } else {
       run.round.advance(time);
-      for (const [lane, note] of run.suspendedHolds) {
-        if (time >= note.end || time > run.grace) {
-          run.suspendedHolds.delete(lane);
-          run.round.judge(note, time >= note.end ? note.rating : "short", time);
-        }
-      }
+      for (const note of run.voices.keys()) if (note.status !== "held") run.voices.delete(note);
       write("game-status", time < 0 ? `Tra ${Math.max(1, Math.ceil(-time * 3 / run.lead))}` : "");
     }
 
@@ -493,9 +563,13 @@
       reset();
       if (run.mode === "gioca") {
         result = run.round;
-        write("results-title", sections.length > 1 ? "Frase completata" : "Brano completato");
-        write("results-summary", `${Math.round(result.accuracy ?? 0)}% di precisione · Serie massima ${result.bestCombo}`);
-        write("results-points", `${result.score.toLocaleString("it-IT")} punti`);
+        const { entry, improved, saved, best } = saveRecord(result, run.speed);
+        write("results-stars", starText(entry.stars));
+        $("results-stars").setAttribute("aria-label", entry.stars + " stelle su 3");
+        write("results-summary", `${Math.floor(result.coverage)}% note riuscite · ${Math.floor(result.accuracy ?? 0)}% precisione`);
+        write("results-points", scoreText(result.score));
+        write("results-record", improved ? saved ? "Nuovo record" : "Record disponibile per questa sessione"
+          : "Record personale · " + scoreText(best.score));
       } else {
         write("listen-status", "Ascolto concluso.");
       }
@@ -520,7 +594,7 @@
       const run = session?.mode === "gioca" ? session : null;
       const time = run ? elapsed(run) : result?.duration ?? 0;
       const round = run?.round ?? result;
-      const duration = round?.duration ?? (sections[sectionIndex]?.duration ?? 0) / Number($("game-speed").value);
+      const duration = round?.duration ?? playChart.duration / Number($("game-speed").value);
       updateProgress("game", time, duration);
       write("score", (round?.score ?? 0).toLocaleString("it-IT"));
       write("combo", String(round?.combo ?? 0));
@@ -528,6 +602,10 @@
       const last = run?.round.last;
       $("judgment").dataset.rating = last?.rating ?? "";
       write("judgment", last && time - last.time < .68 ? ratings[last.rating] : "");
+      for (const [lane, pad] of gamePads.entries()) {
+        const feedback = last?.pads.includes(lane) && time - last.time < .26 ? last.rating : "";
+        if (pad.dataset.feedback !== feedback) pad.dataset.feedback = feedback;
+      }
       drawGame(run ? time : -.38);
     }
   }
@@ -546,19 +624,33 @@
       button.type = "button";
       button.className = "pad";
       button.style.setProperty("--lane", colors[lane]);
-      const label = OcarinaMidi.noteName(pitch);
-      button.setAttribute("aria-label", `${label}, tasto ${key}`);
-      const title = document.createElement("span");
-      title.className = "pad-pitch";
-      title.textContent = label;
-      const shortcut = document.createElement("kbd");
-      shortcut.textContent = key;
-      button.append(title, shortcut);
+      if (mode === "gioca") {
+        const hand = lane < 3 ? "sinistro" : "destro";
+        button.setAttribute("aria-label", `Tasto ${hand} ${lane % 3 + 1}, ${key}`);
+        const icon = document.createElement("canvas");
+        icon.width = icon.height = 64;
+        icon.setAttribute("aria-hidden", "true");
+        icon.draggable = false;
+        const pen = icon.getContext("2d");
+        pen.fillStyle = "#fff4db";
+        drawPadSymbol(pen, lane, 64, 32, 32);
+        button.append(icon);
+        button.addEventListener("contextmenu", (event) => event.preventDefault());
+      } else {
+        const label = OcarinaMidi.noteName(pitch);
+        button.setAttribute("aria-label", `${label}, tasto ${key}`);
+        const title = document.createElement("span");
+        title.className = "pad-pitch";
+        title.textContent = label;
+        const shortcut = document.createElement("kbd");
+        shortcut.textContent = key;
+        button.append(title, shortcut);
+      }
       button.addEventListener("pointerdown", (event) => {
         if (event.button !== 0) return;
         event.preventDefault();
         button.setPointerCapture(event.pointerId);
-        press(mode, lane, "p" + event.pointerId);
+        press(mode, lane, "p" + event.pointerId, event.pointerType === "touch");
       });
       for (const event of ["pointerup", "pointercancel", "lostpointercapture"]) {
         button.addEventListener(event, (input) => lift("p" + input.pointerId));
@@ -583,27 +675,22 @@
     for (const [index, pad] of pads.entries()) pad.classList.toggle("is-pressed", presses.some(({ lane }) => lane === index));
   }
 
-  function press(mode, lane, id) {
-    const keys = mode === "suona" ? freeLanes : sections[sectionIndex]?.lanes;
-    if (!keys?.[lane] || mode !== screen || inputs.has(id) || loading || (session && session.paused !== null)) return;
-    const input = { lane, pitch: keys[lane].pitch };
+  function press(mode, lane, id, touch = false) {
+    if (mode !== screen || inputs.has(id) || loading || (session && session.paused !== null)) return;
+    if (mode === "gioca" && (result || [...inputs.values()].some((input) => input.lane === lane))) return;
+    const input = { lane, pitch: mode === "suona" ? freeLanes[lane].pitch : null };
     inputs.set(id, input);
     paintPads();
     if (session?.mode === "gioca") {
       const time = elapsed(session);
       const round = session.round;
-      let note = session.suspendedHolds.get(lane);
-      if (note && time <= session.grace && time < note.end) {
-        session.suspendedHolds.delete(lane);
-        round.holds.set(id, note);
-      } else {
-        note = round.press(lane, time, id);
-      }
+      const note = round.press(lane, time);
       if (!note) return;
       const duration = note.hold ? Math.max(.04, note.end - time) : Math.min(.38, note.end - note.start);
       const release = instrument.note(note.pitch, instrument.time, duration);
-      if (note.hold) input.release = release;
-    } else {
+      if (note.hold) session.voices.set(note, release);
+      if (touch) navigator.vibrate?.(8);
+    } else if (mode === "suona") {
       const token = runToken;
       instrument.prepare().then(() => {
         if (token !== runToken || screen !== mode || session) return;
@@ -620,7 +707,14 @@
     if (!input) return;
     inputs.delete(id);
     input.release?.();
-    if (session?.mode === "gioca" && session.paused === null) session.round.release(id, elapsed(session));
+    if (session?.mode === "gioca" && session.paused === null) {
+      session.round.release(input.lane, elapsed(session));
+      for (const [note, release] of session.voices) {
+        if (!note.pads.includes(input.lane)) continue;
+        release?.();
+        session.voices.delete(note);
+      }
+    }
     paintPads();
   }
 
@@ -724,46 +818,42 @@
     pen.fillRect(head, 0, 2, height);
   }
 
+  function drawPadSymbol(pen, lane, size, x, y) {
+    pen.save();
+    pen.translate(x - size / 2, y - size / 2);
+    pen.scale(size / 32, size / 32);
+    pen.fill(padSymbols[lane]);
+    pen.restore();
+  }
+
+  function resizeGame() {
+    resize(gameField);
+    const field = gameField.canvas.getBoundingClientRect();
+    padBounds = gamePads.map((pad) => {
+      const button = pad.getBoundingClientRect();
+      return { x: button.left - field.left + button.width / 2, width: button.width };
+    });
+  }
+
   function drawGame(time) {
     const { pen, width, height } = gameField;
-    const part = sections[sectionIndex];
-    if (!width || !height || !part?.lanes.length) return;
+    if (!width || !height || !padBounds.length) return;
     const run = session?.mode === "gioca" ? session : null;
-    const notes = run?.round.notes ?? part.notes;
-    const count = part.lanes.length;
-    const laneWidth = width / count;
-    const line = height - Math.min(22, height * .105);
-    const look = run ? 2.7 : 4;
-    const travel = (line - 9) / look;
-    const beat = 60 / (chart.bpm * (run?.speed ?? 1));
-    const step = Math.max(beat, beat * Math.ceil(24 / (beat * travel)));
+    const notes = run?.round.notes ?? playChart.notes;
+    const line = height;
+    const look = 2.2;
+    const travel = (line - 8) / look;
     pen.clearRect(0, 0, width, height);
 
-    for (let lane = 0; lane < count; lane++) {
-      const color = colors[lane];
+    for (const [lane, bounds] of padBounds.entries()) {
       const last = run?.round.last;
-      const flash = last?.lane === lane && time - last.time < .26 && ["perfect", "good"].includes(last.rating);
-      pen.fillStyle = color + (flash ? "39" : lane % 2 ? "0b" : "06");
-      pen.fillRect(lane * laneWidth, 0, laneWidth, height);
-      if (lane) {
-        pen.fillStyle = "#c9dab046";
-        pen.fillRect(Math.round(lane * laneWidth), 0, 1, height);
-      }
-    }
-    for (let mark = Math.ceil(time / step) * step; mark <= time + look; mark += step) {
-      pen.fillStyle = "#becc9e25";
-      pen.fillRect(0, Math.round(line - (mark - time) * travel), width, 1);
-    }
-
-    pen.fillStyle = "#f3d996";
-    pen.fillRect(0, line, width, 2);
-    for (let lane = 0; lane < count; lane++) {
-      const target = laneWidth * .78;
-      rounded(pen, (lane + .5) * laneWidth - target / 2, line - 8, target, 16, 5);
-      pen.fillStyle = "#16261c";
-      pen.fill();
-      pen.strokeStyle = colors[lane] + "dd";
-      pen.stroke();
+      const flash = last?.pads.includes(lane) && time - last.time < .23 && ["perfect", "good"].includes(last.rating);
+      const tint = colors[lane];
+      const laneGlow = pen.createLinearGradient(0, 0, 0, height);
+      laneGlow.addColorStop(0, tint + "07");
+      laneGlow.addColorStop(1, tint + (flash ? "55" : "1f"));
+      pen.fillStyle = laneGlow;
+      pen.fillRect(bounds.x - bounds.width / 2, 0, bounds.width, height);
     }
 
     for (let index = firstAfter(notes, time - .28, "end"); index < notes.length; index++) {
@@ -772,40 +862,40 @@
       if (note.status === "played" || note.status === "missed") continue;
       const head = note.status === "held" ? line : line - (note.start - time) * travel;
       const tail = Math.max(-11, line - (note.end - time) * travel);
-      if (head < -21 || head > height + 20) continue;
-      const center = (note.lane + .5) * laneWidth;
-      const brickWidth = laneWidth * .84;
-      const defaultHeight = Math.max(21, Math.min(36, laneWidth * .35, height * .19));
-      const available = note.spacing * travel / (run?.speed ?? 1) - 3;
-      const brickHeight = Math.min(defaultHeight, Math.max(1, available));
-      const tint = colors[note.lane];
-      if (note.hold && tail < head - 6) {
-        const gradient = pen.createLinearGradient(0, tail, 0, head);
-        gradient.addColorStop(0, tint + "29");
-        gradient.addColorStop(1, tint + "d6");
-        rounded(pen, center - brickWidth * .24, tail, brickWidth * .48, head - tail + 1, 5);
-        pen.fillStyle = gradient;
-        pen.fill();
+      if (head < 0 || head > height + 24) continue;
+      const padWidth = Math.min(...note.pads.map((lane) => padBounds[lane].width));
+      const spacing = note.spacing * travel / (run?.speed ?? 1);
+      const brickHeight = Math.max(9, Math.min(25, padWidth * .65, spacing - 2));
+      const brickWidth = Math.min(padWidth * .82, 54);
+      const center = head - brickHeight / 2;
+      if (note.pads.length === 2) {
+        const [left, right] = note.pads.map((lane) => padBounds[lane].x);
+        pen.strokeStyle = "#f4dbae7a";
+        pen.lineWidth = Math.max(2, brickHeight * .16);
+        pen.beginPath();
+        pen.moveTo(left, center);
+        pen.lineTo(right, center);
+        pen.stroke();
+        pen.lineWidth = 1;
       }
-      rounded(pen, center - brickWidth / 2, head - brickHeight / 2, brickWidth, brickHeight, Math.min(7, brickHeight / 4));
-      const glaze = pen.createLinearGradient(0, head - brickHeight / 2, 0, head + brickHeight / 2);
-      glaze.addColorStop(0, "#fff3c9");
-      glaze.addColorStop(.24, tint);
-      glaze.addColorStop(1, tint);
-      pen.shadowColor = tint + "50";
-      pen.shadowBlur = 9;
-      pen.fillStyle = glaze;
-      pen.fill();
-      pen.shadowBlur = 0;
-      pen.strokeStyle = "#fff4d4a0";
-      pen.stroke();
-      if (brickHeight >= 13) {
-        const fontSize = Math.min(16, Math.floor(brickHeight * .74), Math.max(10, laneWidth * .21));
-        pen.font = `700 ${fontSize}px system-ui, sans-serif`;
-        pen.textAlign = "center";
-        pen.textBaseline = "middle";
-        pen.fillStyle = "#232b1d";
-        pen.fillText(OcarinaMidi.noteName(note.pitch), center, head, Math.max(1, brickWidth - 4));
+      for (const lane of note.pads) {
+        const { x } = padBounds[lane];
+        const tint = colors[lane];
+        if (note.hold && tail < center) {
+          const gradient = pen.createLinearGradient(0, tail, 0, center);
+          gradient.addColorStop(0, tint + "24");
+          gradient.addColorStop(1, tint + "cc");
+          rounded(pen, x - brickWidth * .22, tail, brickWidth * .44, center - tail + 1, 5);
+          pen.fillStyle = gradient;
+          pen.fill();
+        }
+        rounded(pen, x - brickWidth / 2, head - brickHeight, brickWidth, brickHeight, 5);
+        pen.fillStyle = tint;
+        pen.fill();
+        pen.strokeStyle = "#fff4d4a0";
+        pen.stroke();
+        pen.fillStyle = "#1a251e";
+        drawPadSymbol(pen, lane, brickHeight * .76, x, center);
       }
     }
   }
@@ -834,12 +924,20 @@
     showLibraryStatus(removed ? "«" + title + "» eliminato dalla libreria." : "Impossibile eliminare lo spartito.", !removed);
   });
   OcarinaHeroScoreQR.wire({
-    getShareScore: () => ({ ...song, preferredTrack: undefined, parts: [monophonicTrack(activeTrack)] }),
+    getShareScore: () => ({
+      ...song, preferredTrack: undefined,
+      ticksPerBeat: activeTrack.ticksPerBeat ?? song.ticksPerBeat,
+      tempoChanges: activeTrack.tempoChanges ?? song.tempoChanges,
+      source: activeTrack.source ?? song.source,
+      attribution: activeTrack.attribution ?? song.attribution,
+      license: activeTrack.license ?? song.license,
+      title: song.movements && song.parts.length > 1 ? song.title + " · " + activeTrack.label : song.title,
+      parts: [monophonicTrack(activeTrack)],
+    }),
     shareAddress: new URL("./?v=" + release.dataset.version, location.href),
     onScan: importLinkedScore,
   });
   $("track").addEventListener("change", chooseTrack);
-  $("section-select").addEventListener("change", (event) => chooseSection(Number(event.target.value)));
   $("game-speed").addEventListener("change", () => { reset(); refresh(); });
   $("listen-speed").addEventListener("change", () => { reset(); refresh(); });
   $("listen-toggle").addEventListener("click", () => toggle("ascolta"));
@@ -858,15 +956,16 @@
   window.addEventListener("keydown", (event) => {
     if (screen !== "gioca" && screen !== "suona") return;
     if (event.ctrlKey || event.altKey || event.metaKey || event.target.closest?.("input, select, textarea, [contenteditable]")) return;
-    const map = screen === "gioca" ? sections[sectionIndex]?.lanes : freeLanes;
-    const lane = map?.findIndex(({ key }) => key === event.key.toUpperCase()) ?? -1;
+    const key = event.key.toUpperCase();
+    const lane = screen === "gioca" ? gameKeys.indexOf(key) : freeLanes.findIndex((entry) => entry.key === key);
     if (lane < 0) return;
     event.preventDefault();
     if (!event.repeat) press(screen, lane, "k" + event.code);
   });
   window.addEventListener("keyup", (event) => lift("k" + event.code));
   window.addEventListener("blur", () => {
-    for (const key of inputs.keys()) lift(key);
+    if (session?.mode === "gioca" && session.paused === null) pause();
+    else for (const key of inputs.keys()) lift(key);
   });
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) checkVersion();
@@ -878,6 +977,11 @@
   });
   window.addEventListener("pageshow", checkVersion);
   window.addEventListener("storage", (event) => {
+    if (event.key === recordsKey || event.key === null) {
+      records = readRecords();
+      updateRecordDisplay();
+      renderLibrary();
+    }
     if (event.key !== libraryKey && event.key !== null) return;
     const saved = readLibrary();
     if (saved) syncLibrary(saved);
@@ -887,10 +991,11 @@
   route();
   prepareOffline();
   const resizeObserver = new ResizeObserver(() => {
-    resize(gameField);
+    resizeGame();
     resize(listenField);
     render();
   });
   resizeObserver.observe(gameField.canvas);
+  resizeObserver.observe($("pads"));
   resizeObserver.observe(listenField.canvas);
 })();

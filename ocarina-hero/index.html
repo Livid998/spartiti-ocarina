@@ -5,24 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Suona l’ocarina e segui le note a tempo.">
   <meta name="theme-color" content="#141e1b">
-  <meta name="ocarina-build" content="2" data-version="qr-offline">
+  <meta name="ocarina-build" content="3" data-version="due-pollici">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Ocarina Hero</title>
-  <link rel="manifest" href="app.webmanifest?v=qr-offline">
+  <link rel="manifest" href="app.webmanifest?v=due-pollici">
   <link rel="apple-touch-icon" href="assets/icons/app-180.png">
   <link rel="icon" href="assets/icons/app-192.png">
-  <link rel="stylesheet" href="style.css?v=qr-offline">
+  <link rel="stylesheet" href="style.css?v=due-pollici">
   <script src="../midi.js?v=hero" defer></script>
-  <script src="base-scores.js?v=spartiti" defer></script>
-  <script src="music.js?v=qr-offline" defer></script>
+  <script src="base-scores.js?v=due-pollici" defer></script>
+  <script src="music.js?v=due-pollici" defer></script>
   <script src="instrument.js?v=midi" defer></script>
   <script src="editor.js?v=spartiti" defer></script>
-  <script src="score-link.js?v=qr-offline" defer></script>
+  <script src="score-link.js?v=due-pollici" defer></script>
   <script src="vendor/qrcode-generator.js?v=2.0.4" defer></script>
   <script src="vendor/jsQR.js?v=1.4.0" defer></script>
   <script src="score-qr.js?v=qr-offline" defer></script>
-  <script src="game.js?v=qr-offline" defer></script>
+  <script src="game.js?v=due-pollici" defer></script>
 </head>
 <body data-screen="brani">
   <div class="app-shell">
@@ -56,6 +56,7 @@
             <p id="feature-author" class="eyebrow"></p>
             <h2 id="feature-title"></h2>
             <p id="feature-meta" class="meta"></p>
+            <p id="feature-record" class="featured-record" hidden></p>
             <div class="actions">
               <a class="button secondary" href="#ascolta"><img src="assets/icons/headphones.png" alt="" draggable="false"> Ascolta</a>
               <a class="button primary" href="#gioca"><img src="assets/icons/play.png" alt="" draggable="false"> Gioca</a>
@@ -64,7 +65,7 @@
         </div>
         <div class="score-tools">
           <label id="track-control" class="select-control" hidden>
-            <span class="sr-only">Traccia MIDI</span>
+            <span id="track-label" class="sr-only">Traccia MIDI</span>
             <select id="track"></select>
           </label>
           <div class="actions">
@@ -73,6 +74,7 @@
             <button type="button" class="button secondary" id="delete-score" hidden>Elimina</button>
           </div>
         </div>
+        <p id="edition-credit" class="meta edition-credit" hidden><a id="edition-source" target="_blank" rel="noopener noreferrer"></a></p>
         <div class="library-tools">
           <h2 class="library-heading">Libreria</h2>
           <div class="actions">
@@ -245,10 +247,6 @@
             <div class="score accuracy-score"><span>Precisione</span><strong id="accuracy">—</strong></div>
           </div>
           <div class="controls game-controls">
-            <label id="section-control" class="select-control ready-setting" hidden>
-              <span class="sr-only">Frase da giocare</span>
-              <select id="section-select"></select>
-            </label>
             <label class="select-control ready-setting">
               <span class="sr-only">Velocità della partita</span>
               <select id="game-speed">
@@ -272,18 +270,20 @@
           <span id="game-duration" class="small-time">0:00</span>
         </div>
         <div class="stage">
-          <canvas id="lanes" role="img" aria-label="Le note cadono verso la linea di battuta"></canvas>
+          <canvas id="lanes" role="img" aria-label="Le note cadono verso i sei tasti"></canvas>
           <section id="results" class="results" aria-labelledby="results-title" hidden>
             <div class="result-card">
               <h2 id="results-title">Brano completato</h2>
+              <p id="results-stars" class="result-stars" role="img"></p>
               <strong id="results-points"></strong>
               <p id="results-summary"></p>
+              <p id="results-record" class="record-message"></p>
               <button id="replay" class="button primary" type="button"><img src="assets/icons/play.png" alt="" draggable="false"> Riprova</button>
             </div>
           </section>
         </div>
         <div class="game-floor">
-          <div id="pads" class="pads" aria-label="Tasti della partita"></div>
+          <div id="pads" class="pads game-pads" aria-label="Sei tasti, tre per pollice"></div>
           <div class="game-caption">
             <p id="game-status" class="notice" role="status"></p>
             <p class="rotation">Gira il telefono per allargare le corsie.</p>

@@ -20,6 +20,11 @@ const OcarinaHeroScoreLink = (({ validScore }) => {
     const { title, author, palette, ticksPerBeat, tempoChanges, parts: [part] } = score;
     const endTick = part.endTick ?? part.notes.at(-1).end;
     const header = { version: 1, title, author, palette, ticksPerBeat, tempoChanges, endTick };
+    if (typeof score.attribution === "string" && typeof score.source === "string") {
+      header.attribution = score.attribution;
+      header.source = score.source;
+      if (typeof score.license === "string") header.license = score.license;
+    }
     const bytes = [...new TextEncoder().encode(JSON.stringify(header) + "\n")];
     let previousEnd = 0;
     // Store each note as a gap, a duration and a MIDI pitch, in variable-length integers.
@@ -56,7 +61,7 @@ const OcarinaHeroScoreLink = (({ validScore }) => {
   function decodeScore(bytes, id) {
     const line = bytes.indexOf(10);
     if (line < 0) throw new Error("Il link dello spartito è incompleto.");
-    const { version, title, author, palette, ticksPerBeat, tempoChanges, endTick } =
+    const { version, title, author, palette, ticksPerBeat, tempoChanges, endTick, attribution, source, license } =
       JSON.parse(new TextDecoder().decode(bytes.subarray(0, line)));
     if (version !== 1) throw new Error("Questo link richiede una versione più recente di Ocarina Hero.");
 
@@ -80,6 +85,8 @@ const OcarinaHeroScoreLink = (({ validScore }) => {
       notes.push({ start, end, pitch: readNumber() });
     }
     const score = { id, title, author, palette, ticksPerBeat, tempoChanges, parts: [{ label: "Melodia", notes, endTick }] };
+    if (typeof attribution === "string" && typeof source === "string") Object.assign(score, { attribution, source });
+    if (typeof license === "string") score.license = license;
     if (!validScore(score)) throw new Error("Lo spartito nel link non è valido.");
     return score;
   }
