@@ -127,7 +127,9 @@
   }
 
   function alignGame() {
-    if (window.matchMedia("(max-width: 690px), (max-height: 550px)").matches) {
+    const top = game.getBoundingClientRect().top;
+    const bottom = padsElement.getBoundingClientRect().bottom;
+    if (top < 0 || bottom > window.innerHeight - 8) {
       game.scrollIntoView({ block: "start" });
     }
   }
