@@ -1,89 +1,197 @@
 "use strict";
 
 const OcarinaHeroInstrument = (() => {
-  const LEVEL = 0.18;
+  const OCARINA_PEAK = .42;
+  const mix = { ocarina: .85, base: .20 };
   const active = new Set();
   const latest = new Map();
   let context;
+  let ocarinaBus;
+  let backingBus;
+  let clickBus;
+  let ocarinaWave;
+  let pluckWave;
+  let breathBuffer;
+
+  function setMix({ ocarina, base }) {
+    if (Number.isFinite(ocarina)) mix.ocarina = Math.min(1, Math.max(0, ocarina));
+    if (Number.isFinite(base)) mix.base = Math.min(1, Math.max(0, base));
+    if (context) {
+      ocarinaBus.gain.setTargetAtTime(mix.ocarina, context.currentTime, .02);
+      backingBus.gain.setTargetAtTime(mix.base, context.currentTime, .02);
+    }
+  }
 
   async function prepare() {
     const Audio = window.AudioContext ?? window.webkitAudioContext;
     if (!Audio) throw new Error("Apri la demo in un browser con supporto per l’audio.");
     if (!context) {
       context = new Audio({ latencyHint: "interactive" });
+      const limiter = context.createDynamicsCompressor();
+      limiter.threshold.value = -5;
+      limiter.knee.value = 6;
+      limiter.ratio.value = 12;
+      limiter.attack.value = .002;
+      limiter.release.value = .10;
+      limiter.connect(context.destination);
+
+      ocarinaBus = context.createGain();
+      ocarinaBus.gain.value = mix.ocarina;
+      ocarinaBus.connect(limiter);
+      backingBus = context.createGain();
+      backingBus.gain.value = mix.base;
+      backingBus.connect(limiter);
+      clickBus = context.createGain();
+      clickBus.connect(limiter);
+
+      ocarinaWave = wave([0, 1, .075, .050, .010]);
+      pluckWave = wave([0, 1, .38, .20, .09, .055]);
+      breathBuffer = context.createBuffer(1, Math.ceil(context.sampleRate * .09), context.sampleRate);
+      const noise = breathBuffer.getChannelData(0);
+      for (let index = 0; index < noise.length; index++) noise[index] = (Math.random() * 2 - 1) * .85;
     }
     if (context.state !== "running") await context.resume();
   }
 
-  function note(pitch, when = context.currentTime, duration, { volume = 1, channel = "player" } = {}) {
-    const start = Math.max(when, context.currentTime + .004);
-    latest.get(channel)?.endAt(start);
+  function wave(harmonics) {
+    return context.createPeriodicWave(new Float32Array(harmonics.length), Float32Array.from(harmonics));
+  }
 
-    const source = context.createOscillator();
+  function frequency(pitch) {
+    return 440 * 2 ** ((pitch - 69) / 12);
+  }
+
+  function audioStart(when) {
+    return Math.max(when, context.currentTime + .004);
+  }
+
+  // All voices share the context clock and the same cancellation path, including
+  // backing notes queued ahead of a pause or the end of a phrase.
+  function voice(source, bus, start, points, { nodes = [], channel } = {}) {
     const envelope = context.createGain();
-    const frequency = 440 * 2 ** ((pitch - 69) / 12);
-    const length = duration === undefined ? Infinity : Math.max(.02, duration);
-    const attack = Math.min(.025, length * .25);
-    const decay = length * .9;
-    const peak = LEVEL * volume;
-    let end = start + length;
+    const gain = envelope.gain;
+    let end = points.at(-1)[1] === 0 ? start + points.at(-1)[0] : Infinity;
+    let cutAt = Infinity;
+    let cutLevel = 0;
+    (nodes.at(-1) ?? source).connect(envelope).connect(bus);
+    gain.setValueAtTime(points[0][1], start);
+    for (const [offset, level] of points.slice(1)) gain.linearRampToValueAtTime(level, start + offset);
 
-    // Same sine tone and envelope as the MIDI converter's preview.
-    source.type = "sine";
-    source.frequency.value = frequency;
-    source.connect(envelope).connect(context.destination);
-    envelope.gain.setValueAtTime(0, start);
-    envelope.gain.linearRampToValueAtTime(peak, start + attack);
-    if (Number.isFinite(length)) envelope.gain.linearRampToValueAtTime(0, start + decay);
+    function levelAt(when) {
+      if (when >= cutAt) return cutLevel * Math.max(0, (end - when) / (end - cutAt));
+      const age = when - start;
+      const next = points.findIndex(([offset]) => offset > age);
+      if (next === 0) return 0;
+      if (next < 0) return points.at(-1)[1];
+      const [before, from] = points[next - 1];
+      const [after, to] = points[next];
+      return from + (to - from) * (age - before) / (after - before);
+    }
 
     function endAt(when) {
+      current.breath?.endAt(when);
       const now = context.currentTime;
       const stopAt = Math.max(now, when);
       if (stopAt >= end) return;
+      if (stopAt > start) {
+        const fadeAt = Math.max(now, start, stopAt - .020);
+        const level = levelAt(fadeAt);
+        if (typeof gain.cancelAndHoldAtTime === "function") {
+          gain.cancelAndHoldAtTime(fadeAt);
+        } else {
+          gain.cancelScheduledValues(fadeAt);
+          gain.linearRampToValueAtTime(level, fadeAt);
+        }
+        gain.linearRampToValueAtTime(0, stopAt);
+        cutAt = fadeAt;
+        cutLevel = level;
+      }
       end = stopAt;
-      if (stopAt <= start) {
-        source.stop(stopAt);
-        return;
-      }
-
-      const fadeAt = Math.max(now, start, stopAt - .019);
-      const gain = envelope.gain;
-      if (typeof gain.cancelAndHoldAtTime === "function") {
-        gain.cancelAndHoldAtTime(fadeAt);
-      } else {
-        const age = fadeAt - start;
-        const level = age < attack ? peak * age / attack
-          : Number.isFinite(decay) ? peak * Math.max(0, (decay - age) / (decay - attack))
-          : peak;
-        gain.cancelScheduledValues(fadeAt);
-        gain.setValueAtTime(level, fadeAt);
-      }
-      gain.linearRampToValueAtTime(0, stopAt);
       source.stop(stopAt);
     }
 
-    const voice = { endAt };
-    latest.set(channel, voice);
-    active.add(voice);
+    const current = { endAt };
+    active.add(current);
     source.onended = () => {
-      if (latest.get(channel) === voice) latest.delete(channel);
-      active.delete(voice);
+      active.delete(current);
       source.disconnect();
+      for (const node of nodes) node.disconnect();
       envelope.disconnect();
+      if (latest.get(channel) === current) latest.delete(channel);
     };
     source.start(start);
-    if (Number.isFinite(length)) source.stop(end);
-    return () => endAt(context.currentTime + .025);
+    if (Number.isFinite(end)) source.stop(end);
+    return current;
+  }
+
+  function note(pitch, when = context.currentTime, duration, { volume = 1, channel = "player" } = {}) {
+    const start = audioStart(when);
+    latest.get(channel)?.endAt(start);
+    const length = duration === undefined ? Infinity : Math.max(.016, duration);
+    const attack = Math.min(.017, length * .31);
+    const release = Math.min(.050, length * .32);
+    const body = Math.min(attack + .052, length - release);
+    const peak = OCARINA_PEAK * volume;
+    const sustain = peak * .84;
+    const tone = context.createOscillator();
+    tone.setPeriodicWave(ocarinaWave);
+    tone.frequency.value = frequency(pitch);
+
+    const shape = [[0, 0], [attack, peak], [body, sustain]];
+    if (Number.isFinite(length)) shape.push([length - release, sustain], [length, 0]);
+    const lead = voice(tone, ocarinaBus, start, shape, { channel });
+    latest.set(channel, lead);
+    if (channel !== "guide" && length > .05 && volume > 0) {
+      const breath = context.createBufferSource();
+      breath.buffer = breathBuffer;
+      const filter = context.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.value = Math.max(820, Math.min(2600, tone.frequency.value * 2.45));
+      filter.Q.value = .9;
+      breath.connect(filter);
+      lead.breath = voice(breath, ocarinaBus, start,
+        [[0, 0], [attack, peak * .043], [Math.min(.070, length), 0]], { nodes: [filter] });
+    }
+    return () => lead.endAt(context.currentTime + .025);
+  }
+
+  function playBacking({ voices = [], accent = 0, duration }, when = context.currentTime) {
+    const start = audioStart(when);
+    const pluckLevel = .275 / Math.sqrt(Math.max(1, voices.length));
+    for (const entry of voices) {
+      const length = Math.max(.018, Math.min(.88, entry.duration));
+      const attack = Math.min(.007, length * .23);
+      const peak = pluckLevel * (entry.velocity ?? .8);
+      const tone = context.createOscillator();
+      tone.setPeriodicWave(pluckWave);
+      tone.frequency.value = frequency(entry.pitch);
+      voice(tone, backingBus, start, [[0, 0], [attack, peak], [length * .25, peak * .45], [length, 0]]);
+    }
+    if (accent > 0) {
+      const length = Math.max(.023, Math.min(.135, duration ?? .135));
+      const tone = context.createOscillator();
+      tone.frequency.setValueAtTime(172, start);
+      tone.frequency.exponentialRampToValueAtTime(93, start + Math.min(.061, length));
+      voice(tone, backingBus, start, [[0, 0], [.008, .29 * accent], [length, 0]]);
+    }
+  }
+
+  function click(when = context.currentTime, { accent = false, volume = 1 } = {}) {
+    const start = audioStart(when);
+    const pulse = context.createOscillator();
+    pulse.frequency.setValueAtTime(accent ? 660 : 470, start);
+    pulse.frequency.exponentialRampToValueAtTime(accent ? 460 : 350, start + .042);
+    voice(pulse, clickBus, start, [[0, 0], [.006, .14 * volume], [.070, 0]]);
   }
 
   function stop() {
     if (!context) return;
-    for (const voice of active) voice.endAt(context.currentTime + .012);
+    for (const sound of active) sound.endAt(context.currentTime + .018);
     latest.clear();
   }
 
   return {
-    prepare, note, stop,
+    prepare, setMix, note, playBacking, click, stop,
     get time() { return context?.currentTime ?? 0; },
   };
 })();

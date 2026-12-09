@@ -1,6 +1,6 @@
 "use strict";
 
-const release = "repertorio-2";
+const release = "arazzo";
 const root = new URL("./", self.location.href);
 const cachePrefix = "ocarina-hero-offline-";
 const cacheName = cachePrefix + release;
@@ -8,6 +8,11 @@ const shell = new URL("./?v=" + release, root).href;
 const images = [
   "app-180", "app-192", "app-512", "forest", "game", "headphones", "library", "note",
   "ocarina", "pause", "play", "plus", "rain", "restart", "stop",
+];
+const covers = [
+  "au-clair", "auld-lang-syne", "girotondo", "greensleeves", "inno", "lanterna-lago", "lucciole",
+  "marcia-turca", "martino", "mattino", "minuetto-sol", "per-elisa", "pioggia", "ponte-rame",
+  "primavera-vivaldi", "sonata-n5", "stellina", "vento-rovine",
 ];
 const assets = new Set([
   "app.webmanifest?v=" + release,
@@ -21,13 +26,13 @@ const assets = new Set([
   "base-scores.js?v=" + release,
   "repertoire.js?v=" + release,
   "music.js?v=" + release,
+  "accompaniment.js?v=" + release,
   "instrument.js?v=" + release,
   "editor.js?v=spartiti",
   "assets/ocarina-rame.png",
-  "assets/covers/classici.jpg",
-  "assets/covers/tradizione-e-avventura.jpg",
   "assets/instrument-serif.woff2",
   ...images.map((name) => "assets/icons/" + name + ".png"),
+  ...covers.map((name) => "assets/covers/" + name + ".jpg"),
 ].map((asset) => new URL(asset, root).href));
 
 async function prepareOffline() {
