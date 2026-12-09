@@ -51,6 +51,7 @@ const OcarinaMidi = (() => {
     position = 8 + headerLength;
 
     const parts = [];
+    const tempoChanges = [];
     for (let track = 1; track <= trackCount;) {
       const type = readText(4);
       const length = number(4);
@@ -79,8 +80,14 @@ const OcarinaMidi = (() => {
           const meta = number(1);
           const size = variableLength();
           requireBytes(size);
-          if (meta === 3) trackName = readText(size).trim();
-          else position += size;
+          if (meta === 3) {
+            trackName = readText(size).trim();
+          } else if (meta === 0x51 && size === 3) {
+            const microseconds = number(2) * 256 + number(1);
+            if (microseconds) tempoChanges.push({ tick, microseconds });
+          } else {
+            position += size;
+          }
           if (meta === 0x2f) break;
           continue;
         }
@@ -128,10 +135,10 @@ const OcarinaMidi = (() => {
     }
 
     if (!parts.length) throw new Error("Il MIDI non contiene tracce melodiche riconoscibili.");
-    return { ticksPerBeat, parts };
+    return { ticksPerBeat, parts, tempoChanges };
   }
 
-  function toMelody(notes, ticksPerBeat, stepsPerBeat, transpose) {
+  function melodyIntervals(notes) {
     const points = notes.flatMap((note, id) => [
       { tick: note.start, pick: { ...note, id }, id },
       { tick: note.end, pick: null, id },
@@ -164,6 +171,11 @@ const OcarinaMidi = (() => {
       last = tick;
     }
 
+    return { intervals, polyphonic };
+  }
+
+  function toMelody(notes, ticksPerBeat, stepsPerBeat, transpose) {
+    const { intervals, polyphonic } = melodyIntervals(notes);
     let omitted = 0;
     let rounded = false;
     const events = [];
@@ -230,7 +242,7 @@ const OcarinaMidi = (() => {
     ).buffer;
   }
 
-  return { readMidi, toMelody, noteName, voicePlan, demoMidi };
+  return { readMidi, melodyIntervals, toMelody, noteName, voicePlan, demoMidi };
 })();
 
 if (typeof module !== "undefined") module.exports = OcarinaMidi;

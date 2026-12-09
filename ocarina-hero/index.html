@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Ascolta melodie con il suono di una vera ocarina e suonale seguendo le note.">
+  <meta name="theme-color" content="#10101b">
+  <title>Ocarina Hero</title>
+  <link rel="stylesheet" href="style.css?v=prima">
+  <script src="../midi.js?v=hero" defer></script>
+  <script src="assets/ocarina-bank.js" defer></script>
+  <script src="music.js?v=prima" defer></script>
+  <script src="instrument.js?v=prima" defer></script>
+  <script src="game.js?v=prima" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <a class="brand" href="./" aria-label="Ocarina Hero">
+        <span class="brand-icon" aria-hidden="true"><i></i></span>
+        <span>Ocarina<span class="brand-hero">Hero</span></span>
+      </a>
+      <div class="topbar-actions">
+        <a class="library-link" href="#brani">Brani</a>
+        <button id="import-button" class="button import-button" type="button"><span aria-hidden="true">＋</span> Importa MIDI</button>
+        <input id="midi-file" type="file" accept=".mid,.midi,audio/midi,audio/x-midi" hidden>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="hero" aria-labelledby="hero-title">
+      <img class="hero-art" src="assets/ocarina-hero.jpg" alt="" width="1672" height="941" fetchpriority="high">
+      <div class="hero-gradient"></div>
+      <div class="hero-copy">
+        <h1 id="hero-title">Suona la melodia<span>.</span></h1>
+        <p>Ascolta un brano con il suono dell’ocarina, poi segui le note mentre scendono.</p>
+      </div>
+    </section>
+
+    <p id="file-status" class="file-status" role="status" hidden></p>
+
+    <div class="workbench">
+      <section id="gioco" class="game-panel" aria-labelledby="song-title">
+        <div class="game-heading">
+          <div class="song-name">
+            <h2 id="song-title">Inno alla gioia</h2>
+            <p id="song-credit">Ludwig van Beethoven</p>
+          </div>
+          <div class="transport">
+            <button id="listen" class="button listen-button" type="button">
+              <span class="listen-symbol" aria-hidden="true">♪</span><span id="listen-label">Ascolta</span>
+            </button>
+            <button id="play" class="button primary-button" type="button">
+              <span class="play-symbol" aria-hidden="true"></span><span id="play-label">Gioca</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="song-settings">
+          <p id="song-meta"></p>
+          <div class="settings-selects">
+            <label id="track-control" class="select-control" hidden>
+              <span class="sr-only">Traccia MIDI</span>
+              <select id="track"></select>
+            </label>
+            <label class="select-control">
+              <span class="sr-only">Velocità</span>
+              <select id="speed">
+                <option value="0.75">75% velocità</option>
+                <option value="1" selected>100% velocità</option>
+                <option value="1.15">115% velocità</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="scoreboard" aria-label="Risultati della partita">
+          <div class="score-cell"><span>Punteggio</span><strong id="score">0</strong></div>
+          <div class="score-cell"><span>Serie</span><strong id="combo">0</strong></div>
+          <div class="score-cell"><span>Precisione</span><strong id="accuracy">—</strong></div>
+          <div class="time-cell">
+            <div class="time-label"><span id="elapsed">0:00</span><span id="duration">0:20</span></div>
+            <progress id="progress" max="1" value="0" aria-label="Avanzamento del brano"></progress>
+          </div>
+        </div>
+
+        <div id="stage" class="stage">
+          <canvas id="lanes" role="img" aria-label="Cinque corsie con note che scorrono verso la linea di battuta"></canvas>
+          <div id="countdown" class="countdown" hidden></div>
+          <div id="judgment" class="judgment" aria-hidden="true" hidden></div>
+          <section id="results" class="results" aria-labelledby="results-title" hidden>
+            <div class="results-card">
+              <h3 id="results-title">Brano completato</h3>
+              <p id="results-summary"></p>
+              <strong id="results-points"></strong>
+              <span class="points-label">punti</span>
+              <button id="replay" class="button primary-button" type="button">Riprova</button>
+            </div>
+          </section>
+        </div>
+        <div id="pads" class="pads" aria-label="Tasti dell’ocarina"></div>
+        <div class="game-footer">
+          <p id="game-status" role="status">Premi un tasto per provare il suono.</p>
+          <p class="desktop-keys" aria-hidden="true">Tastiera A S D F G</p>
+        </div>
+      </section>
+
+      <aside class="library" id="brani" aria-labelledby="library-title">
+        <section class="side-card tracks-card">
+          <h2 id="library-title">Brani</h2>
+          <ul id="library" class="song-list"></ul>
+        </section>
+
+        <section class="side-card how-to" aria-labelledby="instructions-title">
+          <h2 id="instructions-title">Come si gioca</h2>
+          <div class="instruction">
+            <span class="instruction-note" aria-hidden="true"><i></i></span>
+            <p>Premi quando la nota tocca la linea.</p>
+          </div>
+          <div class="instruction">
+            <span class="instruction-note is-long" aria-hidden="true"><i></i></span>
+            <p>Tieni premute le note con una coda.</p>
+          </div>
+        </section>
+
+        <a class="sample-credit" href="https://freepats.zenvoid.org/Wind/ocarina.html" target="_blank" rel="noopener noreferrer">Campioni d’ocarina · FreePats</a>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>
