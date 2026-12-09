@@ -3,7 +3,7 @@
   "name": "Ocarina Hero",
   "short_name": "Ocarina Hero",
   "lang": "it",
-  "start_url": "./?v=bosco#brani",
+  "start_url": "./?v=midi#brani",
   "scope": "./",
   "display": "standalone",
   "background_color": "#141e1b",

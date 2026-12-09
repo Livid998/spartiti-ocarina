@@ -8,14 +8,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Ocarina Hero</title>
-  <link rel="manifest" href="app.webmanifest?v=bosco">
+  <link rel="manifest" href="app.webmanifest?v=midi">
   <link rel="apple-touch-icon" href="assets/icons/app-180.png">
   <link rel="icon" href="assets/icons/app-192.png">
-  <link rel="stylesheet" href="style.css?v=bosco">
+  <link rel="stylesheet" href="style.css?v=midi">
   <script src="../midi.js?v=hero" defer></script>
-  <script src="music.js?v=bosco" defer></script>
-  <script src="instrument.js?v=bosco" defer></script>
-  <script src="game.js?v=bosco" defer></script>
+  <script src="music.js?v=midi" defer></script>
+  <script src="instrument.js?v=midi" defer></script>
+  <script src="game.js?v=midi" defer></script>
 </head>
 <body data-screen="brani">
   <div class="app-shell">
@@ -27,7 +27,7 @@
       <button id="import-button" class="icon-button secondary" type="button" aria-label="Importa MIDI" title="Importa MIDI">
         <img src="assets/icons/plus.png" alt="" draggable="false">
       </button>
-      <input id="midi-file" type="file" accept=".mid,.midi,audio/midi,audio/x-midi" hidden>
+      <input id="midi-file" type="file" accept=".mid,.midi,audio/midi,audio/x-midi" multiple hidden>
     </header>
 
     <main class="app-main">
@@ -52,8 +52,62 @@
           <span class="sr-only">Traccia MIDI</span>
           <select id="track"></select>
         </label>
-        <h2 class="library-heading">Libreria</h2>
+        <div class="library-tools">
+          <h2 class="library-heading">Libreria</h2>
+          <a class="button secondary" href="#catalogo"><img src="assets/icons/library.png" alt="" draggable="false"> Catalogo MIDI</a>
+        </div>
         <ul id="library" class="song-list"></ul>
+      </section>
+
+      <section id="catalogo" class="screen catalog-screen" aria-labelledby="catalog-title" hidden>
+        <h1 id="catalog-title">Catalogo MIDI</h1>
+        <p class="meta">Scarica i file, poi tocca <strong>+</strong> per aggiungerli ai tuoi spartiti.</p>
+        <p id="catalog-file-status" class="notice" role="status" hidden></p>
+        <ul class="catalog-list">
+          <li><a href="https://www.karapertutti.altervista.org/browser.php?path=Rondo%CC%80+Veneziano&amp;q=Rondoven" data-midi="Rondò Veneziano - Rondoven.mid" target="_blank" rel="noopener noreferrer">
+            <span><strong>Rondò Veneziano</strong><small>Arrangiamento completo · 3:36 · Oboe</small></span><span class="catalog-action">Apri archivio</span>
+          </a></li>
+        </ul>
+        <h2>Ocarina of Time</h2>
+        <ul class="catalog-list zelda-catalog">
+          <li><a href="https://www.vgmusic.com/file/63b1b4ab2e01d722e50be5f45ae7d9e0.html" data-midi="mp_saria.mid" target="_blank" rel="noopener noreferrer">
+            <strong>Canzone di Saria</strong><span class="catalog-action">Apri MIDI</span>
+          </a></li>
+          <li><a href="https://www.vgmusic.com/file/b4d49e959de1d0526faa7b5d125962f5.html" data-midi="z64inwml.mid" data-track="2" target="_blank" rel="noopener noreferrer">
+            <strong>Canzone delle Tempeste</strong><span class="catalog-action">Apri MIDI</span>
+          </a></li>
+          <li><a href="https://www.vgmusic.com/file/a55d9cf0b76eededf2ca2ec7f9af0c87.html" data-midi="z5zelda.mid" target="_blank" rel="noopener noreferrer">
+            <strong>Ninna nanna di Zelda</strong><span class="catalog-action">Apri MIDI</span>
+          </a></li>
+          <li><a href="https://www.vgmusic.com/file/baa6379cab26258c26f3b43270eb2784.html" data-midi="lzepona2_2.mid" target="_blank" rel="noopener noreferrer">
+            <strong>Canzone di Epona</strong><span class="catalog-action">Apri MIDI</span>
+          </a></li>
+          <li><a href="https://www.infania.net/misc1/video_game_music/Zelda%205%20-%20Ocarina%20of%20Time%20(1998)/?P=*SunsSong.mid" data-midi="Zelda 5 - Ocarina of Time (1998) - z64-SunsSong.mid" target="_blank" rel="noopener noreferrer">
+            <strong>Canto del Sole</strong><span class="catalog-action">Apri MIDI</span>
+          </a></li>
+          <li><a href="https://bitmidi.com/zelda-ocarina-of-time-song-of-time-mid" data-midi="112984.mid" target="_blank" rel="noopener noreferrer">
+            <strong>Canzone del tempo</strong><span class="catalog-action">Apri MIDI</span>
+          </a></li>
+          <li><a href="https://www.vgmusic.com/file/13541aa48ca7e7c9b4b587363f22c38a.html" data-midi="zoot-minforest.mid" target="_blank" rel="noopener noreferrer">
+            <strong>Minuetto della foresta</strong><span class="catalog-action">Apri MIDI</span>
+          </a></li>
+          <li><a href="https://www.vgmusic.com/file/d99f03ce2914e1514f4c785d1df7083b.html" data-midi="OoTBoF.mid" data-track="1" target="_blank" rel="noopener noreferrer">
+            <strong>Bolero del fuoco</strong><span class="catalog-action">Apri MIDI</span>
+          </a></li>
+          <li><a href="https://www.vgmusic.com/file/a16db0d841013471d6cd0819c906cc9a.html" data-midi="Ocarina_of_Time_-_Serenade_of_Water.mid" target="_blank" rel="noopener noreferrer">
+            <strong>Serenata dell’acqua</strong><span class="catalog-action">Apri MIDI</span>
+          </a></li>
+          <li><a href="https://www.vgmusic.com/file/b3a591e1784387f4bb5a661968ab6aff.html" data-midi="OoTRoS.mid" data-track="1" target="_blank" rel="noopener noreferrer">
+            <strong>Requiem dello spirito</strong><span class="catalog-action">Apri MIDI</span>
+          </a></li>
+          <li><a href="https://www.vgmusic.com/file/b0042c72159112c31670975f0507b4ae.html" data-midi="Z5NocturneOfShadow.mid" target="_blank" rel="noopener noreferrer">
+            <strong>Notturno delle ombre</strong><span class="catalog-action">Apri MIDI</span>
+          </a></li>
+          <li><a href="https://www.vgmusic.com/file/2d16ded77b794fecb57e9687b604f316.html" data-midi="Prelude_Of_Light.mid" data-track="2" target="_blank" rel="noopener noreferrer">
+            <strong>Preludio della luce</strong><span class="catalog-action">Apri MIDI</span>
+          </a></li>
+        </ul>
+        <p class="meta catalog-more"><a href="https://www.zeldadungeon.net/wiki/Ocarina_of_Time_Midis" target="_blank" rel="noopener noreferrer">Altri MIDI della colonna sonora</a></p>
       </section>
 
       <section id="ascolta" class="screen listening-screen" aria-labelledby="listen-title" hidden>
