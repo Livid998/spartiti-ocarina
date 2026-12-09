@@ -1,0 +1,15 @@
+{
+  "id": "./",
+  "name": "Ocarina Hero",
+  "short_name": "Ocarina Hero",
+  "lang": "it",
+  "start_url": "./?v=app#brani",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#111a24",
+  "theme_color": "#111a24",
+  "icons": [
+    { "src": "assets/icons/app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

@@ -113,8 +113,8 @@ const OcarinaHeroMusic = ((midi) => {
       start: note.start + offset,
       end: note.end + offset,
     }));
-    const simpleSong = (id, title, bpm, palette, sequence) => ({
-      id, title, author: "Melodia tradizionale", palette, bpm,
+    const simpleSong = (id, title, bpm, palette, sequence, author = "Melodia tradizionale") => ({
+      id, title, author, palette, bpm,
       ticksPerBeat: 96,
       tempoChanges: [{ tick: 0, microseconds: Math.round(60000000 / bpm) }],
       parts: [makeTrack(sequence, 96)],
@@ -123,7 +123,18 @@ const OcarinaHeroMusic = ((midi) => {
     const bellRun = [[67, .5], [69, .5], [67, .5], [65, .5], 64, 60];
     const starStart = [60, 60, 67, 67, 69, 69, [67, 2], 65, 65, 64, 64, 62, 62, [60, 2]];
     const starMiddle = [67, 67, 65, 65, 64, 64, [62, 2]];
+    const lights = [[67, .5], [69, .5], 74, [71, .5], [67, .5], 69,
+      71, [72, .5], [71, .5], 74, [76, .5], [74, .5]];
+    const storm = [62, [69, .5], [65, .5], 64, [67, .5], [69, .5], 72, 67];
     return [
+      simpleSong("lucciole", "Sentiero delle lucciole", 112, "verde", [
+        ...lights, 76, [74, .5], [72, .5], 71, 74, [72, .5], [69, .5], [67, 2], [null, 1],
+        ...lights, 72, 76, [74, .5], [71, .5], 69, [71, .5], [69, .5], [67, 3],
+      ], "Melodia originale"),
+      simpleSong("pioggia", "Pioggia sulle torri", 110, "blu", [
+        ...storm, 74, [72, .5], [69, .5], 67, [65, .5], [64, .5], [62, 2],
+        ...storm, [76, .5], [74, .5], 72, 69, [65, .5], [64, .5], [62, 2],
+      ], "Melodia originale"),
       {
         id: "inno", title: "Inno alla gioia", author: "Ludwig van Beethoven", palette: "lilla", bpm: 96,
         ticksPerBeat: demo.ticksPerBeat,

@@ -63,12 +63,17 @@
       button.type = "button";
       button.className = "song-card";
       button.dataset.song = item.id;
+      button.dataset.palette = item.palette ?? "";
       button.setAttribute("aria-pressed", String(item === song));
 
       const symbol = document.createElement("span");
       symbol.className = "song-symbol";
-      symbol.setAttribute("aria-hidden", "true");
-      symbol.textContent = item.palette === "menta" ? "♫" : item.palette === "pesca" ? "✦" : "♪";
+      const icon = document.createElement("img");
+      const picture = item.id === "lucciole" ? "forest" : item.id === "pioggia" ? "rain" : "note";
+      icon.src = `assets/icons/${picture}.png`;
+      icon.alt = "";
+      icon.draggable = false;
+      symbol.append(icon);
       const description = document.createElement("span");
       description.className = "song-description";
       const title = document.createElement("strong");
@@ -166,6 +171,7 @@
     reset();
     screen = next;
     document.body.dataset.screen = screen;
+    $("import-button").hidden = screen !== "brani";
     for (const id of screens) $(id).hidden = id !== screen;
     for (const link of document.querySelectorAll(".navigation a")) {
       if (link.hash === "#" + screen) link.setAttribute("aria-current", "page");
@@ -193,9 +199,13 @@
   function refresh() {
     const playRun = session?.mode === "gioca" ? session : null;
     const listenRun = session?.mode === "ascolta" ? session : null;
-    document.body.dataset.round = playRun ? playRun.paused === null ? "live" : "paused" : result ? "result" : "ready";
-    write("game-toggle", playRun ? playRun.paused === null ? "Pausa" : "Riprendi" : result ? "Rigioca" : "Inizia");
-    write("listen-toggle", listenRun ? listenRun.paused === null ? "Pausa" : "Riprendi" : "Riproduci");
+    const playing = playRun?.paused === null;
+    const listening = listenRun?.paused === null;
+    document.body.dataset.round = playing ? "live" : playRun ? "paused" : result ? "result" : "ready";
+    write("game-label", playing ? "Pausa" : playRun ? "Riprendi" : result ? "Rigioca" : "Inizia");
+    write("listen-label", listening ? "Pausa" : listenRun ? "Riprendi" : "Riproduci");
+    $("game-icon").src = playing ? "assets/icons/pause.png" : "assets/icons/play.png";
+    $("listen-icon").src = listening ? "assets/icons/pause.png" : "assets/icons/play.png";
     $("game-toggle").disabled = loading || !sections.length;
     $("listen-toggle").disabled = loading || !chart.notes.length;
     $("game-stop").hidden = !playRun;
@@ -351,7 +361,7 @@
       const duration = run?.round.duration ?? chart.duration / Number($("listen-speed").value);
       const note = run?.round.notes[run.crossed - 1];
       updateProgress("listen", time, duration);
-      write("listen-pitch", note && time < note.end ? OcarinaMidi.noteName(note.pitch) : "♪");
+      write("listen-pitch", note && time < note.end ? OcarinaMidi.noteName(note.pitch) : "");
       drawListening(run ? time * run.speed : 0);
     } else if (screen === "gioca") {
       const run = session?.mode === "gioca" ? session : null;
@@ -415,7 +425,7 @@
   function paintPads() {
     const presses = [...inputs.values()];
     const live = presses.at(-1);
-    write("free-pitch", screen === "suona" && live ? OcarinaMidi.noteName(live.pitch) : "♪");
+    write("free-pitch", screen === "suona" && live ? OcarinaMidi.noteName(live.pitch) : "");
     const pads = screen === "gioca" ? gamePads : freePads;
     for (const [index, pad] of pads.entries()) pad.classList.toggle("is-pressed", presses.some(({ lane }) => lane === index));
   }
@@ -640,7 +650,7 @@
     }
   });
 
-  selectSong(library[1]);
+  selectSong(library[0]);
   route();
   const resizeObserver = new ResizeObserver(() => {
     resize(gameField);

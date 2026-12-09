@@ -3,163 +3,173 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="description" content="Un’ocarina da suonare, melodie da ascoltare e un gioco di ritmo.">
-  <meta name="theme-color" content="#101b18">
+  <meta name="description" content="Suona l’ocarina e segui le note a tempo.">
+  <meta name="theme-color" content="#111a24">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Ocarina Hero</title>
-  <link rel="stylesheet" href="style.css?v=studio">
+  <link rel="manifest" href="app.webmanifest?v=app">
+  <link rel="apple-touch-icon" href="assets/icons/app-180.png">
+  <link rel="icon" href="assets/icons/app-192.png">
+  <link rel="stylesheet" href="style.css?v=app">
   <script src="../midi.js?v=hero" defer></script>
-  <script src="music.js?v=studio-2" defer></script>
-  <script src="instrument.js?v=studio" defer></script>
-  <script src="game.js?v=studio-2" defer></script>
+  <script src="music.js?v=app" defer></script>
+  <script src="instrument.js?v=app" defer></script>
+  <script src="game.js?v=app" defer></script>
 </head>
 <body data-screen="brani">
-  <header class="site-header">
-    <a class="brand" href="#brani" aria-label="Ocarina Hero, brani">
-      <span class="brand-mark" aria-hidden="true"><i></i></span>
-      <span class="brand-name">Ocarina Hero</span>
-    </a>
-    <nav class="navigation" aria-label="Modalità">
-      <a href="#brani" aria-current="page">Brani</a>
-      <a href="#ascolta">Ascolta</a>
-      <a href="#suona">Suona</a>
-      <a href="#gioca">Gioca</a>
-    </nav>
-  </header>
+  <div class="app-shell">
+    <header class="app-bar">
+      <a class="wordmark" href="#brani" aria-label="Ocarina Hero, brani">
+        <img src="assets/icons/app-192.png" width="31" height="31" alt="" draggable="false">
+        <span>Ocarina Hero</span>
+      </a>
+      <button id="import-button" class="icon-button secondary" type="button" aria-label="Importa MIDI" title="Importa MIDI">
+        <img src="assets/icons/plus.png" alt="" draggable="false">
+      </button>
+      <input id="midi-file" type="file" accept=".mid,.midi,audio/midi,audio/x-midi" hidden>
+    </header>
 
-  <main class="app">
-    <section id="brani" class="screen library-screen" aria-labelledby="library-title">
-      <div class="songbook">
-        <div class="songbook-heading">
-          <h1 id="library-title">Brani</h1>
-          <button id="import-button" class="button secondary" type="button"><span aria-hidden="true">＋</span> Importa MIDI</button>
-          <input id="midi-file" type="file" accept=".mid,.midi,audio/midi,audio/x-midi" hidden>
-        </div>
+    <main class="app-main">
+      <section id="brani" class="screen library-screen" aria-labelledby="library-title">
+        <h1 id="library-title">Brani</h1>
         <p id="file-status" class="notice" role="status" hidden></p>
-        <ul id="library" class="song-list"></ul>
-      </div>
-      <div class="feature">
-        <img class="feature-art" src="assets/ocarina-studio.jpg" alt="" fetchpriority="high">
-        <div class="feature-content">
-          <p id="feature-author" class="feature-meta"></p>
-          <h2 id="feature-title"></h2>
-          <p id="feature-meta" class="feature-meta"></p>
-          <label id="track-control" class="select-control" hidden>
-            <span class="sr-only">Traccia MIDI</span>
-            <select id="track"></select>
-          </label>
-          <div class="feature-actions">
-            <a class="button secondary" href="#ascolta">Ascolta</a>
-            <a class="button primary" href="#gioca">Gioca</a>
+        <div class="featured">
+          <img class="cover" src="assets/ocarina-studio.jpg" alt="" draggable="false" fetchpriority="high">
+          <div class="featured-copy">
+            <p id="feature-author" class="eyebrow"></p>
+            <h2 id="feature-title"></h2>
+            <p id="feature-meta" class="meta"></p>
+            <div class="actions">
+              <a class="button secondary" href="#ascolta"><img src="assets/icons/headphones.png" alt="" draggable="false"> Ascolta</a>
+              <a class="button primary" href="#gioca"><img src="assets/icons/play.png" alt="" draggable="false"> Gioca</a>
+            </div>
           </div>
         </div>
-      </div>
-    </section>
+        <label id="track-control" class="select-control" hidden>
+          <span class="sr-only">Traccia MIDI</span>
+          <select id="track"></select>
+        </label>
+        <h2 class="library-heading">Libreria</h2>
+        <ul id="library" class="song-list"></ul>
+      </section>
 
-    <section id="ascolta" class="screen listening-screen" aria-labelledby="listen-title" hidden>
-      <div class="listening-top">
-        <div class="song-heading">
-          <h1 id="listen-title"></h1>
-          <p id="listen-author"></p>
+      <section id="ascolta" class="screen listening-screen" aria-labelledby="listen-title" hidden>
+        <div class="listen-cover">
+          <img src="assets/ocarina-studio.jpg" alt="" draggable="false">
+          <span id="listen-pitch" class="pitch-indicator" aria-hidden="true"></span>
         </div>
-        <div class="controls">
-          <label class="select-control">
-            <span class="sr-only">Velocità di ascolto</span>
-            <select id="listen-speed">
-              <option value="0.75">75%</option>
-              <option value="1" selected>100%</option>
-              <option value="1.15">115%</option>
-            </select>
-          </label>
-          <button id="listen-toggle" class="button primary" type="button">Riproduci</button>
+        <div class="listen-details">
+          <div class="song-heading">
+            <h1 id="listen-title"></h1>
+            <p id="listen-author" class="meta"></p>
+          </div>
+          <div class="listen-viz">
+            <div id="listen-field" class="listen-field">
+              <canvas id="listen-roll" role="img" aria-label="Spartito della melodia nel tempo"></canvas>
+            </div>
+            <div class="time-row">
+              <span id="listen-elapsed">0:00</span>
+              <progress id="listen-progress" max="1" value="0" aria-label="Avanzamento del brano"></progress>
+              <span id="listen-duration">0:00</span>
+            </div>
+          </div>
+          <div class="listen-controls controls">
+            <button id="listen-toggle" class="icon-button primary play-toggle" type="button">
+              <img id="listen-icon" src="assets/icons/play.png" alt="" draggable="false">
+              <span id="listen-label" class="sr-only">Riproduci</span>
+            </button>
+            <label class="select-control">
+              <span class="sr-only">Velocità di ascolto</span>
+              <select id="listen-speed">
+                <option value="0.75">75%</option>
+                <option value="1" selected>100%</option>
+                <option value="1.15">115%</option>
+              </select>
+            </label>
+          </div>
+          <p id="listen-status" class="notice" role="status"></p>
         </div>
-      </div>
-      <div class="listen-viz">
-        <div class="listen-emblem" aria-hidden="true">
-          <span id="listen-pitch">♪</span>
-        </div>
-        <div id="listen-field" class="listen-field">
-          <canvas id="listen-roll" role="img" aria-label="Spartito della melodia nel tempo"></canvas>
-        </div>
-        <div class="time-row">
-          <span id="listen-elapsed">0:00</span>
-          <progress id="listen-progress" max="1" value="0" aria-label="Avanzamento del brano"></progress>
-          <span id="listen-duration">0:00</span>
-        </div>
-      </div>
-      <p id="listen-status" class="notice" role="status"></p>
-    </section>
+      </section>
 
-    <section id="suona" class="screen free-screen" aria-labelledby="free-title" hidden>
-      <div class="free-art">
-        <img src="assets/ocarina-studio.jpg" alt="">
+      <section id="suona" class="screen free-screen" aria-labelledby="free-title" hidden>
         <div class="free-heading">
           <h1 id="free-title">Suona</h1>
           <p id="free-status" class="notice" role="status">Tocca un tasto o usa la tastiera.</p>
         </div>
-        <output id="free-pitch" class="free-pitch" aria-label="Nota suonata">♪</output>
-      </div>
-      <div id="free-pads" class="pads free-pads" aria-label="Tasti dell’ocarina"></div>
-    </section>
+        <div class="free-art">
+          <img src="assets/ocarina-studio.jpg" alt="" draggable="false">
+          <output id="free-pitch" class="pitch-indicator" aria-label="Nota suonata"></output>
+        </div>
+        <div id="free-pads" class="pads free-pads" aria-label="Tasti dell’ocarina"></div>
+      </section>
 
-    <section id="gioca" class="screen game-screen" aria-labelledby="game-title" hidden>
-      <div class="gamebar">
-        <div class="game-song">
-          <h1 id="game-title"></h1>
-          <p id="game-meta"></p>
-        </div>
-        <div class="game-readout">
-          <div class="score">
-            <span>Punti</span><strong id="score">0</strong>
+      <section id="gioca" class="screen game-screen" aria-labelledby="game-title" hidden>
+        <div class="gamebar">
+          <div class="game-song">
+            <h1 id="game-title"></h1>
+            <p id="game-meta" class="meta"></p>
           </div>
-          <div class="score combo-score">
-            <span>Serie</span><strong id="combo">0</strong>
+          <div class="game-readout">
+            <div class="score"><span>Punti</span><strong id="score">0</strong></div>
+            <div class="score combo-score"><span>Serie</span><strong id="combo">0</strong></div>
+            <div class="score accuracy-score"><span>Precisione</span><strong id="accuracy">—</strong></div>
           </div>
-          <div class="score accuracy-score">
-            <span>Precisione</span><strong id="accuracy">—</strong>
+          <div class="controls game-controls">
+            <label id="section-control" class="select-control ready-setting" hidden>
+              <span class="sr-only">Frase da giocare</span>
+              <select id="section-select"></select>
+            </label>
+            <label class="select-control ready-setting">
+              <span class="sr-only">Velocità della partita</span>
+              <select id="game-speed">
+                <option value="0.75">75%</option>
+                <option value="1" selected>100%</option>
+                <option value="1.15">115%</option>
+              </select>
+            </label>
+            <button id="game-stop" type="button" class="icon-button secondary" aria-label="Ferma" title="Ferma" hidden>
+              <img class="light-icon" src="assets/icons/stop.png" alt="" draggable="false">
+            </button>
+            <button id="game-toggle" type="button" class="icon-button primary">
+              <img id="game-icon" src="assets/icons/play.png" alt="" draggable="false">
+              <span id="game-label" class="sr-only">Inizia</span>
+            </button>
           </div>
         </div>
-        <div class="game-controls controls">
-          <label id="section-control" class="select-control ready-setting" hidden>
-            <span class="sr-only">Frase da giocare</span>
-            <select id="section-select"></select>
-          </label>
-          <label class="select-control ready-setting">
-            <span class="sr-only">Velocità della partita</span>
-            <select id="game-speed">
-              <option value="0.75">75%</option>
-              <option value="1" selected>100%</option>
-              <option value="1.15">115%</option>
-            </select>
-          </label>
-          <button id="game-stop" type="button" class="button secondary" hidden>Ferma</button>
-          <button id="game-toggle" type="button" class="button primary">Inizia</button>
+        <div class="game-strip">
+          <span id="game-elapsed" class="small-time">0:00</span>
+          <progress id="game-progress" max="1" value="0" aria-label="Avanzamento della partita"></progress>
+          <span id="game-duration" class="small-time">0:00</span>
         </div>
-      </div>
-      <div class="game-strip">
-        <span id="game-elapsed" class="small-time">0:00</span>
-        <progress id="game-progress" max="1" value="0" aria-label="Avanzamento della partita"></progress>
-        <span id="game-duration" class="small-time">0:00</span>
-      </div>
-      <div id="stage" class="stage">
-        <canvas id="lanes" role="img" aria-label="Le note cadono verso la linea di battuta"></canvas>
-        <section id="results" class="results" aria-labelledby="results-title" hidden>
-          <div class="result-card">
-            <h2 id="results-title">Brano completato</h2>
-            <strong id="results-points"></strong>
-            <p id="results-summary"></p>
-            <button id="replay" class="button primary" type="button">Riprova</button>
+        <div class="stage">
+          <canvas id="lanes" role="img" aria-label="Le note cadono verso la linea di battuta"></canvas>
+          <section id="results" class="results" aria-labelledby="results-title" hidden>
+            <div class="result-card">
+              <h2 id="results-title">Brano completato</h2>
+              <strong id="results-points"></strong>
+              <p id="results-summary"></p>
+              <button id="replay" class="button primary" type="button"><img src="assets/icons/play.png" alt="" draggable="false"> Riprova</button>
+            </div>
+          </section>
+        </div>
+        <div class="game-floor">
+          <div id="pads" class="pads" aria-label="Tasti della partita"></div>
+          <div class="game-caption">
+            <p id="game-status" class="notice" role="status"></p>
+            <p class="rotation">Gira il telefono per allargare le corsie.</p>
+            <output id="judgment" class="judgment" aria-hidden="true"></output>
           </div>
-        </section>
-      </div>
-      <div class="game-floor">
-        <div id="pads" class="pads" aria-label="Tasti della partita"></div>
-        <div class="game-caption">
-          <p id="game-status" class="notice" role="status"></p>
-          <p class="rotation">Gira il telefono per allargare le corsie.</p>
-          <output id="judgment" class="judgment" aria-hidden="true"></output>
         </div>
-      </div>
-    </section>
-  </main>
+      </section>
+    </main>
+
+    <nav class="tabs navigation" aria-label="Modalità">
+      <a href="#brani" aria-current="page"><img src="assets/icons/library.png" alt="" draggable="false"><span>Brani</span></a>
+      <a href="#ascolta"><img src="assets/icons/headphones.png" alt="" draggable="false"><span>Ascolta</span></a>
+      <a href="#suona"><img src="assets/icons/ocarina.png" alt="" draggable="false"><span>Suona</span></a>
+      <a href="#gioca"><img src="assets/icons/game.png" alt="" draggable="false"><span>Gioca</span></a>
+    </nav>
+  </div>
 </body>
 </html>
