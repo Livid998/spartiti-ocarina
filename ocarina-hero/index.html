@@ -5,19 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Suona l’ocarina e segui le note a tempo.">
   <meta name="theme-color" content="#141e1b">
+  <meta name="ocarina-build" content="1">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Ocarina Hero</title>
-  <link rel="manifest" href="app.webmanifest?v=spartiti">
+  <link rel="manifest" href="app.webmanifest?v=collegamenti">
   <link rel="apple-touch-icon" href="assets/icons/app-180.png">
   <link rel="icon" href="assets/icons/app-192.png">
-  <link rel="stylesheet" href="style.css?v=spartiti">
+  <link rel="stylesheet" href="style.css?v=collegamenti">
   <script src="../midi.js?v=hero" defer></script>
   <script src="base-scores.js?v=spartiti" defer></script>
   <script src="music.js?v=spartiti" defer></script>
   <script src="instrument.js?v=midi" defer></script>
   <script src="editor.js?v=spartiti" defer></script>
-  <script src="game.js?v=spartiti" defer></script>
+  <script src="score-link.js?v=collegamenti" defer></script>
+  <script src="game.js?v=collegamenti" defer></script>
 </head>
 <body data-screen="brani">
   <div class="app-shell">
@@ -26,9 +28,12 @@
         <img src="assets/icons/app-192.png" width="31" height="31" alt="" draggable="false">
         <span>Ocarina Hero</span>
       </a>
-      <button id="import-button" class="icon-button secondary" type="button" aria-label="Importa spartiti o MIDI" title="Importa spartiti o MIDI">
-        <img src="assets/icons/plus.png" alt="" draggable="false">
-      </button>
+      <div class="app-bar-buttons">
+        <a id="app-update" class="button secondary" href="./" hidden>Aggiorna app</a>
+        <button id="import-button" class="icon-button secondary" type="button" aria-label="Importa spartiti o MIDI" title="Importa spartiti o MIDI">
+          <img src="assets/icons/plus.png" alt="" draggable="false">
+        </button>
+      </div>
       <input id="midi-file" type="file" accept=".mid,.midi,.json,audio/midi,audio/x-midi,application/json" multiple hidden>
     </header>
 
@@ -38,6 +43,7 @@
           <h1 id="library-title">Spartiti</h1>
           <a id="new-score" href="#editor" class="button primary"><img src="assets/icons/note.png" class="dark-icon" alt="" draggable="false"> Nuovo spartito</a>
         </div>
+        <p id="offline-ready" class="meta" hidden>Disponibile offline</p>
         <p id="file-status" class="notice" role="status" hidden></p>
         <div class="featured">
           <div class="featured-art">

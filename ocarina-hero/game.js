@@ -5,6 +5,7 @@
   const instrument = OcarinaHeroInstrument;
   const $ = (id) => document.getElementById(id);
   const screens = ["brani", "editor", "catalogo", "ascolta", "suona", "gioca"];
+  const build = Number(document.querySelector('meta[name="ocarina-build"]').content);
   const catalogEntries = new Map(
     [...document.querySelectorAll(".catalog-list a[data-midi]")].map((link) => [
       link.dataset.midi.normalize("NFC").toLowerCase(),
@@ -31,6 +32,7 @@
   let session;
   let result;
   let loading = false;
+  let checkingVersion = false;
   let runToken = 0;
   let importToken = 0;
   let frame = 0;
@@ -135,9 +137,10 @@
     return prefix + "-" + suffix;
   }
 
-  function persistLibrary() {
+  function persistLibrary(changes) {
     try {
-      localStorage.setItem(libraryKey, JSON.stringify(localSongs));
+      const merged = new Map([...localSongs, ...readLibrary(), ...changes].map((item) => [item.id, item]));
+      localStorage.setItem(libraryKey, JSON.stringify([...merged.values()]));
       return true;
     } catch {
       return false;
@@ -149,6 +152,37 @@
     status.classList.remove("is-error");
     status.textContent = text;
     status.hidden = false;
+    $("brani").scrollTop = 0;
+  }
+
+  async function checkVersion() {
+    if (checkingVersion) return;
+    checkingVersion = true;
+    try {
+      const response = await fetch("version.json", { cache: "no-store" });
+      if (!response.ok) return;
+      const latest = await response.json();
+      if (!Number.isSafeInteger(latest?.build) || latest.build <= build ||
+          typeof latest.version !== "string" || !/^[a-z0-9-]+$/.test(latest.version)) return;
+      const update = $("app-update");
+      update.href = "./?v=" + latest.version + "#brani";
+      update.hidden = false;
+    } catch {
+      // The app remains usable when the update check can't reach the server.
+    } finally {
+      checkingVersion = false;
+    }
+  }
+
+  async function prepareOffline() {
+    if (!("serviceWorker" in navigator)) return;
+    try {
+      await navigator.serviceWorker.register("./service-worker.js", { updateViaCache: "none" });
+      await navigator.serviceWorker.ready;
+      $("offline-ready").hidden = false;
+    } catch {
+      // Some browser sessions disable service workers and can still use the online app.
+    }
   }
 
   function saveEditorScore(draft) {
@@ -161,7 +195,7 @@
       localSongs[localIndex] = item;
       library[library.findIndex(({ id }) => id === item.id)] = item;
     }
-    const saved = persistLibrary();
+    const saved = persistLibrary([item]);
     selectSong(item);
     showLibraryStatus(saved ? "Spartito salvato nella libreria." : "Spartito disponibile per questa sessione.");
     location.hash = "brani";
@@ -220,7 +254,7 @@
 
     library.push(...added);
     localSongs.push(...added);
-    const saved = persistLibrary();
+    const saved = persistLibrary(added);
     selectSong(added[0]);
     const count = added.length === 1 ? "Spartito aggiunto" : `${added.length} spartiti aggiunti`;
     const detail = errors.length === 1 ? " Un file non è stato letto." : errors.length ? ` ${errors.length} file non sono stati letti.` : "";
@@ -228,8 +262,39 @@
     if (screen === "catalogo") location.hash = "brani";
   }
 
+  async function importLinkedScore(encoded) {
+    const token = ++importToken;
+    showLibraryStatus("Apro lo spartito…");
+    try {
+      const item = await OcarinaHeroScoreLink.readLink(encoded);
+      if (token !== importToken) return;
+      const existing = localSongs.find(({ id }) => id === item.id);
+      if (existing) {
+        selectSong(existing);
+        showLibraryStatus(existing.title + " è già nella libreria.");
+        return;
+      }
+      library.push(item);
+      localSongs.push(item);
+      const saved = persistLibrary([item]);
+      selectSong(item);
+      showLibraryStatus(saved ? item.title + " aggiunto alla libreria." : item.title + " disponibile per questa sessione.");
+    } catch (error) {
+      if (token !== importToken) return;
+      const status = $("file-status");
+      status.classList.add("is-error");
+      status.textContent = error.message || "Impossibile aprire lo spartito dal link.";
+    }
+  }
+
   function route() {
-    const requested = location.hash.slice(1);
+    let requested = location.hash.slice(1);
+    if (requested.startsWith("spartito=")) {
+      const scoreLink = requested.slice("spartito=".length);
+      history.replaceState(history.state, "", "#brani");
+      requested = "brani";
+      importLinkedScore(scoreLink);
+    }
     const next = requested === "gioco" ? "gioca" : screens.includes(requested) ? requested : "brani";
     if (next === screen) return;
     reset();
@@ -761,15 +826,27 @@
     for (const key of inputs.keys()) lift(key);
   });
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden && session) pause();
-    else if (document.hidden && (inputs.size || loading)) {
+    if (!document.hidden) checkVersion();
+    else if (session) pause();
+    else if (inputs.size || loading) {
       reset();
       refresh();
     }
   });
+  window.addEventListener("pageshow", checkVersion);
+  window.addEventListener("storage", (event) => {
+    if (event.key !== libraryKey) return;
+    const known = new Set(localSongs.map(({ id }) => id));
+    const added = readLibrary().filter(({ id }) => !known.has(id));
+    if (!added.length) return;
+    localSongs.push(...added);
+    library.push(...added);
+    renderLibrary();
+  });
 
   selectSong(library[0]);
   route();
+  prepareOffline();
   const resizeObserver = new ResizeObserver(() => {
     resize(gameField);
     resize(listenField);

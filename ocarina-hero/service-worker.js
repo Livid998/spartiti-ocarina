@@ -1,0 +1,67 @@
+"use strict";
+
+const release = "collegamenti";
+const root = new URL("./", self.location.href);
+const cachePrefix = "ocarina-hero-offline-";
+const cacheName = cachePrefix + release;
+const shell = new URL("./?v=" + release, root).href;
+const images = [
+  "app-180", "app-192", "app-512", "forest", "game", "headphones", "library", "note",
+  "ocarina", "pause", "play", "plus", "rain", "restart", "stop",
+];
+const assets = new Set([
+  "app.webmanifest?v=" + release,
+  "style.css?v=" + release,
+  "score-link.js?v=" + release,
+  "game.js?v=" + release,
+  "../midi.js?v=hero",
+  "base-scores.js?v=spartiti",
+  "music.js?v=spartiti",
+  "instrument.js?v=midi",
+  "editor.js?v=spartiti",
+  "assets/ocarina-rame.png",
+  "assets/instrument-serif.woff2",
+  ...images.map((name) => "assets/icons/" + name + ".png"),
+].map((asset) => new URL(asset, root).href));
+
+async function prepareOffline() {
+  const cache = await caches.open(cacheName);
+  const page = await fetch(shell, { cache: "reload" });
+  if (!page.ok || !(await page.clone().text()).includes('game.js?v=' + release + '"')) {
+    throw new Error("La versione da salvare offline non è ancora disponibile.");
+  }
+  await cache.addAll([...assets].map((url) => new Request(url, { cache: "reload" })));
+  await cache.put(shell, page);
+  await self.skipWaiting();
+}
+
+async function activateOffline() {
+  const obsolete = (await caches.keys()).filter((name) => name.startsWith(cachePrefix) && name !== cacheName);
+  await Promise.all(obsolete.map((name) => caches.delete(name)));
+  await self.clients.claim();
+}
+
+async function openPage(request) {
+  try {
+    return await fetch(request);
+  } catch {
+    return (await caches.open(cacheName)).match(shell).then((response) => response ?? Response.error());
+  }
+}
+
+async function openAsset(request) {
+  const cache = await caches.open(cacheName);
+  return (await cache.match(request)) ?? fetch(request);
+}
+
+self.addEventListener("install", (event) => event.waitUntil(prepareOffline()));
+self.addEventListener("activate", (event) => event.waitUntil(activateOffline()));
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
+  if (url.origin !== root.origin) return;
+  const isAppPage = url.pathname === root.pathname || url.pathname === root.pathname + "index.html";
+  if (request.mode === "navigate" && isAppPage) event.respondWith(openPage(request));
+  else if (assets.has(url.href)) event.respondWith(openAsset(request));
+});
