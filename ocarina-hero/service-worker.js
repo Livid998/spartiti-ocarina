@@ -1,6 +1,6 @@
 "use strict";
 
-const release = "intarsi";
+const release = "intarsi-cc";
 importScripts("guest-scores.js?v=" + release);
 const root = new URL("./", self.location.href);
 const cachePrefix = "ocarina-hero-offline-";
@@ -13,7 +13,8 @@ const images = [
 const covers = [
   "au-clair", "auld-lang-syne", "danza-dei-korogu", "estate-gerudo", "girotondo", "greensleeves", "inno", "lanterna-lago", "lucciole",
   "marcia-turca", "martino", "mattino", "minuetto-sol", "per-elisa", "pioggia", "ponte-rame",
-  "primavera-korogu", "primavera-vivaldi", "rondo-all-hyruliana", "sentiero-delle-stelle", "sonata-n5", "stellina", "vento-rovine",
+  "primavera-korogu", "primavera-vivaldi", "rondo-all-hyruliana", "sangue-dei-gerudo", "sentiero-delle-stelle",
+  "sonata-n5", "stellina", "vento-rovine",
 ];
 const recordingUrls = new Set(OcarinaHeroGuestScores.flatMap(({ recordings = [] }) =>
   recordings.map(({ src }) => new URL(src, root).href)));

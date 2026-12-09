@@ -1408,6 +1408,8 @@
     versions.value = "0";
     $("recording-version-control").hidden = song.recordings.length < 2;
     write("recording-title", song.title + " · " + song.author);
+    $("recording-credit").href = song.source;
+    write("recording-credit", song.attribution);
     $("recording-dialog").showModal();
     playRecordingVersion();
   });
