@@ -22,12 +22,14 @@
   const recordsKey = "ocarinaHero.records.v3";
   const audioKey = "ocarinaHero.audio.v1";
   const colors = ["#a6d4c9", "#9aced0", "#b3cfb5", "#efd38b", "#edbc81", "#e4a998", "#c3dca5", "#b6c8df"];
+  const thumbColors = ["#98ded4", "#f0ca82"];
+  const receiverOffsets = [-1, 0, 1];
   const genreLabels = { classica: "Classica", tradizionali: "Tradizionale", originali: "Originale", personali: "Spartito personale" };
   const ratings = { perfect: "✧ Perfetto", good: "Bene", early: "Bene · In anticipo", late: "Bene · In ritardo",
     "too-early": "Troppo presto", "too-late": "Troppo tardi", hold: "Tieni premuto", pair: "Tocca il tasto illuminato",
     short: "Rilasciata presto", miss: "Mancata", extra: "Fuori tempo" };
   const freeLanes = makeKeyboard([60, 62, 64, 65, 67, 69, 71, 72]);
-  const presets = builtInSongs();
+  const presets = [...builtInSongs(), ...OcarinaHeroGuestScores];
   let storedSongs = readLibrary() ?? [];
   let records = readRecords();
   let legacyRecords = readRecords(legacyRecordsKey);
@@ -113,7 +115,7 @@
   }
 
   function recordKey(item, choice, level, assisted = false) {
-    return JSON.stringify(assisted ? [item.id, choice, level, "assistito"] : [item.id, choice, level]);
+    return JSON.stringify(assisted ? [item.id, choice, level, "assistito-v2"] : [item.id, choice, level]);
   }
 
   function updateRecordDisplay() {
@@ -135,8 +137,10 @@
     });
     $("feature-records").hidden = !items.length;
     $("feature-records").replaceChildren(...items);
-    const legacy = Object.keys(gameModes).map((level) =>
-      reducedChartRecords.get(recordKey(song, $("track").value, level))).filter(Boolean)
+    const choice = $("track").value;
+    const oldAssisted = records.get(JSON.stringify([song.id, choice, "facile", "assistito"]));
+    const legacy = [...Object.keys(gameModes).map((level) =>
+      reducedChartRecords.get(recordKey(song, choice, level))), oldAssisted].filter(Boolean)
       .reduce((best, entry) => betterRecord(entry, best) ? entry : best, legacyRecords.get(song.id));
     $("legacy-record").hidden = !legacy || Boolean(items.length);
     if (legacy) write("legacy-record", "Record precedente · " + starText(legacy.stars) + " · " + scoreText(legacy.score));
@@ -282,6 +286,7 @@
     write("track-label", song.movements ? "Versione o movimento" : "Traccia MIDI");
     $("edit-score").hidden = !song.id.startsWith("edit-");
     $("delete-score").hidden = presets.includes(song);
+    $("open-recording").hidden = !(OcarinaHeroGuestScores.includes(song) && song.recordings?.length);
     for (const id of ["feature-title", "listen-title", "game-title"]) write(id, song.title);
     for (const id of ["feature-author", "listen-author"]) write(id, song.author);
     $("feature-cover").src = coverPath(song) ?? "assets/ocarina-rame.png";
@@ -319,7 +324,10 @@
   function configureGame() {
     const level = $("game-mode").value;
     const practice = $("game-format").value === "frase";
-    const part = makePlayChart(chart, level, { ornaments: $("game-ornaments").checked });
+    const part = makePlayChart(chart, level, {
+      ornaments: $("game-ornaments").checked,
+      speed: Number($("game-speed").value),
+    });
     const phrase = phrases[Number($("game-phrase").value)];
     playChart = practice && phrase ? practicePhrase(part, phrase.start, phrase.end) : part;
     $("phrase-control").hidden = !practice || $("game-phrase").options.length < 2;
@@ -520,6 +528,7 @@
     const next = requested === "gioco" ? "gioca" : screens.includes(requested) ? requested : "brani";
     if (next === screen) return;
     if ($("audio-settings").open) $("audio-settings").close();
+    if ($("recording-dialog").open) $("recording-dialog").close();
     reset();
     screen = next;
     document.body.dataset.screen = screen;
@@ -546,7 +555,9 @@
     session = null;
     result = null;
     write("listen-status", "");
-    write("game-status", "Premi quando la nota entra nel tasto.");
+    write("game-status", playChart.targets.length < playChart.notes.length
+      ? "I puntini in fondo alla nota indicano un gruppo da suonare con un tocco."
+      : "Premi quando la nota entra nel tasto.");
     write("free-status", "Tocca un tasto o usa la tastiera.");
   }
 
@@ -792,8 +803,8 @@
           pad.style.removeProperty("--sustain");
         }
         if (!reducedMotion.matches && last !== renderedJudgment && feedback && ["perfect", "good"].includes(last?.rating)) {
-          pad.querySelector(".pad-number").animate([
-            { transform: "scale(1.18)" }, { transform: "scale(1)" },
+          pad.querySelector(".pad-receiver").animate([
+            { transform: "translateX(-50%) scale(1.3)" }, { transform: "translateX(-50%) scale(1)" },
           ], { duration: 200, easing: "ease-out" });
         }
       }
@@ -810,8 +821,9 @@
       if (!phrases[index]) continue;
       if (!report.has(index)) report.set(index, { total: 0, hits: 0 });
       const stats = report.get(index);
-      stats.total++;
-      if (note.status === "played") stats.hits++;
+      const count = note.ornament?.length ?? 1;
+      stats.total += count;
+      if (note.status === "played") stats.hits += count;
     }
     let weakest = Infinity;
     suggestedPhrase = undefined;
@@ -941,18 +953,18 @@
       const button = document.createElement("button");
       button.type = "button";
       button.className = "pad";
-      button.style.setProperty("--lane", colors[lane]);
+      button.style.setProperty("--lane", mode === "gioca" ? thumbColors[Math.floor(lane / 3)] : colors[lane]);
       if (mode === "gioca") {
         const hand = lane < 3 ? "sinistro" : "destro";
         button.setAttribute("aria-label", `Tasto ${lane + 1}, pollice ${hand}, scorciatoia ${key}`);
-        const mark = document.createElement("span");
-        mark.className = "pad-number";
-        mark.textContent = String(lane + 1);
-        mark.setAttribute("aria-hidden", "true");
+        button.style.setProperty("--receiver-offset", receiverOffsets[lane % 3]);
+        const receiver = document.createElement("span");
+        receiver.className = "pad-receiver";
+        receiver.setAttribute("aria-hidden", "true");
         const shortcut = document.createElement("kbd");
         shortcut.setAttribute("aria-hidden", "true");
         shortcut.textContent = key;
-        button.append(mark, shortcut);
+        button.append(receiver, shortcut);
         button.addEventListener("contextmenu", (event) => event.preventDefault());
       } else {
         const label = OcarinaMidi.noteName(pitch);
@@ -1174,26 +1186,34 @@
     const travel = (line - 8) / look;
     pen.clearRect(0, 0, width, height);
 
-    const nearby = [];
+    let imminent;
     if (run) {
-      for (let index = firstAfter(notes, time - .26, "start"); notes[index]?.start < time + .26; index++) {
-        if (notes[index].status === "waiting") nearby.push(...notes[index].pads);
+      let distance = .22;
+      for (let index = firstAfter(notes, time - .15, "start"); notes[index]?.start < time + distance; index++) {
+        const candidate = notes[index];
+        const gap = Math.abs(candidate.start - time);
+        if (candidate.status !== "waiting" || gap >= distance) continue;
+        imminent = candidate;
+        distance = gap;
       }
     }
     for (const [lane, bounds] of padBounds.entries()) {
       const last = run?.round.last;
       const flash = last?.pads.includes(lane) && time - last.time < .23 && ["perfect", "good"].includes(last.rating);
-      const cue = nearby.includes(lane);
-      const tint = colors[lane];
+      const cue = Boolean(imminent?.pads.includes(lane));
+      const tint = thumbColors[Math.floor(lane / 3)];
+      const receiver = bounds.x + receiverOffsets[lane % 3] * Math.min(bounds.width * .205, 13.5);
+      gamePads[lane].toggleAttribute("data-cued", cue);
       const laneGlow = pen.createLinearGradient(0, 0, 0, height);
-      laneGlow.addColorStop(0, tint + "07");
-      laneGlow.addColorStop(1, tint + (flash ? "65" : cue ? "49" : "19"));
+      laneGlow.addColorStop(0, tint + "04");
+      laneGlow.addColorStop(.85, tint + (flash ? "30" : cue ? "24" : "12"));
+      laneGlow.addColorStop(1, tint + (flash ? "71" : cue ? "52" : "1b"));
       pen.fillStyle = laneGlow;
       pen.fillRect(bounds.x - bounds.width / 2, 0, bounds.width, height);
-      if (cue) {
-        pen.fillStyle = tint;
-        pen.fillRect(bounds.x - bounds.width * .38, height - 2, bounds.width * .76, 2);
-      }
+      const strip = Math.min(20, bounds.width * .27);
+      pen.fillStyle = tint + (cue || flash ? "ff" : "42");
+      rounded(pen, receiver - strip / 2, height - 3, strip, 3, 1.5);
+      pen.fill();
     }
 
     for (let index = firstAfter(notes, time - .28, "end"); index < notes.length; index++) {
@@ -1222,7 +1242,7 @@
       }
       for (const lane of note.pads) {
         const { x } = padBounds[lane];
-        const tint = colors[lane];
+        const tint = thumbColors[Math.floor(lane / 3)];
         if (note.hold && tail < center) {
           const gradient = pen.createLinearGradient(0, tail, 0, center);
           gradient.addColorStop(0, tint + "24");
@@ -1236,18 +1256,19 @@
         pen.fill();
         pen.strokeStyle = "#fff4d4a0";
         pen.stroke();
-        if (note.ornament) {
-          pen.fillStyle = "#23322e";
-          for (let dot = 0; dot < note.ornament.length; dot++) {
-            pen.fillRect(x + brickWidth / 2 - 5 - dot * 5, center - 1, 2, 2);
-          }
+        if (brickHeight >= 8) {
+          const inset = x + receiverOffsets[lane % 3] * brickWidth * .25;
+          const insetWidth = Math.min(14, brickWidth * .28);
+          const insetHeight = Math.min(4, brickHeight * .33);
+          pen.fillStyle = "#192b32";
+          rounded(pen, inset - insetWidth / 2, center - insetHeight / 2, insetWidth, insetHeight, 2);
+          pen.fill();
         }
-        if (brickHeight >= 12) {
-          pen.fillStyle = "#212a28";
-          pen.font = "700 " + Math.floor(brickHeight * .65) + "px system-ui";
-          pen.textBaseline = "middle";
-          pen.textAlign = "center";
-          pen.fillText(String(lane + 1), x, center + 1);
+        if (note.ornament && brickHeight >= 12) {
+          pen.fillStyle = "#192b32";
+          for (let stitch = 0; stitch < note.ornament.length; stitch++) {
+            pen.fillRect(x + (stitch - (note.ornament.length - 1) / 2) * 4 - 1, head - 3, 2, 2);
+          }
         }
       }
     }
@@ -1319,8 +1340,7 @@
   });
   $("game-speed").addEventListener("change", () => {
     manuallySetSpeed.set($("game-mode").value, $("game-speed").value);
-    reset();
-    refresh();
+    configureGame();
   });
   $("listen-speed").addEventListener("change", () => { reset(); refresh(); });
   $("listen-toggle").addEventListener("click", () => toggle("ascolta"));
@@ -1372,6 +1392,30 @@
     write("calibration-status", calibrationResult());
   });
   $("audio-settings").addEventListener("close", stopCalibration);
+  function playRecordingVersion() {
+    if (!OcarinaHeroGuestScores.includes(song)) return;
+    const version = song.recordings?.[Number($("recording-version").value)];
+    if (!version) return;
+    const player = $("song-recording");
+    if (player.getAttribute("src") !== version.src) player.setAttribute("src", version.src);
+    player.play().catch(() => {});
+  }
+
+  $("open-recording").addEventListener("click", () => {
+    if (!OcarinaHeroGuestScores.includes(song) || !song.recordings?.length) return;
+    const versions = $("recording-version");
+    versions.replaceChildren(...song.recordings.map(({ label }, index) => new Option(label, index)));
+    versions.value = "0";
+    $("recording-version-control").hidden = song.recordings.length < 2;
+    write("recording-title", song.title + " · " + song.author);
+    $("recording-dialog").showModal();
+    playRecordingVersion();
+  });
+  $("recording-version").addEventListener("change", playRecordingVersion);
+  $("recording-dialog").addEventListener("close", () => {
+    $("song-recording").pause();
+    $("song-recording").currentTime = 0;
+  });
   window.addEventListener("hashchange", route);
   window.addEventListener("keydown", (event) => {
     if (screen !== "gioca" && screen !== "suona") return;

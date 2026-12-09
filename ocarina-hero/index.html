@@ -5,26 +5,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Suona l’ocarina e segui le note a tempo.">
   <meta name="theme-color" content="#182734">
-  <meta name="ocarina-build" content="6" data-version="arazzo">
+  <meta name="ocarina-build" content="7" data-version="intarsi">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Ocarina Hero</title>
-  <link rel="manifest" href="app.webmanifest?v=arazzo">
+  <link rel="manifest" href="app.webmanifest?v=intarsi">
   <link rel="apple-touch-icon" href="assets/icons/app-180.png">
   <link rel="icon" href="assets/icons/app-192.png">
-  <link rel="stylesheet" href="style.css?v=arazzo">
+  <link rel="stylesheet" href="style.css?v=intarsi">
   <script src="../midi.js?v=hero" defer></script>
-  <script src="base-scores.js?v=arazzo" defer></script>
-  <script src="repertoire.js?v=arazzo" defer></script>
-  <script src="music.js?v=arazzo" defer></script>
-  <script src="accompaniment.js?v=arazzo" defer></script>
-  <script src="instrument.js?v=arazzo" defer></script>
+  <script src="base-scores.js?v=intarsi" defer></script>
+  <script src="repertoire.js?v=intarsi" defer></script>
+  <script src="guest-scores.js?v=intarsi" defer></script>
+  <script src="music.js?v=intarsi" defer></script>
+  <script src="accompaniment.js?v=intarsi" defer></script>
+  <script src="instrument.js?v=intarsi" defer></script>
   <script src="editor.js?v=spartiti" defer></script>
   <script src="score-link.js?v=due-pollici" defer></script>
   <script src="vendor/qrcode-generator.js?v=2.0.4" defer></script>
   <script src="vendor/jsQR.js?v=1.4.0" defer></script>
   <script src="score-qr.js?v=qr-offline" defer></script>
-  <script src="game.js?v=arazzo" defer></script>
+  <script src="game.js?v=intarsi" defer></script>
 </head>
 <body data-screen="brani">
   <div class="app-shell">
@@ -115,6 +116,7 @@
           <div class="actions">
             <a id="edit-score" href="#editor" class="button secondary" hidden>Modifica</a>
             <button type="button" class="button secondary" id="show-score-qr">Mostra QR</button>
+            <button type="button" class="button secondary" id="open-recording" hidden>Registrazioni</button>
             <button type="button" class="button secondary" id="delete-score" hidden>Elimina</button>
           </div>
         </div>
@@ -332,8 +334,8 @@
             </select>
           </label>
           <label id="ornament-control" class="ornament-control">
-            <input id="game-ornaments" type="checkbox">
-            Abbellimenti assistiti
+            <input id="game-ornaments" type="checkbox" checked>
+            Passaggi rapidi assistiti
           </label>
           <button id="open-audio-game" type="button" class="button secondary" data-open-audio>Audio</button>
         </div>
@@ -409,6 +411,16 @@
       <p id="calibration-status" class="notice" role="status"></p>
     </section>
     <form method="dialog" class="sheet-actions"><button class="button primary" autofocus>Chiudi</button></form>
+  </dialog>
+  <dialog id="recording-dialog" class="sheet recording-sheet" aria-labelledby="recording-heading">
+    <h2 id="recording-heading">Registrazioni</h2>
+    <p id="recording-title" class="meta"></p>
+    <label id="recording-version-control" class="select-control">
+      <span class="sr-only">Versione della registrazione</span>
+      <select id="recording-version"></select>
+    </label>
+    <audio id="song-recording" controls preload="metadata" aria-label="Registrazione del brano"></audio>
+    <form method="dialog" class="sheet-actions"><button class="button secondary" autofocus>Chiudi</button></form>
   </dialog>
   <dialog id="share-dialog" class="sheet" aria-labelledby="share-heading">
     <h2 id="share-heading">Codice QR</h2>

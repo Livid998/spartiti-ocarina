@@ -1,6 +1,7 @@
 "use strict";
 
-const release = "arazzo";
+const release = "intarsi";
+importScripts("guest-scores.js?v=" + release);
 const root = new URL("./", self.location.href);
 const cachePrefix = "ocarina-hero-offline-";
 const cacheName = cachePrefix + release;
@@ -10,10 +11,12 @@ const images = [
   "ocarina", "pause", "play", "plus", "rain", "restart", "stop",
 ];
 const covers = [
-  "au-clair", "auld-lang-syne", "girotondo", "greensleeves", "inno", "lanterna-lago", "lucciole",
+  "au-clair", "auld-lang-syne", "danza-dei-korogu", "estate-gerudo", "girotondo", "greensleeves", "inno", "lanterna-lago", "lucciole",
   "marcia-turca", "martino", "mattino", "minuetto-sol", "per-elisa", "pioggia", "ponte-rame",
-  "primavera-vivaldi", "sonata-n5", "stellina", "vento-rovine",
+  "primavera-korogu", "primavera-vivaldi", "rondo-all-hyruliana", "sentiero-delle-stelle", "sonata-n5", "stellina", "vento-rovine",
 ];
+const recordingUrls = new Set(OcarinaHeroGuestScores.flatMap(({ recordings = [] }) =>
+  recordings.map(({ src }) => new URL(src, root).href)));
 const assets = new Set([
   "app.webmanifest?v=" + release,
   "style.css?v=" + release,
@@ -25,6 +28,7 @@ const assets = new Set([
   "../midi.js?v=hero",
   "base-scores.js?v=" + release,
   "repertoire.js?v=" + release,
+  "guest-scores.js?v=" + release,
   "music.js?v=" + release,
   "accompaniment.js?v=" + release,
   "instrument.js?v=" + release,
@@ -67,6 +71,40 @@ async function openAsset(request) {
   return (await cache.match(request)) ?? fetch(request);
 }
 
+async function openRecording(request) {
+  const cache = await caches.open(cacheName);
+  let response = await cache.match(request.url);
+  if (!response) {
+    response = await fetch(request.url);
+    if (!response.ok) return response;
+    await cache.put(request.url, response.clone()).catch(() => {});
+  }
+  const range = request.headers.get("Range");
+  return range ? recordingRange(response, range) : response;
+}
+
+async function recordingRange(cached, range) {
+  const body = await cached.arrayBuffer();
+  const length = body.byteLength;
+  const match = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
+  const unsatisfied = () => new Response(null, {
+    status: 416, headers: { "Content-Range": "bytes */" + length },
+  });
+  if (!match || (!match[1] && !match[2])) return unsatisfied();
+  const start = match[1] ? Number(match[1]) : Math.max(0, length - Number(match[2]));
+  const end = match[1] && match[2] ? Math.min(Number(match[2]), length - 1) : length - 1;
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start >= length || end < start) return unsatisfied();
+  return new Response(body.slice(start, end + 1), {
+    status: 206,
+    headers: {
+      "Content-Type": "audio/mpeg",
+      "Accept-Ranges": "bytes",
+      "Content-Length": String(end - start + 1),
+      "Content-Range": `bytes ${start}-${end}/${length}`,
+    },
+  });
+}
+
 self.addEventListener("install", (event) => event.waitUntil(prepareOffline()));
 self.addEventListener("activate", (event) => event.waitUntil(activateOffline()));
 self.addEventListener("fetch", (event) => {
@@ -76,5 +114,6 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== root.origin) return;
   const isAppPage = url.pathname === root.pathname || url.pathname === root.pathname + "index.html";
   if (request.mode === "navigate" && isAppPage) event.respondWith(openPage(request));
+  else if (recordingUrls.has(url.href)) event.respondWith(openRecording(request));
   else if (assets.has(url.href)) event.respondWith(openAsset(request));
 });

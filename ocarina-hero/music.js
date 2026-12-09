@@ -193,8 +193,9 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
     return phrases;
   }
 
-  function makePlayChart(chart, level = "esperto", { ornaments = false } = {}) {
+  function makePlayChart(chart, level = "esperto", { ornaments = level === "facile", speed } = {}) {
     const mode = gameModes[level] ?? gameModes.esperto;
+    const playSpeed = Number.isFinite(speed) && speed > 0 ? speed : mode.speed;
     const phrases = phraseWindows(chart);
     const notes = [];
     let phrase = 0;
@@ -223,8 +224,8 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
 
     addLaneSpacing(notes);
     const groupOrnaments = Boolean(ornaments && mode === gameModes.facile);
-    return { ...chart, notes, targets: groupOrnaments ? ornamentTargets(notes) : notes, mode, phrases,
-      ornaments: groupOrnaments, guide: [] };
+    return { ...chart, notes, targets: groupOrnaments ? ornamentTargets(notes, playSpeed) : notes, mode, phrases,
+      ornaments: groupOrnaments, playSpeed, guide: [] };
   }
 
   function addLaneSpacing(notes) {
@@ -243,20 +244,32 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
     }
   }
 
-  function ornamentTargets(notes) {
+  function ornamentTargets(notes, speed) {
+    const tapGap = .26 * speed;
+    const accentGap = .20 * speed;
+    const clearRest = .105 * speed;
     const targets = [];
     let index = 0;
     while (index < notes.length) {
       const first = notes[index];
       let end = index + 1;
-      while (end - index < 3 && notes[end]?.phrase === first.phrase && !notes[end - 1].hold &&
-        notes[end].start - notes[end - 1].start <= .075) end++;
+      while (end - index < 4 && notes[end]?.phrase === first.phrase) {
+        const next = notes[end];
+        const leadTime = next.start - first.start;
+        if (notes[end - 1].hold || next.hold || next.start - notes[end - 1].end >= clearRest ||
+          leadTime >= (next.downbeat ? accentGap : tapGap)) break;
+        end++;
+      }
 
       const target = { ...first };
       if (end > index + 1) {
         target.ornament = notes.slice(index, end).map(({ pitch, start, end }) => ({ pitch, start, end }));
         target.end = notes[end - 1].end;
-        target.hold = notes[end - 1].hold;
+      }
+      const previous = targets.at(-1);
+      if (previous?.phrase === target.phrase && target.start - previous.start < (.29 * speed) &&
+        Math.floor(target.pads[0] / 3) === Math.floor(previous.pads[0] / 3)) {
+        target.pads = [(target.pads[0] + 3) % 6];
       }
       targets.push(target);
       index = end;
@@ -280,7 +293,7 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
     addLaneSpacing(notes);
     const beats = chart.beats?.filter((beat) => beat >= from && beat < until).map((beat) => beat - from) ?? [];
     const origin = chart.from ?? 0;
-    return { ...chart, duration: until - from, notes, targets: chart.ornaments ? ornamentTargets(notes) : notes,
+    return { ...chart, duration: until - from, notes, targets: chart.ornaments ? ornamentTargets(notes, chart.playSpeed) : notes,
       beats, from: origin + from, until: origin + until };
   }
 
@@ -434,6 +447,7 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
       this.combo = 0;
       this.bestCombo = 0;
       this.hits = 0;
+      this.noteCount = this.notes.reduce((count, note) => count + (note.ornament?.length ?? 1), 0);
       this.extra = 0;
       this.last = null;
     }
@@ -444,7 +458,7 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
     }
 
     get coverage() {
-      return this.notes.length ? 100 * this.hits / this.notes.length : 0;
+      return this.noteCount ? 100 * this.hits / this.noteCount : 0;
     }
 
     signal(rating, time, pads, note, judgment = rating, offset = note?.timing ?? null) {
@@ -453,10 +467,11 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
 
     judge(note, rating, time) {
       const points = rating === "perfect" ? 100 : rating === "good" ? this.mode.goodPoints : 0;
+      const count = note.ornament?.length ?? 1;
       note.status = points ? "played" : "missed";
       note.result = rating;
-      if (points) this.hits++;
-      this.score += points;
+      if (points) this.hits += count;
+      this.score += points * count;
       this.combo = points ? this.combo + 1 : 0;
       this.bestCombo = Math.max(this.combo, this.bestCombo);
       const judgment = rating === "good" ? (note.timing < 0 ? "early" : "late") : rating;
