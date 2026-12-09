@@ -19,6 +19,7 @@
   let screen;
   let song;
   let chart;
+  let listenPitches = [];
   let sections = [];
   let sectionIndex = 0;
   let session;
@@ -108,6 +109,7 @@
     const index = Number($("track").value);
     selectedTracks.set(song.id, index);
     chart = makeChart(song.parts[index], song.ticksPerBeat, song.tempoChanges);
+    listenPitches = [...new Set(chart.notes.map(({ pitch }) => pitch))].sort((a, b) => b - a);
     sections = playSections(chart);
     const tempo = chart.variable ? "Tempo variabile" : `${Math.round(chart.bpm)} BPM`;
     write("feature-meta", `${formatTime(chart.duration)} · ${tempo}${chart.polyphonic ? " · Voce più alta" : ""}`);
@@ -208,6 +210,7 @@
     $("listen-icon").src = listening ? "assets/icons/pause.png" : "assets/icons/play.png";
     $("game-toggle").disabled = loading || !sections.length;
     $("listen-toggle").disabled = loading || !chart.notes.length;
+    $("listen-restart").disabled = loading || !listenRun;
     $("game-stop").hidden = !playRun;
     $("replay").disabled = loading;
     $("results").hidden = !result;
@@ -362,7 +365,7 @@
       const note = run?.round.notes[run.crossed - 1];
       updateProgress("listen", time, duration);
       write("listen-pitch", note && time < note.end ? OcarinaMidi.noteName(note.pitch) : "");
-      drawListening(run ? time * run.speed : 0);
+      drawListening(run ? Math.max(0, time * run.speed) : 0, note?.pitch);
     } else if (screen === "gioca") {
       const run = session?.mode === "gioca" ? session : null;
       const time = run ? elapsed(run) : result?.duration ?? 0;
@@ -506,27 +509,69 @@
     else pen.rect(x, y, width, height);
   }
 
-  function drawListening(time) {
+  function drawListening(time, pitch) {
     const { pen, width, height } = listenField;
-    if (!width || !height || !chart.notes.length) return;
     pen.clearRect(0, 0, width, height);
-    for (let index = 1; index < 5; index++) {
-      pen.fillStyle = "#b9c9a01d";
-      pen.fillRect(0, Math.round(height * index / 5), width, 1);
+    if (width < 70 || height < 50 || !listenPitches.length) return;
+    const ruler = 23;
+    const gutter = 42;
+    const rows = Math.min(listenPitches.length, Math.max(1, Math.floor((height - ruler) / 20)));
+    const focus = listenPitches.indexOf(pitch ?? chart.notes[0].pitch);
+    const firstRow = Math.max(0, Math.min(listenPitches.length - rows, focus - Math.floor(rows / 2)));
+    const pitches = listenPitches.slice(firstRow, firstRow + rows);
+    const rowHeight = (height - ruler) / rows;
+    const seconds = Math.max(3, Math.min(8, (width - gutter) / 68));
+    const from = Math.max(0, Math.min(time - seconds * .28, chart.duration - seconds));
+    const to = from + seconds;
+    const toX = (at) => gutter + (at - from) * (width - gutter) / seconds;
+
+    pen.fillStyle = "#1b1b16";
+    pen.fillRect(0, 0, gutter, height);
+    pen.fillRect(gutter, 0, width - gutter, ruler);
+    pen.textBaseline = "middle";
+    pen.font = "12px system-ui, sans-serif";
+    for (const [row, tone] of pitches.entries()) {
+      const top = ruler + row * rowHeight;
+      if (row % 2 === 0) {
+        pen.fillStyle = "#b8935512";
+        pen.fillRect(gutter, top, width - gutter, rowHeight);
+      }
+      pen.fillStyle = "#d4ad7950";
+      pen.fillRect(0, Math.round(top), width, 1);
+      pen.fillStyle = "#e7d7b6";
+      pen.textAlign = "right";
+      pen.fillText(OcarinaMidi.noteName(tone), gutter - 7, top + rowHeight / 2, gutter - 9);
     }
-    const { low, high } = chart;
-    const scale = width / chart.duration;
-    const stride = Math.max(1, Math.ceil(chart.notes.length / (width * 2)));
-    for (let index = 0; index < chart.notes.length; index += stride) {
+    pen.textAlign = "left";
+    for (let mark = Math.ceil(from); mark < to; mark++) {
+      const x = Math.round(toX(mark));
+      pen.fillStyle = "#d4ad7942";
+      pen.fillRect(x, ruler, 1, height - ruler);
+      pen.fillStyle = "#d8c6a9";
+      if (x + 31 < width) pen.fillText(formatTime(mark), x + 5, ruler / 2);
+    }
+
+    const brickHeight = Math.min(24, rowHeight - 5);
+    for (let index = firstAfter(chart.notes, from, "end"); index < chart.notes.length; index++) {
       const note = chart.notes[index];
-      const y = height - 12 - (note.pitch - low + 1) / (high - low + 2) * (height - 24);
-      const duration = Math.max(2, (note.end - note.start) * scale - 2);
-      rounded(pen, note.start * scale, y - 4, duration, 8, 3);
-      pen.fillStyle = time >= note.start && time < note.end ? "#ffedb9" : "#b9d1a499";
+      if (note.start >= to) break;
+      const row = pitches.indexOf(note.pitch);
+      if (row === -1) continue;
+      const x = Math.max(gutter, toX(note.start));
+      const length = Math.min(width - x, Math.max(2, toX(note.end) - x - 2));
+      const y = ruler + (row + .5) * rowHeight;
+      rounded(pen, x, y - brickHeight / 2, length, brickHeight, Math.min(4, length / 2));
+      const playing = time >= note.start && time < note.end;
+      pen.fillStyle = playing ? "#ffdb94" : "#dccc9f";
       pen.fill();
+      if (length >= 35) {
+        pen.fillStyle = "#342d22";
+        pen.fillText(OcarinaMidi.noteName(note.pitch), x + 5, y, length - 10);
+      }
     }
-    pen.fillStyle = "#eccb84";
-    pen.fillRect(Math.min(width - 1, Math.max(0, time * scale)), 0, 1, height);
+    const head = Math.min(width - 1, Math.max(gutter, toX(time)));
+    pen.fillStyle = "#e9ab64";
+    pen.fillRect(head, 0, 2, height);
   }
 
   function drawGame(time) {
@@ -625,6 +670,14 @@
   $("game-speed").addEventListener("change", () => { reset(); refresh(); });
   $("listen-speed").addEventListener("change", () => { reset(); refresh(); });
   $("listen-toggle").addEventListener("click", () => toggle("ascolta"));
+  $("listen-restart").addEventListener("click", () => {
+    if (session?.mode === "ascolta" && session.paused === null) {
+      start("ascolta");
+      return;
+    }
+    reset();
+    refresh();
+  });
   $("game-toggle").addEventListener("click", () => toggle("gioca"));
   $("game-stop").addEventListener("click", () => { reset(); refresh(); });
   $("replay").addEventListener("click", () => start("gioca"));

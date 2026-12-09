@@ -4,18 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Suona l’ocarina e segui le note a tempo.">
-  <meta name="theme-color" content="#111a24">
+  <meta name="theme-color" content="#141e1b">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Ocarina Hero</title>
-  <link rel="manifest" href="app.webmanifest?v=app">
+  <link rel="manifest" href="app.webmanifest?v=bosco">
   <link rel="apple-touch-icon" href="assets/icons/app-180.png">
   <link rel="icon" href="assets/icons/app-192.png">
-  <link rel="stylesheet" href="style.css?v=app">
+  <link rel="stylesheet" href="style.css?v=bosco">
   <script src="../midi.js?v=hero" defer></script>
-  <script src="music.js?v=app" defer></script>
-  <script src="instrument.js?v=app" defer></script>
-  <script src="game.js?v=app" defer></script>
+  <script src="music.js?v=bosco" defer></script>
+  <script src="instrument.js?v=bosco" defer></script>
+  <script src="game.js?v=bosco" defer></script>
 </head>
 <body data-screen="brani">
   <div class="app-shell">
@@ -32,10 +32,12 @@
 
     <main class="app-main">
       <section id="brani" class="screen library-screen" aria-labelledby="library-title">
-        <h1 id="library-title">Brani</h1>
+        <h1 id="library-title">Spartiti</h1>
         <p id="file-status" class="notice" role="status" hidden></p>
         <div class="featured">
-          <img class="cover" src="assets/ocarina-studio.jpg" alt="" draggable="false" fetchpriority="high">
+          <div class="featured-art">
+            <img class="cover" src="assets/ocarina-rame.png" alt="" draggable="false" fetchpriority="high">
+          </div>
           <div class="featured-copy">
             <p id="feature-author" class="eyebrow"></p>
             <h2 id="feature-title"></h2>
@@ -55,26 +57,19 @@
       </section>
 
       <section id="ascolta" class="screen listening-screen" aria-labelledby="listen-title" hidden>
-        <div class="listen-cover">
-          <img src="assets/ocarina-studio.jpg" alt="" draggable="false">
-          <span id="listen-pitch" class="pitch-indicator" aria-hidden="true"></span>
-        </div>
-        <div class="listen-details">
+        <div class="listen-player">
           <div class="song-heading">
             <h1 id="listen-title"></h1>
             <p id="listen-author" class="meta"></p>
           </div>
-          <div class="listen-viz">
-            <div id="listen-field" class="listen-field">
-              <canvas id="listen-roll" role="img" aria-label="Spartito della melodia nel tempo"></canvas>
-            </div>
-            <div class="time-row">
-              <span id="listen-elapsed">0:00</span>
-              <progress id="listen-progress" max="1" value="0" aria-label="Avanzamento del brano"></progress>
-              <span id="listen-duration">0:00</span>
-            </div>
+          <div class="instrument-scene listen-scene">
+            <img src="assets/ocarina-rame.png" alt="Ocarina di ceramica verde con decorazioni color rame" draggable="false">
+            <span id="listen-pitch" class="pitch-indicator" aria-hidden="true"></span>
           </div>
           <div class="listen-controls controls">
+            <button id="listen-restart" class="icon-button secondary" type="button" aria-label="Torna all’inizio" title="Torna all’inizio">
+              <img src="assets/icons/restart.png" alt="" draggable="false">
+            </button>
             <button id="listen-toggle" class="icon-button primary play-toggle" type="button">
               <img id="listen-icon" src="assets/icons/play.png" alt="" draggable="false">
               <span id="listen-label" class="sr-only">Riproduci</span>
@@ -90,6 +85,16 @@
           </div>
           <p id="listen-status" class="notice" role="status"></p>
         </div>
+        <div class="listen-viz">
+          <div id="listen-field" class="listen-field">
+            <canvas id="listen-roll" role="img" aria-label="Spartito scorrevole con altezza e durata delle note"></canvas>
+          </div>
+          <div class="time-row">
+            <span id="listen-elapsed">0:00</span>
+            <progress id="listen-progress" max="1" value="0" aria-label="Avanzamento del brano"></progress>
+            <span id="listen-duration">0:00</span>
+          </div>
+        </div>
       </section>
 
       <section id="suona" class="screen free-screen" aria-labelledby="free-title" hidden>
@@ -97,8 +102,8 @@
           <h1 id="free-title">Suona</h1>
           <p id="free-status" class="notice" role="status">Tocca un tasto o usa la tastiera.</p>
         </div>
-        <div class="free-art">
-          <img src="assets/ocarina-studio.jpg" alt="" draggable="false">
+        <div class="instrument-scene free-art">
+          <img src="assets/ocarina-rame.png" alt="Ocarina di ceramica verde con decorazioni color rame" draggable="false">
           <output id="free-pitch" class="pitch-indicator" aria-label="Nota suonata"></output>
         </div>
         <div id="free-pads" class="pads free-pads" aria-label="Tasti dell’ocarina"></div>
