@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Spartiti per ocarina</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=voce">
   <script src="midi.js" defer></script>
-  <script src="app.js" defer></script>
+  <script src="app.js?v=voce" defer></script>
 </head>
 <body>
   <main>
@@ -74,9 +74,21 @@
       <details class="panel voice">
         <summary>Prova su iPhone</summary>
         <p>Attiva <strong>Controllo vocale</strong> su iPhone e apri un nuovo spartito di prova con un solo Do centrale selezionato, della durata di 1 s. Avvicina il telefono agli altoparlanti del PC.</p>
+        <div class="voice-source">
+          <label for="voice-source">Voce dei comandi</label>
+          <select id="voice-source">
+            <option value="recorded" selected>La tua voce</option>
+            <option value="synthetic">Voce sintetica del computer</option>
+          </select>
+        </div>
+        <div id="voice-recordings">
+          <p>Registra le frasi al microfono del computer prima di aprire lo spartito di prova sull’iPhone. Le registrazioni restano in questa scheda.</p>
+          <div id="recording-controls" class="voice-check"></div>
+          <p id="recording-status" class="hint" role="status"></p>
+        </div>
         <div class="voice-check">
-          <button id="test-voice" type="button">Pronuncia «Tap Alza»</button>
-          <span class="hint">Verifica che il Do diventi Do♯. Poi torna al Do.</span>
+          <button id="test-voice" type="button">Prova «Tap Alza»</button>
+          <span class="hint">Se il Do diventa Do♯, riportalo al Do prima della prova completa.</span>
         </div>
 
         <div class="voice-check">
