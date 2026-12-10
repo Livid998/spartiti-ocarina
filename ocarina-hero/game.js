@@ -6,7 +6,8 @@
     RhythmRound, formatTime, tempoTimeline } = OcarinaHeroMusic;
   const instrument = OcarinaHeroInstrument;
   const { makeBacking } = OcarinaHeroAccompaniment;
-  const { mixedSong, accordionSong, accordionSourceId, legacyMixedId, legacyAccordionId, trials } = OcarinaHeroEnsemblePlay;
+  const { mixedSong, accordionSong, accordionSourceId, lanternSong, lanternSourceId, harpRehearsal,
+    legacyMixedId, legacyAccordionId, trials } = OcarinaHeroEnsemblePlay;
   const performanceEvents = OcarinaHeroPerformanceEvents;
   const $ = (id) => document.getElementById(id);
   const screens = ["brani", "brano", "editor", "catalogo", "percorso", "profilo", "ascolta", "suona", "bottega", "gioca"];
@@ -96,7 +97,8 @@
   const harpFreePitches = [60, 62, 64, 67, 69, 72];
   const accordionFreePitches = [48, 53, 55, 60, 64, 67];
   const presets = [...builtInSongs(), ...OcarinaHeroGuestScores, ...concertSongs];
-  const ensembles = new Map([["danza-dei-korogu", mixedSong], [accordionSourceId, accordionSong]].flatMap(([id, arrange]) => {
+  const harpWarmup = harpRehearsal(presets.find(({ id }) => id === harpPieceId));
+  const ensembles = new Map([["danza-dei-korogu", mixedSong], [accordionSourceId, accordionSong], [lanternSourceId, lanternSong]].flatMap(([id, arrange]) => {
     const source = presets.find((item) => item.id === id);
     const score = source && arrange(source);
     return score ? [[id, score]] : [];
@@ -613,6 +615,8 @@
     const quoted = item.movements || track.label !== "Melodia" ? track.label + " · " : "";
     const { notation } = trackChart(item, movement);
     info.textContent = quoted + formatTime(notation.duration) + " · " + gameModes[level].label;
+    const ensembleBadge = catalogEnsembleBadge(item);
+    if (ensembleBadge) info.append(ensembleBadge);
     const best = document.createElement("span");
     best.className = "course-best";
     best.textContent = starText(stars);
@@ -698,7 +702,8 @@
         ? index === stages.length - 1 && !next ? "Arazzo completato" : "Scena completata"
         : "Completa tre brani a scelta con almeno una stella.");
     const warmup = $("course-warmup");
-    const extra = stage.warmup && presets.find(({ id }) => id === stage.warmup);
+    const extra = stage.instrument === "arpa" || stage.warmup === harpPieceId ? harpWarmup
+      : stage.warmup && presets.find(({ id }) => id === stage.warmup);
     const practice = extra ? { item: extra, movement: "0", level: "facile" } : entries[0];
     warmup.hidden = !unlocked || !practice;
     warmup.onclick = practice ? () => prepareCourseGame(practice.item, practice.movement, practice.level, "frase") : null;
@@ -833,6 +838,10 @@
     location.hash = "brano";
   }
 
+  function catalogEnsembleBadge(item) {
+    return OcarinaHeroEnsembleCards.badge(ensembles.get(item.id), (family) => timbres[family].label);
+  }
+
   function libraryRow({ item, choice, grade, duration }, level) {
     const row = document.createElement("li");
     const button = document.createElement("button");
@@ -861,6 +870,8 @@
     const metadata = document.createElement("small");
     metadata.className = "song-meta";
     metadata.textContent = [gradeLabels[grade], formatTime(duration)].join(" · ");
+    const ensembleBadge = catalogEnsembleBadge(item);
+    if (ensembleBadge) metadata.append(ensembleBadge);
     description.append(title, author, metadata);
     const record = records.get(recordKey(item, choice, level));
     if (record) {
@@ -897,6 +908,8 @@
       const tag = document.createElement("small");
       tag.textContent = libraryCategories.find(([category]) => category === item.category)?.[1] ?? item.author;
       button.append(art, title, tag);
+      const ensembleBadge = catalogEnsembleBadge(item);
+      if (ensembleBadge) button.append(ensembleBadge);
       if (id === spotlightIds[0]) {
         const action = document.createElement("span");
         action.className = "spotlight-action";
@@ -980,7 +993,7 @@
     if (track.selectedIndex < 0) track.selectedIndex = 0;
     $("track-control").hidden = !multiTrack;
     write("track-label", song.movements ? "Versione o movimento" : "Traccia MIDI");
-    const trial = Object.values(trials).includes(song);
+    const trial = song === harpWarmup || Object.values(trials).includes(song);
     $("edit-score").hidden = Boolean(editorTrial || trial);
     write("edit-score", song.id.startsWith("edit-") ? "Modifica" : "Modifica una copia");
     $("delete-score").hidden = trial || presets.includes(song);
@@ -1140,7 +1153,7 @@
   function configureGame() {
     const level = $("game-mode").value;
     const trial = editorTrial?.item === song ? editorTrial : null;
-    const practice = Boolean(trial || ensemblePreview) || $("game-format").value === "frase";
+    const practice = Boolean(trial || ensemblePreview) || song === harpWarmup || $("game-format").value === "frase";
     const suggestedSpeed = recommendedSpeed(performanceItem, performanceChoice(), level);
     const speed = String(incomingChallenge?.speed ?? currentConcertLeg()?.speed ??
       manuallySetSpeed.get(recordKey(performanceItem, performanceChoice(), level)) ?? suggestedSpeed);
@@ -1158,7 +1171,7 @@
     $("leave-challenge").hidden = !incomingChallenge;
     write("game-challenge", incomingChallenge ? "Sfida · Stesso spartito, livello e velocità."
       : concertRun ? performanceEvents.concert.title + " · " + (concertRun.index + 1) + " / " + performanceEvents.concert.legs.length : "");
-    $("game-format").closest("label").hidden = Boolean(trial || instrumentTrial || ensemblePreview);
+    $("game-format").closest("label").hidden = Boolean(trial || instrumentTrial || ensemblePreview) || song === harpWarmup;
     $("editor-trial-back").hidden = !trial;
     $("editor-trial-result-back").hidden = !trial;
     $("instrument-trial-result-back").hidden = !instrumentTrial;
@@ -1755,7 +1768,8 @@
       };
       const level = $("game-mode").value;
       const changeTrial = playing && Boolean(ensemblePreview);
-      const practice = playing && (Boolean(passagePractice) || changeTrial || $("game-format").value === "frase" || editorTrial?.item === song);
+      const practice = playing && (Boolean(passagePractice) || changeTrial || song === harpWarmup ||
+        $("game-format").value === "frase" || editorTrial?.item === song);
       const repeat = previousCoverage !== null;
       const guide = practice && !repeat && !passagePractice ? $("game-guide").value : "0";
       const guideVolume = guide === "1" ? .75 : guide === "2" ? .44 : 0;
@@ -2653,24 +2667,25 @@
       const id = "p" + pointerId;
       const note = press(mode, lane, id, touch, { time });
       if ((touch || mode === "suona" && audio.timbre !== "ocarina") && inputs.has(id)) {
-        padTouches.set(pointerId, { mode, lane, origin: lane, note, x: clientX, y: clientY, originY: clientY });
+        padTouches.set(pointerId, { mode, lane, origin: lane, note, x: clientX, y: clientY, originY: clientY, time,
+          bounds: pads.filter((pad) => !pad.hidden).map((pad) => pad.getBoundingClientRect()) });
       }
     });
     element.addEventListener("pointermove", (event) => {
       const touch = padTouches.get(event.pointerId);
       if (mode !== screen || !touch) return;
-      if (mode === "suona" && audio.timbre === "arpa") {
-        moveHarpTouch(event, pads, touch);
+      if (mode === "gioca" || audio.timbre === "arpa") {
+        followPadGesture(event, touch);
       } else {
-        movePadTouch(event, mode, element, pads, touch);
+        moveFreeTouch(event, element, pads, touch);
       }
     });
     for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
       element.addEventListener(type, (event) => {
         const id = "p" + event.pointerId;
         const touch = padTouches.get(event.pointerId);
-        if (type === "pointerup" && touch && mode === "suona" && screen === mode && audio.timbre === "arpa") {
-          moveHarpTouch(event, pads, touch);
+        if (type === "pointerup" && touch && screen === mode && (mode === "gioca" || audio.timbre === "arpa")) {
+          followPadGesture(event, touch);
         }
         const known = padTouches.delete(event.pointerId) || inputs.has(id);
         if (!known) return;
@@ -2721,19 +2736,27 @@
     return Math.abs(from - to) === 1 && Math.floor(from / 3) === Math.floor(to / 3);
   }
 
-  function linkedSlide(from, to, gap = slideGap) {
+  function linkedSlide(from, to, gap = slideGap, family = to?.family) {
     return from?.pads.length === 1 && to?.pads.length === 1 && !from.hold &&
-      from.family === to.family && to.start > from.start && to.start - from.start <= gap * (to.family === "arpa" ? 1.25 : 1) &&
-      adjacentPads(from.pads[0], to.pads[0]);
+      from.family === to.family && to.start > from.start &&
+      to.start - from.start <= gap * (family === "arpa" ? 1.25 : 1) &&
+      (family === "arpa" ? Math.abs(from.pads[0] - to.pads[0]) === 1 : adjacentPads(from.pads[0], to.pads[0]));
   }
 
-  function moveHarpTouch(event, pads, touch) {
-    const id = "p" + event.pointerId;
-    const keys = pads.slice(0, harpFreePitches.length);
-    const bounds = keys.map((pad) => pad.getBoundingClientRect());
+  function padCrossings(event, touch, roundTime) {
+    const bounds = touch.bounds;
     const crossings = [];
+    const wall = performance.now();
+    const add = (lane, time) => {
+      if (lane === touch.lane) return;
+      crossings.push({ lane, time, from: touch.lane });
+      touch.lane = lane;
+    };
     const samples = event.getCoalescedEvents?.() ?? [];
-    for (const { clientX: x, clientY: y } of [...samples, event]) {
+    for (const { clientX: x, clientY: y, timeStamp } of [...samples, event]) {
+      const age = (wall - timeStamp) / 1000;
+      const time = Math.max(touch.time ?? -Infinity, roundTime - (age >= 0 && age < .2 ? age : 0));
+      const fromTime = Math.max(touch.time ?? time, time - .05);
       const dx = x - touch.x;
       if (dx) {
         const passed = bounds.flatMap((rect, lane) => {
@@ -2742,26 +2765,55 @@
           return progress > 0 && progress <= 1 && crossingY >= rect.top && crossingY <= rect.bottom
             ? [{ lane, progress }] : [];
         }).sort((a, b) => a.progress - b.progress);
-        for (const { lane } of passed) {
-          if (lane !== touch.lane) crossings.push(lane);
-          touch.lane = lane;
-        }
+        for (const { lane, progress } of passed) add(lane, fromTime + (time - fromTime) * progress);
       }
       const lane = bounds.findIndex((rect) => insidePad(rect, x, y, -2));
-      if (lane >= 0 && lane !== touch.lane) {
-        crossings.push(lane);
-        touch.lane = lane;
-      } else if (lane < 0 && !bounds.some((rect) => insidePad(rect, x, y, 5))) {
-        touch.lane = -1;
-      }
+      if (lane >= 0) add(lane, time);
+      else if (x < bounds[0].left - 10 || x > bounds.at(-1).right + 10 ||
+        y < bounds[0].top - 10 || y > bounds[0].bottom + 10) add(-1, time);
       touch.x = x;
       touch.y = y;
+      touch.time = time;
     }
-    for (const [index, lane] of crossings.entries()) {
-      lift(id);
-      press("suona", lane, id, true, { pluckDelay: Math.min(.075, index * .012) });
+    return crossings;
+  }
+
+  function followPadGesture(event, touch) {
+    const playing = touch.mode === "gioca";
+    const run = playing ? session : null;
+    const time = run ? elapsed(run) : 0;
+    if (playing && (!run || run.paused !== null || touchLandscape.matches || isPreview(run, time))) return;
+    const id = "p" + event.pointerId;
+    const crossings = padCrossings(event, touch, time);
+    if (touch.buffer && (crossings.length || !insidePad(touch.bounds[touch.lane], touch.x, touch.y, tapSlop))) {
+      touch.buffer = null;
+      paintPads();
     }
-    if (touch.lane < 0) lift(id);
+    for (const [index, { lane, time: contact, from }] of crossings.entries()) {
+      lift(id, contact);
+      if (lane < 0) {
+        touch.note = null;
+        continue;
+      }
+      if (!playing) {
+        press("suona", lane, id, true, { pluckDelay: Math.min(.075, index * .012) });
+        continue;
+      }
+      const target = run.round.peekTarget(lane, contact, slideLead);
+      const harp = (target?.family ?? $("pads").dataset.family) === "arpa";
+      const adjacent = adjacentPads(from, lane) && Math.floor(lane / 3) === Math.floor(touch.origin / 3);
+      if (!harp && !adjacent) {
+        touch.note = null;
+        continue;
+      }
+      const previous = touch.note;
+      touch.note = press("gioca", lane, id, true, { slide: true, harp, time: contact });
+      const opens = target ? target.windowStart + run.round.offset : -Infinity;
+      if (!touch.note && index === crossings.length - 1 && opens > contact && (harp || linkedSlide(previous, target))) {
+        touch.buffer = { target, opens, harp };
+      }
+    }
+    if (crossings.length) paintPads();
   }
 
   function moveBellows(element, touch, id, y) {
@@ -2774,7 +2826,7 @@
     element.dataset.bellows = movement > 4 ? "opening" : movement < -4 ? "closing" : "held";
   }
 
-  function movePadTouch(event, mode, element, pads, touch) {
+  function moveFreeTouch(event, element, pads, touch) {
     const { pointerId, clientX, clientY } = event;
     const id = "p" + pointerId;
     // Capture keeps delivering movement to the first button. Hit-test the actual finger.
@@ -2782,16 +2834,12 @@
     const lane = pads.indexOf(button);
     touch.x = clientX;
     touch.y = clientY;
-    if (mode === "suona" && audio.timbre === "fisarmonica" && touch.lane >= 3 && inputs.has(id)) {
+    if (audio.timbre === "fisarmonica" && touch.lane >= 3 && inputs.has(id)) {
       const bounds = pads[touch.lane].getBoundingClientRect();
       if (clientX >= bounds.left - 4 && clientX <= bounds.right + 4) {
         moveBellows(element, touch, id, clientY);
         return;
       }
-    }
-    if (touch.buffer && !insidePad(pads[touch.lane].getBoundingClientRect(), clientX, clientY, tapSlop)) {
-      touch.buffer = null;
-      paintPads();
     }
     if (lane === -1) {
       const row = element.getBoundingClientRect();
@@ -2799,7 +2847,6 @@
       if (clientY < row.top - margin || clientY > row.bottom + margin ||
           clientX < row.left - margin || clientX > row.right + margin) {
         touch.lane = -1;
-        if (mode === "gioca") padTouches.delete(pointerId);
         lift(id);
         paintPads();
       }
@@ -2810,22 +2857,10 @@
     const inset = Math.min(5, bounds.width * .08);
     if (clientX < bounds.left + inset || clientX > bounds.right - inset) return;
 
-    const adjacent = adjacentPads(touch.lane, lane) && Math.floor(lane / 3) === Math.floor(touch.origin / 3);
-    const from = touch.note;
     touch.lane = lane;
     touch.originY = clientY;
-    touch.note = null;
-    touch.buffer = null;
-    const run = mode === "gioca" ? session : null;
-    const time = run ? elapsed(run) : undefined;
-    lift(id, time);
-    const target = run && !isPreview(run, time) ? run.round.slideTarget(lane, time, slideLead) : null;
-    const harpSlide = (target?.family ?? (run?.sections.length ? $("pads").dataset.family : audio.timbre)) === "arpa";
-    if (mode === "suona" || (adjacent && (!harpSlide || linkedSlide(from, target)))) {
-      touch.note = press(mode, lane, id, true, { slide: true, time });
-      const opens = target ? target.windowStart + run.round.offset : -Infinity;
-      if (!touch.note && opens > time && linkedSlide(from, target)) touch.buffer = { target, opens };
-    }
+    lift(id);
+    press("suona", lane, id, true);
     paintPads();
   }
 
@@ -2834,9 +2869,10 @@
       const buffer = touch.buffer;
       if (!buffer || time < buffer.opens) continue;
       touch.buffer = null;
-      if (time <= buffer.opens + slideLead && run.round.slideTarget(touch.lane, time) === buffer.target &&
-          insidePad(gamePads[touch.lane].getBoundingClientRect(), touch.x, touch.y, tapSlop)) {
-        touch.note = press("gioca", touch.lane, "p" + pointerId, true, { slide: true, time });
+      const target = buffer.harp ? run.round.activeTarget(touch.lane, time) : run.round.slideTarget(touch.lane, time);
+      if (time <= buffer.opens + slideLead && target === buffer.target &&
+          insidePad(touch.bounds[touch.lane], touch.x, touch.y, tapSlop)) {
+        touch.note = press("gioca", touch.lane, "p" + pointerId, true, { slide: true, harp: buffer.harp, time });
       }
       paintPads();
     }
@@ -2854,11 +2890,12 @@
     }
   }
 
-  function press(mode, lane, id, touch = false, { slide = false, time, pluckDelay = 0 } = {}) {
+  function press(mode, lane, id, touch = false, { slide = false, harp = false, time, pluckDelay = 0 } = {}) {
     if (mode !== screen || inputs.has(id) || loading || (session && session.paused !== null)) return;
     if (mode === "gioca" && (touchLandscape.matches || result || [...inputs.values()].some((input) => input.lane === lane))) return;
     if (session?.mode === "gioca" && isPreview(session, elapsed(session))) return;
-    if (slide && session?.mode === "gioca" && !session.round.canSlideTo(lane, time)) return;
+    if (slide && session?.mode === "gioca" &&
+        !(harp ? session.round.activeTarget(lane, time) : session.round.canSlideTo(lane, time))) return;
     const pitch = mode === "suona" ? freePitch(lane) : null;
     if (pitch === undefined) return;
     const input = { lane, pitch };
@@ -2874,6 +2911,7 @@
       const family = note.family ?? session.family;
       const duration = Math.max(.035, note.hold ? note.end + round.offset - time : note.end - note.start);
       const release = playLead(note.pitch, instrument.time, duration, { live: true, timbre: session.voiceFor(note.family),
+        articulation: round.articulation(note),
         ...(note.pulse ? { channel: "accordion-bass", volume: .82 } : {}) });
       if (family === "arpa") {
         for (const position of note.pads) ringPad(gamePads[position], release.ringDuration ?? .65);
@@ -3183,14 +3221,17 @@
     const labels = [];
     const first = firstAfter(notes, preview ? position : position - .28, "end");
     const previousByThumb = [];
+    let previousArpa;
     for (let index = firstAfter(notes, position - visibleSlideGap * 1.25, "start"); index < notes.length; index++) {
       const to = notes[index];
       if (to.start > position + look) break;
+      const family = to.family ?? run?.family ?? audio.timbre;
       const thumb = Math.floor(to.pads[0] / 3);
-      const from = previousByThumb[thumb];
+      const from = family === "arpa" ? previousArpa : previousByThumb[thumb];
+      previousArpa = family === "arpa" ? to : undefined;
       for (const lane of to.pads) previousByThumb[Math.floor(lane / 3)] = to;
       if (to.status === "played" || to.status === "missed" || from?.status === "missed" ||
-          !linkedSlide(from, to, visibleSlideGap)) continue;
+          !linkedSlide(from, to, visibleSlideGap, family)) continue;
       const [left] = from.pads;
       const [right] = to.pads;
       pen.strokeStyle = run?.gold?.has(from) && run.gold.has(to) ? "#ffcb688f" : thumbColors[Math.floor(left / 3)] + "85";
@@ -3485,10 +3526,7 @@
   });
   $("instrument-gallery").addEventListener("close", stopInstrumentPreview);
   $("harp-practice").addEventListener("click", () => {
-    selectSong(presets.find(({ id }) => id === harpPieceId));
-    $("game-mode").value = "facile";
-    $("game-format").value = "intero";
-    configureGame();
+    prepareCourseGame(harpWarmup, "0", "facile", "frase");
   });
   $("listen-speed").addEventListener("change", () => { reset(); refresh(); });
   $("listen-toggle").addEventListener("click", () => toggle("ascolta"));

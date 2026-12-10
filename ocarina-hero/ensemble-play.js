@@ -7,12 +7,35 @@ const OcarinaHeroEnsemblePlay = (({ tempoTimeline }) => {
   const barTick = (bar) => ticks(bar * beatsPerBar);
   const harpSourceId = "danza-dei-korogu";
   const accordionSourceId = "valzer-di-vetro";
+  const lanternSourceId = "lanterna-lago";
+  const rehearsalSourceId = "corde-del-vento";
   const legacyMixedId = "danza-dei-korogu-duetto";
   const legacyAccordionId = "valzer-di-vetro-ensemble";
   const mixedId = legacyMixedId + "-completo";
   const accordionId = legacyAccordionId + "-completo";
+  const lanternId = lanternSourceId + "-ensemble";
+  const harpRehearsalId = rehearsalSourceId + "-arpa";
   const harpPassages = [[8, 16], [24, 32]];
   const accordionPassages = [[4, 12], [16, 20]];
+  const lanternPassages = [[5, 10], [15, 20]];
+  const lanternStrings = [60, 62, 64, 65, 67, 69];
+  // Keep the theme's first pitch at every entry. The harp answers the longer
+  // tones with connected strings, leaving a breath at the ocarina's returns.
+  const lanternFigures = new Map([
+    [16, [64, 65, 67, 65]],
+    [20, [67, 65, 64]],
+    [24, [64, 65, 67, 65]],
+    [46, [67, 65, 64, 62]],
+    [50, [64, 65, 67, 65]],
+    [54, [62, 64, 65, 64]],
+    [57, [62, 60, 62, 64]],
+  ]);
+  const rehearsalStrings = [
+    0, 1, 2, 3, 4, 3,
+    2, 3, 5, 4, 1,
+    2, 3, 4, 3, 2, 1,
+    0, 1, 2, 1, 0,
+  ];
   const melodyPads = [0, 1, 2, 3, 4, 5];
   const fastestSpeed = 1.15;
   const tapGap = .15;
@@ -139,6 +162,34 @@ const OcarinaHeroEnsemblePlay = (({ tempoTimeline }) => {
     return ensembleScore(source, accordionId, "Ensemble completo · Ocarina e fisarmonica", "fisarmonica", accordionPassages, notes, true);
   }
 
+  function lanternSong(source) {
+    if (source?.id !== lanternSourceId || !source.parts?.[0]?.notes?.length || !source.ticksPerBeat) return null;
+    const ppq = source.ticksPerBeat;
+    const notes = source.parts[0].notes.flatMap((note) => {
+      const beat = note.start / ppq;
+      if (!insidePassage(beat / beatsPerBar, lanternPassages)) return [note];
+      const figure = lanternFigures.get(beat);
+      if (!figure || figure[0] !== note.pitch || note.end - note.start < figure.length * ppq / 2) {
+        const fixedPad = lanternStrings.indexOf(note.pitch);
+        return [fixedPad < 0 ? note : { ...note, fixedPad }];
+      }
+      return figure.map((pitch, index) => {
+        const start = note.start + index * ppq / 2;
+        const end = index === figure.length - 1 ? note.end : start + ppq / 2;
+        return { pitch, start, end, fixedPad: lanternStrings.indexOf(pitch) };
+      });
+    });
+    return ensembleScore(source, lanternId, "Ensemble · Ocarina e arpa", "arpa", lanternPassages, notes);
+  }
+
+  function harpRehearsal(source) {
+    const part = source?.parts?.[0];
+    if (source?.id !== rehearsalSourceId || part?.notes?.length !== rehearsalStrings.length) return null;
+    const notes = part.notes.map((note, index) => ({ ...note, fixedPad: rehearsalStrings[index] }));
+    return { ...source, id: harpRehearsalId, parts: [{ ...part, label: "Studio d’arpa",
+      notes, sections: [{ fromTick: 0, family: "arpa" }] }] };
+  }
+
   const trials = {
     arpa: score({
       id: "prova-arpa-lago", title: "Le corde del lago", author: "Ocarina Hero", label: "Prova dell’arpa", bpm: 96,
@@ -183,6 +234,16 @@ const OcarinaHeroEnsemblePlay = (({ tempoTimeline }) => {
         return [[tick, length, "P", .77, ...upper]];
       });
     }
+    if (songId === lanternId || songId === harpRehearsalId) {
+      const source = songId === lanternId ? lanternSourceId : rehearsalSourceId;
+      return harmonicScores[source + ":0"].map((row) => {
+        const [tick, length, role, gain, ...pitches] = row;
+        const harp = songId === harpRehearsalId || insidePassage(tick / ticksPerBar, lanternPassages);
+        if (!harp || role !== "P") return row;
+        // Move the chamber responses below the played strings in this edition.
+        return [tick, length, role, gain * .65, ...pitches.map((pitch) => pitch >= 60 ? pitch - 12 : pitch)];
+      });
+    }
     return backing[songId];
   }
 
@@ -197,7 +258,10 @@ const OcarinaHeroEnsemblePlay = (({ tempoTimeline }) => {
     return null;
   }
 
-  return { mixedId, legacyMixedId, mixedSong, accordionSourceId, accordionId, legacyAccordionId, accordionSong, trials, backingFor, sectionAt };
+  return {
+    mixedId, legacyMixedId, mixedSong, accordionSourceId, accordionId, legacyAccordionId, accordionSong,
+    lanternSourceId, lanternSong, harpRehearsal, trials, backingFor, sectionAt,
+  };
 })(typeof module === "object" ? require("./music.js") : OcarinaHeroMusic);
 
 if (typeof module === "object") module.exports = OcarinaHeroEnsemblePlay;

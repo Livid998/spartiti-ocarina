@@ -1,0 +1,60 @@
+.ensemble-card-badge {
+  display: inline-flex;
+  width: max-content;
+  max-width: 100%;
+  min-height: 19px;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 6px;
+  border: 1px solid #d6ad70;
+  border-radius: 4px;
+  color: #ffe4a9;
+  background: #261d1df2;
+  font: 700 .66rem/1.05 system-ui, sans-serif;
+  letter-spacing: .015em;
+  vertical-align: middle;
+}
+
+.ensemble-card-badge::before {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  margin-inline: 1px 3px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  box-shadow: 3px -2px 0 -1px #261d1d, 3px -2px 0 0 currentColor;
+  content: "";
+}
+
+.song-meta:has(> .ensemble-card-badge),
+.course-stage li div > span:has(> .ensemble-card-badge) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 7px;
+  row-gap: 3px;
+}
+
+.song-description > .ensemble-card-badge {
+  margin: 3px 6px 0 0;
+}
+
+.spotlight-song > .ensemble-card-badge {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-start: 8px;
+}
+
+.course-stage li .ensemble-card-badge {
+  color: #ffe4a9;
+  font-size: .66rem;
+}
+
+@media (forced-colors: active) {
+  .ensemble-card-badge,
+  .course-stage li .ensemble-card-badge {
+    border-color: ButtonText;
+    color: ButtonText;
+    background: ButtonFace;
+  }
+}

@@ -208,7 +208,8 @@ const OcarinaHeroProfileTransfer = (({ validateConcertProgress }) => {
       result.workshop = list(value.workshop, 2, (mode) => mode === "ear" || mode === "loop");
     }
     if (value.arrangements !== undefined) {
-      result.arrangements = list(value.arrangements, 2, (id) => id === "danza-dei-korogu" || id === "valzer-di-vetro");
+      const arrangedSongs = ["danza-dei-korogu", "valzer-di-vetro", "lanterna-lago"];
+      result.arrangements = list(value.arrangements, arrangedSongs.length, (id) => arrangedSongs.includes(id));
     }
     return result;
   }

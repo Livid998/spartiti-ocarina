@@ -65,9 +65,11 @@ const OcarinaHeroInstrument = (() => {
   const mix = { ...balancedMix };
   const active = new Set();
   const latest = new Map();
+  const pendingAttacks = new Map();
   const harpVoices = new Set();
   const liveAttackGap = .024;
   const liveCrossfade = .009;
+  const graceTouchWindow = .022;
   let context;
   let ocarinaBus;
   let harpBus;
@@ -305,7 +307,48 @@ const OcarinaHeroInstrument = (() => {
     return lead;
   }
 
-  function note(pitch, when = context.currentTime, duration, { volume = 1, channel = "player", timbre, live = false } = {}) {
+  function flushGraceAttacks(channel) {
+    const pending = pendingAttacks.get(channel);
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    pendingAttacks.delete(channel);
+    for (const attack of pending.attacks.sort((a, b) => a.order - b.order)) {
+      if (!attack.cancelled) attack.release = playNote(...attack.args);
+    }
+  }
+
+  function note(pitch, when = context.currentTime, duration, options = {}) {
+    const { live, channel = "player", articulation, timbre } = options;
+    const grace = live && timbre !== "arpa" && !Object.hasOwn(harps, timbre) ? articulation : undefined;
+    let pending = pendingAttacks.get(channel);
+    if (pending && (pending.group !== grace?.group || context.currentTime - pending.created > graceTouchWindow)) {
+      flushGraceAttacks(channel);
+      pending = undefined;
+    }
+    const length = grace && Number.isFinite(duration)
+      ? Math.max(duration, Math.min(.070, grace.space - .012)) : duration;
+    const args = [pitch, when, length, options];
+    if (!grace || (!pending && grace.waitingFor === undefined)) return playNote(...args);
+    if (!pending) {
+      pending = {
+        group: grace.group, created: context.currentTime, attacks: [],
+        timer: setTimeout(() => flushGraceAttacks(channel), graceTouchWindow * 1000),
+      };
+      pendingAttacks.set(channel, pending);
+    }
+    const attack = { args, order: grace.order, waitingFor: grace.waitingFor };
+    pending.attacks.push(attack);
+    if (pending.attacks.every(({ waitingFor }) => waitingFor === undefined ||
+        pending.attacks.some(({ order }) => order === waitingFor))) flushGraceAttacks(channel);
+    // Only touched notes enter the queue. A missed earlier ornament doesn't
+    // invent a pitch or block the touched note beyond this small window.
+    return (releaseOptions) => {
+      if (attack.release) attack.release(releaseOptions);
+      else attack.cancelled = true;
+    };
+  }
+
+  function playNote(pitch, when, duration, { volume = 1, channel = "player", timbre, live = false }) {
     let start = audioStart(when);
     if (timbre === "arpa") timbre = "arpa-noce";
     if (Object.hasOwn(harps, timbre)) {
@@ -443,6 +486,8 @@ const OcarinaHeroInstrument = (() => {
 
   function stop() {
     if (!context) return;
+    for (const { timer } of pendingAttacks.values()) clearTimeout(timer);
+    pendingAttacks.clear();
     for (const sound of active) sound.endAt(context.currentTime + .018);
     latest.clear();
     harpVoices.clear();

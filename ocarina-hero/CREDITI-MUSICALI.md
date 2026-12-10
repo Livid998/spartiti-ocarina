@@ -51,3 +51,4 @@ Le opere di Paolo Scaglia, i relativi spartiti e le registrazioni sono elencati 
 
 - **La danza dei Korogu**, Paolo Scaglia. La versione per ocarina e arpa conserva la melodia e i cambi di tempo dello spartito. La base da camera alterna pizzicati e archi durante i passaggi d’arpa. [Fonti](../LICENZA-CONTENUTI.md) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - **Valzer di vetro**, Ocarina Hero. La versione per ocarina e fisarmonica conserva la melodia originale. Nei passaggi di fisarmonica, chi gioca suona anche il basso del primo battito, accompagnato dai pizzicati.
+- **Lanterna sul lago**, Ocarina Hero. L’ocarina presenta il tema e torna nelle frasi di risposta. L’arpa riprende la melodia con figure di corde vicine in tre tempi, al tempo e per la durata del brano originale. I pizzicati della base scendono di registro durante le sezioni d’arpa.

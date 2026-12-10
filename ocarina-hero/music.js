@@ -289,6 +289,12 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
             const note = notes[index];
             const next = notes[index + 1];
             const newStart = Math.min(note.start, Math.max(note.start - advanceLimit, next.start - gap));
+            const length = note.end - note.start;
+            if (length <= .050 * speed && newStart < note.start - .001 * speed) {
+              note.graceGroup = first;
+              note.graceBody = true;
+              next.graceGroup = first;
+            }
             note.end = Math.min(next.start, newStart + (note.end - note.start));
             note.start = newStart;
           }
@@ -762,7 +768,17 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
       }));
       this.duration = chart.duration / speed;
       this.lanes = gameKeys.map(() => []);
-      for (const note of this.notes) {
+      this.rapidAttacks = new Map();
+      let graceGroup;
+      for (const [index, note] of this.notes.entries()) {
+        if (note.graceGroup !== undefined && !note.ornament && !note.hold && note.pads?.length === 1) {
+          const previous = this.notes[index - 1];
+          const next = this.notes[index + 1];
+          const preceding = previous?.graceGroup === note.graceGroup && this.rapidAttacks.has(previous) ? previous : null;
+          if (!preceding) graceGroup = note;
+          const space = note.graceBody && next ? next.start - note.start : 0;
+          this.rapidAttacks.set(note, { group: graceGroup, order: index, preceding, space });
+        }
         for (const pad of note.pads ?? []) {
           const lane = this.lanes[pad];
           const last = lane.at(-1);
@@ -790,6 +806,16 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
       this.noteCount = this.notes.reduce((count, note) => count + (note.ornament?.length ?? 1), 0);
       this.extra = 0;
       this.last = null;
+    }
+
+    articulation(note) {
+      const attack = this.rapidAttacks.get(note);
+      if (!attack) return undefined;
+      const { group, order, preceding, space } = attack;
+      return {
+        group, order, waitingFor: preceding?.status === "waiting" ? order - 1 : undefined,
+        space: space - Math.max(0, note.timing ?? 0),
+      };
     }
 
     get accuracy() {
