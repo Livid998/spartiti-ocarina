@@ -1,7 +1,32 @@
 "use strict";
 
 const OcarinaHeroInstrument = (() => {
-  const OCARINA_PEAK = .42;
+  const ocarinas = {
+    "ocarina-rame": { harmonics: [0, 1, .055, .074, .008], attack: .021, peak: .44, body: .84, breath: .027, vibrato: 1.8, rate: 4.2 },
+    "ocarina-crepuscolo": { harmonics: [0, 1, .023, .034, .005], attack: .028, peak: .41, body: .87, breath: .039, vibrato: 2.7, rate: 4 },
+    "ocarina-salvia": { harmonics: [0, 1, .143, .040, .015], attack: .019, peak: .44, body: .83, breath: .060, vibrato: 2.1, rate: 4.6 },
+    "ocarina-primavera": { harmonics: [0, 1, .228, .045, .032, .012], attack: .013, peak: .45, body: .82, breath: .024, vibrato: 2.8, rate: 5.3 },
+    "ocarina-ambra": { harmonics: [0, 1, .095, .147, .023], attack: .025, peak: .46, body: .82, breath: .044, vibrato: 2.2, rate: 4.8 },
+    "ocarina-granata": { harmonics: [0, 1, .065, .219, .039, .017], attack: .012, peak: .45, body: .81, breath: .031, vibrato: 3.5, rate: 4.3 },
+    "ocarina-foglia": { harmonics: [0, 1, .251, .118, .042, .021], attack: .011, peak: .47, body: .80, breath: .033, vibrato: 2.6, rate: 5.1 },
+    "ocarina-meridiana": { harmonics: [0, 1, .072, .051, .012], attack: .016, peak: .43, body: .87, breath: .059, vibrato: 4.1, rate: 4.7 },
+    "ocarina-brina": { harmonics: [0, 1, .086, .036, .081, .012], attack: .023, peak: .45, body: .86, breath: .048, vibrato: 1.5, rate: 4.1 },
+  };
+  const harps = {
+    "arpa-noce": {
+      harmonics: [0, 1, .48, .29, .17, .082, .040, .025],
+      peak: .64, body: .52, ring: .98, release: .34, bright: 9, mellow: 2.9, cutoff: 6300,
+    },
+    "arpa-luna": {
+      harmonics: [0, 1, .57, .41, .26, .165, .11, .073, .057, .042],
+      peak: .69, body: .54, ring: 1.27, release: .42, bright: 15, mellow: 4.4, cutoff: 8500,
+    },
+    "arpa-miele": {
+      harmonics: [0, 1, .30, .40, .12, .071, .036, .020],
+      peak: .64, body: .57, ring: 1.09, release: .37, bright: 10, mellow: 2.5, cutoff: 5900,
+    },
+  };
+  const leadWaves = new Map();
   const mix = { ocarina: .85, base: .20 };
   const active = new Set();
   const latest = new Map();
@@ -11,9 +36,8 @@ const OcarinaHeroInstrument = (() => {
   let backingBus;
   let ensembleBus;
   let clickBus;
-  let ocarinaWave;
+  let reedWave;
   let pluckWave;
-  let harpWave;
   let stringWave;
   let bassWave;
   let breathBuffer;
@@ -51,9 +75,9 @@ const OcarinaHeroInstrument = (() => {
       clickBus = context.createGain();
       clickBus.connect(limiter);
 
-      ocarinaWave = wave([0, 1, .075, .050, .010]);
+      for (const [name, profile] of Object.entries({ ...ocarinas, ...harps })) leadWaves.set(name, wave(profile.harmonics));
+      reedWave = wave([0, 1, .59, .46, .225, .209, .096, .075, .049]);
       pluckWave = wave([0, 1, .38, .20, .09, .055]);
-      harpWave = wave([0, 1, .48, .31, .19, .10, .055, .045, .032]);
       stringWave = wave([0, 1, .43, .28, .18, .155, .12, .085, .06]);
       bassWave = wave([0, 1, .47, .22, .10, .04]);
       breathBuffer = context.createBuffer(1, Math.ceil(context.sampleRate * .09), context.sampleRate);
@@ -99,7 +123,7 @@ const OcarinaHeroInstrument = (() => {
     }
 
     function endAt(when) {
-      current.breath?.endAt(when);
+      for (const layer of current.layers) layer.endAt(when);
       const now = context.currentTime;
       const stopAt = Math.max(now, when);
       if (stopAt >= end) return;
@@ -120,7 +144,7 @@ const OcarinaHeroInstrument = (() => {
       source.stop(stopAt);
     }
 
-    const current = { endAt };
+    const current = { endAt, layers: [] };
     active.add(current);
     source.onended = () => {
       active.delete(current);
@@ -143,17 +167,18 @@ const OcarinaHeroInstrument = (() => {
     gain.setTargetAtTime(1, start + .11, .13);
   }
 
-  function harpNote(pitch, start, duration, volume) {
-    const length = Number.isFinite(duration) ? .22 + Math.min(.95, Math.max(0, duration) * .72) : 1.15;
-    const peak = .43 * volume;
+  function harpNote(pitch, start, duration, volume, name) {
+    const harp = harps[name];
+    const length = Number.isFinite(duration) ? .25 + Math.min(harp.ring, Math.max(0, duration) * harp.ring) : .25 + harp.ring;
+    const peak = harp.peak * volume;
     const tone = context.createOscillator();
-    tone.setPeriodicWave(harpWave);
+    tone.setPeriodicWave(leadWaves.get(name));
     tone.frequency.value = frequency(pitch);
     const toneColor = context.createBiquadFilter();
     toneColor.type = "lowpass";
     toneColor.Q.value = .55;
-    toneColor.frequency.setValueAtTime(Math.min(7200, tone.frequency.value * 11), start);
-    toneColor.frequency.exponentialRampToValueAtTime(Math.min(3600, tone.frequency.value * 3.4), start + .12);
+    toneColor.frequency.setValueAtTime(Math.min(harp.cutoff, tone.frequency.value * harp.bright), start);
+    toneColor.frequency.exponentialRampToValueAtTime(Math.min(harp.cutoff * .55, tone.frequency.value * harp.mellow), start + .12);
     tone.connect(toneColor);
     if (harpVoices.size >= 8) {
       const oldest = harpVoices.values().next().value;
@@ -161,25 +186,51 @@ const OcarinaHeroInstrument = (() => {
       harpVoices.delete(oldest);
     }
     const ring = voice(tone, ocarinaBus, start,
-      [[0, 0], [.004, peak], [.057, peak * .32], [length * .6, peak * .068], [length, 0]],
+      [[0, 0], [.006, peak], [.071, peak * harp.body], [length * .63, peak * .10], [length, 0]],
       { nodes: [toneColor] });
     harpVoices.add(ring);
-    return () => ring.endAt(context.currentTime + .28);
+    return () => ring.endAt(context.currentTime + harp.release);
+  }
+
+  function reed(pitch, detune, length, volume, start, channel) {
+    const tone = context.createOscillator();
+    tone.setPeriodicWave(reedWave);
+    tone.frequency.value = frequency(pitch);
+    tone.detune.value = detune;
+    const color = context.createBiquadFilter();
+    color.type = "lowpass";
+    color.frequency.value = Math.max(1500, Math.min(5200, tone.frequency.value * 7.5));
+    color.Q.value = .56;
+    tone.connect(color);
+    const attack = Math.min(.027, length * .31);
+    const body = Math.min(attack + .090, length * .68);
+    const shape = [[0, 0], [attack, volume], [body, volume * .86]];
+    if (Number.isFinite(length)) shape.push([length - Math.min(.064, length * .32), volume * .86], [length, 0]);
+    return voice(tone, ocarinaBus, start, shape, { nodes: [color], channel });
   }
 
   function note(pitch, when = context.currentTime, duration, { volume = 1, channel = "player", timbre } = {}) {
     const start = audioStart(when);
     duckEnsemble(start, volume, channel);
-    if (timbre === "arpa") return harpNote(pitch, start, duration, volume);
+    if (timbre === "arpa") timbre = "arpa-noce";
+    if (Object.hasOwn(harps, timbre)) return harpNote(pitch, start, duration, volume, timbre);
     latest.get(channel)?.endAt(start);
     const length = duration === undefined ? Infinity : Math.max(.016, duration);
-    const attack = Math.min(.017, length * .31);
+    if (timbre === "fisarmonica" || timbre === "fisarmonica-noce") {
+      const lead = reed(pitch, -3.7, length, .39 * volume, start, channel);
+      lead.layers.push(reed(pitch, 5.2, length, .245 * volume, start));
+      latest.set(channel, lead);
+      return () => lead.endAt(context.currentTime + .042);
+    }
+    const name = Object.hasOwn(ocarinas, timbre) ? timbre : "ocarina-rame";
+    const ocarina = ocarinas[name];
+    const attack = Math.min(ocarina.attack, length * .31);
     const release = Math.min(.050, length * .32);
     const body = Math.min(attack + .052, length - release);
-    const peak = OCARINA_PEAK * volume;
-    const sustain = peak * .84;
+    const peak = ocarina.peak * volume;
+    const sustain = peak * ocarina.body;
     const tone = context.createOscillator();
-    tone.setPeriodicWave(ocarinaWave);
+    tone.setPeriodicWave(leadWaves.get(name));
     tone.frequency.value = frequency(pitch);
 
     const shape = [[0, 0], [attack, peak], [body, sustain]];
@@ -194,8 +245,15 @@ const OcarinaHeroInstrument = (() => {
       filter.frequency.value = Math.max(820, Math.min(2600, tone.frequency.value * 2.45));
       filter.Q.value = .9;
       breath.connect(filter);
-      lead.breath = voice(breath, ocarinaBus, start,
-        [[0, 0], [attack, peak * .043], [Math.min(.070, length), 0]], { nodes: [filter] });
+      lead.layers.push(voice(breath, ocarinaBus, start,
+        [[0, 0], [attack, peak * ocarina.breath], [Math.min(.070, length), 0]], { nodes: [filter] }));
+    }
+    if (channel !== "guide" && length > .42) {
+      const oscillator = context.createOscillator();
+      oscillator.frequency.value = ocarina.rate;
+      const modulation = [[0, 0], [.13, 0], [.34, ocarina.vibrato]];
+      if (Number.isFinite(length)) modulation.push([length - release, ocarina.vibrato], [length, 0]);
+      lead.layers.push(voice(oscillator, tone.detune, start, modulation));
     }
     return () => lead.endAt(context.currentTime + .025);
   }

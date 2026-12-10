@@ -1,0 +1,123 @@
+.workshop-entry {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.music-workshop {
+  width: min(calc(100% - 24px), 580px);
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  padding: clamp(12px, 3.8vw, 22px);
+  border: 1px solid var(--edge, #847660);
+  border-radius: 15px;
+  background: var(--weave), linear-gradient(154deg, #293d41, #1a2c39 70%);
+  color: var(--paper, #f7edd6);
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-shadow: 0 16px 70px #080f17bb;
+}
+
+.music-workshop::backdrop { background: #0c151cbb; }
+.workshop-heading,
+.workshop-toolbar,
+.workshop-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.workshop-heading { justify-content: space-between; }
+.workshop-heading h2 {
+  margin: 0;
+  font: normal clamp(1.7rem, 7vw, 2.45rem)/1.1 "Instrument Serif", Georgia, serif;
+}
+.workshop-toolbar { margin-top: 10px; }
+.workshop-toolbar label { display: flex; align-items: center; gap: 8px; }
+.workshop-toolbar select {
+  min-height: 42px;
+  padding: 5px 9px;
+  color: inherit;
+  background: var(--panel, #263d43);
+  border: 1px solid var(--edge, #847660);
+  border-radius: 8px;
+  font: inherit;
+}
+.workshop-loop-step {
+  color: var(--gold, #eac887);
+  font-weight: 700;
+  letter-spacing: .025em;
+}
+.workshop-status { min-height: 2lh; margin: 8px 0 9px; color: var(--muted, #e7d8ba); }
+.workshop-memory, .workshop-score, .workshop-keys { display: grid; align-items: stretch; }
+.workshop-memory { grid-auto-columns: minmax(0, 60px); grid-auto-flow: column; justify-content: center; gap: 5px; }
+.workshop-score { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.workshop-measure { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
+.workshop-measure + .workshop-measure { border-inline-start: 1px solid #d6ba8275; padding-inline-start: 3px; }
+.workshop-memory span,
+.workshop-measure span {
+  display: grid;
+  place-items: center;
+  min-height: 30px;
+  padding: 1px;
+  border: 1px solid #d0bf8c40;
+  border-radius: 5px;
+  background: #10232c95;
+  color: #efdcba;
+  font-size: clamp(.6rem, 2.6vw, .87rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.workshop-memory span[data-result="correct"],
+.workshop-measure span[data-result="hit"] { color: #cbecbc; border-color: #9dc288; background: #2a473a; }
+.workshop-memory span[data-result="wrong"],
+.workshop-measure span[data-result="miss"] { color: #ffc9b5; border-color: #b97c68; }
+.workshop-measure span[data-result="now"] { color: #2d2117; border-color: #fff3c7; background: #f0cd84; }
+.workshop-keys {
+  margin-top: 13px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+  user-select: none;
+  touch-action: manipulation;
+}
+.workshop-key {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 64px;
+  padding: 2px;
+  border: 1px solid #c9ad7780;
+  border-radius: 8px 8px 13px 13px;
+  background: linear-gradient(170deg, #426265, #213a43 70%);
+  color: var(--paper, #f7edd6);
+  font: inherit;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.workshop-key kbd { color: #d3c3a4; font-size: .68rem; }
+.workshop-key:disabled { opacity: .65; }
+.workshop-key[data-lit], .workshop-key:active:not(:disabled) {
+  color: #241a10;
+  background: #f2d18b;
+  border-color: #fff1bd;
+  opacity: 1;
+}
+.workshop-key[data-lit] kbd, .workshop-key:active:not(:disabled) kbd { color: #46341e; }
+.music-workshop[data-mode="loop"] .workshop-key:nth-child(-n+3) { border-color: #95bbba; }
+.music-workshop[data-mode="loop"] .workshop-key:nth-child(4) { margin-inline-start: 4px; }
+.workshop-actions { margin-top: 14px; }
+.workshop-actions .button { min-height: 44px; }
+
+@media (max-width: 370px) {
+  .workshop-keys { grid-template-columns: repeat(3, minmax(44px, 1fr)); gap: 5px; }
+  .music-workshop[data-mode="loop"] .workshop-key:nth-child(4) { margin-inline-start: 0; }
+  .workshop-key { min-height: 49px; }
+}
+@media (orientation: landscape) and (max-height: 440px) {
+  .music-workshop { padding-block: 9px; }
+  .workshop-toolbar, .workshop-keys, .workshop-actions { margin-top: 7px; }
+  .workshop-status { min-height: 1lh; margin-block: 5px; }
+  .workshop-key { min-height: 48px; }
+}

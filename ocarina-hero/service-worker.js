@@ -1,6 +1,6 @@
 "use strict";
 
-const release = "arazzo-13";
+const release = "strumenti-14";
 importScripts("guest-scores.js?v=" + release, "concert-scores.js?v=" + release, "instrument-looks.js?v=" + release);
 const root = new URL("./", self.location.href);
 const cachePrefix = "ocarina-hero-offline-";
@@ -21,8 +21,9 @@ const recordingUrls = new Set(OcarinaHeroGuestScores.flatMap(({ recordings = [] 
 const assets = new Set([
   "app.webmanifest?v=" + release,
   "style.css?v=" + release,
+  "music-workshop.css?v=" + release,
   "score-link.js?v=" + release,
-  "score-qr.js?v=qr-offline",
+  "score-qr.js?v=" + release,
   "game.js?v=" + release,
   "vendor/qrcode-generator.js?v=2.0.4",
   "vendor/jsQR.js?v=1.4.0",
@@ -33,10 +34,16 @@ const assets = new Set([
   "concert-scores.js?v=" + release,
   "music.js?v=" + release,
   "ensemble-scores.js?v=" + release,
+  "ensemble-play.js?v=" + release,
   "accompaniment.js?v=" + release,
   "instrument.js?v=" + release,
   "instrument-looks.js?v=" + release,
   "editor.js?v=" + release,
+  "performance-events.js?v=" + release,
+  "player-profile.js?v=" + release,
+  "profile-backup.js?v=" + release,
+  "profile-transfer.js?v=" + release,
+  "music-workshop.js?v=" + release,
   "assets/percorso.webp",
   "assets/instrument-serif.woff2",
   ...images.map((name) => "assets/icons/" + name + ".png"),

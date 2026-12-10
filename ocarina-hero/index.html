@@ -5,30 +5,37 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Suona l’ocarina e segui le note a tempo.">
   <meta name="theme-color" content="#182734">
-  <meta name="ocarina-build" content="13" data-version="arazzo-13">
+  <meta name="ocarina-build" content="14" data-version="strumenti-14">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Ocarina Hero</title>
-  <link rel="manifest" href="app.webmanifest?v=arazzo-13">
+  <link rel="manifest" href="app.webmanifest?v=strumenti-14">
   <link rel="apple-touch-icon" href="assets/icons/app-180.png">
   <link rel="icon" href="assets/icons/app-192.png">
-  <link rel="stylesheet" href="style.css?v=arazzo-13">
-  <script src="../midi.js?v=arazzo-13" defer></script>
-  <script src="base-scores.js?v=arazzo-13" defer></script>
-  <script src="repertoire.js?v=arazzo-13" defer></script>
-  <script src="guest-scores.js?v=arazzo-13" defer></script>
-  <script src="concert-scores.js?v=arazzo-13" defer></script>
-  <script src="music.js?v=arazzo-13" defer></script>
-  <script src="ensemble-scores.js?v=arazzo-13" defer></script>
-  <script src="accompaniment.js?v=arazzo-13" defer></script>
-  <script src="instrument.js?v=arazzo-13" defer></script>
-  <script src="instrument-looks.js?v=arazzo-13" defer></script>
-  <script src="editor.js?v=arazzo-13" defer></script>
-  <script src="score-link.js?v=arazzo-13" defer></script>
+  <link rel="stylesheet" href="style.css?v=strumenti-14">
+  <link rel="stylesheet" href="music-workshop.css?v=strumenti-14">
+  <script src="../midi.js?v=strumenti-14" defer></script>
+  <script src="base-scores.js?v=strumenti-14" defer></script>
+  <script src="repertoire.js?v=strumenti-14" defer></script>
+  <script src="guest-scores.js?v=strumenti-14" defer></script>
+  <script src="concert-scores.js?v=strumenti-14" defer></script>
+  <script src="music.js?v=strumenti-14" defer></script>
+  <script src="ensemble-scores.js?v=strumenti-14" defer></script>
+  <script src="ensemble-play.js?v=strumenti-14" defer></script>
+  <script src="accompaniment.js?v=strumenti-14" defer></script>
+  <script src="instrument.js?v=strumenti-14" defer></script>
+  <script src="instrument-looks.js?v=strumenti-14" defer></script>
+  <script src="editor.js?v=strumenti-14" defer></script>
+  <script src="score-link.js?v=strumenti-14" defer></script>
   <script src="vendor/qrcode-generator.js?v=2.0.4" defer></script>
   <script src="vendor/jsQR.js?v=1.4.0" defer></script>
-  <script src="score-qr.js?v=qr-offline" defer></script>
-  <script src="game.js?v=arazzo-13" defer></script>
+  <script src="score-qr.js?v=strumenti-14" defer></script>
+  <script src="performance-events.js?v=strumenti-14" defer></script>
+  <script src="player-profile.js?v=strumenti-14" defer></script>
+  <script src="profile-backup.js?v=strumenti-14" defer></script>
+  <script src="profile-transfer.js?v=strumenti-14" defer></script>
+  <script src="music-workshop.js?v=strumenti-14" defer></script>
+  <script src="game.js?v=strumenti-14" defer></script>
 </head>
 <body data-screen="brani">
   <div class="app-shell">
@@ -39,6 +46,9 @@
       </a>
       <div class="app-bar-buttons">
         <a id="app-update" class="button secondary" href="./" hidden>Aggiorna app</a>
+        <a id="open-diary" class="button secondary diary-link" href="#diario">
+          <img src="assets/icons/note.png" alt="" draggable="false"> Diario
+        </a>
         <button id="import-button" class="icon-button secondary" type="button" aria-label="Importa spartiti o MIDI" title="Importa spartiti o MIDI">
           <img src="assets/icons/plus.png" alt="" draggable="false">
         </button>
@@ -127,8 +137,56 @@
             <p id="course-scene-instruction" class="meta"></p>
             <button type="button" class="button secondary" id="course-warmup" hidden>Riscaldamento</button>
           </div>
+          <section id="course-instrument-trial" aria-labelledby="course-instrument-trial-title" hidden>
+            <div>
+              <h3 id="course-instrument-trial-title"></h3>
+              <p id="course-instrument-trial-detail" class="meta"></p>
+            </div>
+            <button type="button" class="button secondary" id="course-instrument-trial-start">Prova</button>
+          </section>
           <ul id="course-songs"></ul>
         </section>
+        <section id="concert-card" class="concert-card" aria-labelledby="concert-title" hidden>
+          <div class="concert-heading">
+            <div>
+              <h2 id="concert-title">Concerto delle lanterne</h2>
+              <p id="concert-status" class="meta"></p>
+            </div>
+            <button type="button" class="button primary" id="start-concert">Inizia</button>
+          </div>
+          <ol id="concert-list" class="concert-list" aria-label="Scaletta"></ol>
+        </section>
+      </section>
+
+      <section id="diario" class="screen diary-screen" aria-labelledby="diary-title" hidden>
+        <div class="diary-heading">
+          <h1 id="diary-title" tabindex="-1">Diario</h1>
+          <button id="open-bottega" class="button secondary" type="button" data-open-shop aria-controls="instrument-gallery" aria-haspopup="dialog">
+            Bottega
+          </button>
+        </div>
+        <div class="diary-rank-card">
+          <div class="diary-rank">
+            <p class="eyebrow">Grado <span id="profile-level">1</span></p>
+            <h2 id="profile-rank">Apprendista</h2>
+            <p id="profile-next" class="meta">Completa il Bosco per diventare Musicista.</p>
+          </div>
+          <label class="diary-name">
+            <span>Nome nel Diario</span>
+            <input id="profile-name" type="text" maxlength="28" autocomplete="nickname" placeholder="Musicista">
+          </label>
+        </div>
+        <dl class="diary-stats">
+          <div><dt>Brani completati</dt><dd id="profile-songs">0</dd></div>
+          <div><dt>Brani a tre stelle</dt><dd id="profile-mastered">0</dd></div>
+          <div><dt>Scene completate</dt><dd id="profile-scenes">0</dd></div>
+          <div><dt>Gettoni</dt><dd id="profile-coins">0</dd><small id="profile-earned">0 guadagnati</small></div>
+        </dl>
+        <section class="diary-milestones" aria-labelledby="diary-milestones-title">
+          <h2 id="diary-milestones-title">Traguardi</h2>
+          <ul id="profile-milestones"></ul>
+        </section>
+        <div id="profile-sync" hidden></div>
       </section>
 
       <section id="brano" class="screen detail-screen" aria-labelledby="feature-title" hidden>
@@ -142,10 +200,32 @@
             <p id="feature-author" class="eyebrow"></p>
             <p id="feature-meta" class="meta"></p>
           </div>
-          <div class="actions feature-actions">
-            <a class="button secondary" href="#ascolta"><img src="assets/icons/headphones.png" alt="" draggable="false"> Ascolta</a>
-            <a id="play-song" class="button primary" href="#gioca"><img class="dark-icon" src="assets/icons/play.png" alt="" draggable="false"> Gioca</a>
-            <a id="try-phrase" class="button secondary" href="#gioca">Prova una frase</a>
+          <div class="feature-actions">
+            <div class="actions feature-play">
+              <button id="feature-instrument-picker" class="instrument-picker" type="button" data-open-instruments aria-haspopup="dialog" aria-controls="instrument-gallery">
+                <span class="sr-only">Cambia strumento</span>
+                <img data-instrument-thumb src="assets/ocarina-rame.png" alt="" draggable="false" width="43" height="32">
+                <span class="instrument-picker-label">
+                  <strong data-instrument-name>Ocarina</strong>
+                  <small data-instrument-detail>Rame</small>
+                </span>
+              </button>
+              <a id="play-song" class="button primary" href="#gioca"><img class="dark-icon" src="assets/icons/play.png" alt="" draggable="false"> Gioca</a>
+            </div>
+            <div class="instrument-arrangement">
+              <label class="select-control" data-arrangement-control hidden>
+                <span class="sr-only">Arrangiamento</span>
+                <select id="feature-arrangement">
+                  <option value="solo">Solista</option>
+                  <option value="ensemble">Ensemble</option>
+                </select>
+              </label>
+              <p id="feature-instrument-route" class="meta instrument-route" hidden></p>
+            </div>
+            <div class="actions feature-options">
+              <a class="button secondary" href="#ascolta"><img src="assets/icons/headphones.png" alt="" draggable="false"> Ascolta</a>
+              <a id="try-phrase" class="button secondary" href="#gioca">Prova una frase</a>
+            </div>
           </div>
           <ul id="feature-records" class="featured-records" aria-label="Record per difficoltà" hidden></ul>
           <p id="legacy-record" class="meta" hidden></p>
@@ -357,15 +437,21 @@
             <h1 id="free-title">Suona</h1>
             <p id="free-status" class="notice" role="status">Tocca o scorri sui tasti.</p>
           </div>
-          <div class="free-selectors">
-            <label class="select-control">
-              <span class="sr-only">Strumento</span>
-              <select id="free-timbre">
-                <option value="ocarina">Ocarina</option>
-                <option value="arpa">Arpa</option>
-              </select>
-            </label>
-            <button id="open-instrument-gallery" class="button secondary" type="button">Vesti</button>
+          <select id="free-timbre" aria-label="Strumento" hidden>
+            <option value="ocarina">Ocarina</option>
+            <option value="arpa">Arpa</option>
+            <option value="fisarmonica">Fisarmonica</option>
+          </select>
+          <div class="free-choices">
+            <button id="open-instrument-gallery" class="instrument-picker" type="button" data-open-instruments aria-haspopup="dialog" aria-controls="instrument-gallery">
+              <span class="sr-only">Cambia strumento</span>
+              <img data-instrument-thumb src="assets/ocarina-rame.png" alt="" draggable="false" width="43" height="32">
+              <span class="instrument-picker-label">
+                <strong data-instrument-name>Ocarina</strong>
+                <small data-instrument-detail>Rame</small>
+              </span>
+            </button>
+            <button id="open-bottega-free" class="button secondary" type="button" data-open-shop aria-haspopup="dialog" aria-controls="instrument-gallery">Bottega</button>
           </div>
         </div>
         <div class="instrument-scene free-art">
@@ -374,6 +460,11 @@
           <a id="harp-practice" href="#gioca" class="button secondary" hidden>Prova Le corde del vento</a>
         </div>
         <div id="free-pads" class="pads free-pads" aria-label="Tasti dell’ocarina"></div>
+        <div class="actions workshop-entry" aria-label="Laboratorio musicale">
+          <button id="open-ear" class="button secondary" type="button" aria-haspopup="dialog">A orecchio</button>
+          <button id="open-loop" class="button secondary" type="button" aria-haspopup="dialog">Suona con te stesso</button>
+          <small id="workshop-lock" class="meta">Sblocca l’arpa al Lago per registrare due parti.</small>
+        </div>
       </section>
 
       <section id="gioca" class="screen game-screen" aria-labelledby="game-title" hidden>
@@ -381,6 +472,11 @@
           <div class="game-song">
             <h1 id="game-title"></h1>
             <p id="game-meta" class="meta"></p>
+            <div id="game-instrument-cue" class="instrument-cue" role="status" aria-atomic="true" hidden>
+              <img id="game-instrument-cue-art" src="assets/ocarina-rame.png" alt="" draggable="false" width="29" height="20">
+              <strong id="game-instrument-cue-name"></strong>
+              <span id="game-instrument-cue-detail"></span>
+            </div>
           </div>
           <div class="game-readout">
             <div class="score"><span>Punti</span><strong id="score">0</strong></div>
@@ -390,6 +486,14 @@
             <a id="editor-trial-back" href="#editor" class="button secondary" aria-label="Torna all’editor" hidden>Editor</a>
             <button id="game-stop" type="button" class="icon-button secondary" aria-label="Ferma" title="Ferma" hidden>
               <img class="light-icon" src="assets/icons/stop.png" alt="" draggable="false">
+            </button>
+            <button id="game-instrument-picker" class="instrument-picker ready-setting" type="button" data-open-instruments aria-haspopup="dialog" aria-controls="instrument-gallery">
+              <span class="sr-only">Cambia strumento</span>
+              <img data-instrument-thumb src="assets/ocarina-rame.png" alt="" draggable="false" width="43" height="32">
+              <span class="instrument-picker-label">
+                <strong data-instrument-name>Ocarina</strong>
+                <small data-instrument-detail>Rame</small>
+              </span>
             </button>
             <button id="game-toggle" type="button" class="icon-button primary">
               <img id="game-icon" src="assets/icons/play.png" alt="" draggable="false">
@@ -452,7 +556,18 @@
             <input id="game-loop" type="checkbox">
             Ripeti in ciclo
           </label>
+          <label class="select-control" data-arrangement-control hidden>
+            <span class="sr-only">Arrangiamento</span>
+            <select id="game-arrangement">
+              <option value="solo">Solista</option>
+              <option value="ensemble">Ensemble</option>
+            </select>
+          </label>
           <button id="open-audio-game" type="button" class="button secondary" data-open-audio>Audio</button>
+          <p id="game-instrument-route" class="meta instrument-route" hidden></p>
+          <p id="game-phrase-goal" class="meta performance-notice" hidden></p>
+          <p id="game-challenge" class="meta performance-notice" hidden></p>
+          <button type="button" class="button secondary" id="leave-challenge" hidden>Esci dalla sfida</button>
         </div>
         <div class="game-strip">
           <span id="game-elapsed" class="small-time">0:00</span>
@@ -462,6 +577,7 @@
         <div class="stage">
           <canvas id="lanes" role="img" aria-label="Le note cadono verso i sei tasti"></canvas>
           <p id="guide-badge" class="guide-badge" aria-hidden="true" hidden></p>
+          <p id="phrase-goal-cue" class="phrase-goal-cue" role="status" hidden></p>
           <section id="results" class="results" aria-labelledby="results-title" hidden>
             <div class="result-card">
               <div class="result-main">
@@ -475,12 +591,19 @@
                 <p id="results-series"></p>
                 <p id="results-timing"></p>
                 <p id="results-record" class="record-message"></p>
+                <p id="results-phrase-goal" class="performance-result"></p>
+                <p id="results-concert" class="performance-result"></p>
+                <p id="results-challenge" class="performance-result"></p>
               </div>
               <nav id="results-phrases" class="result-phrases" aria-label="Passaggi del brano" hidden></nav>
               <div class="actions result-actions">
                 <a id="editor-trial-result-back" class="button primary" href="#editor" hidden>Torna all’editor</a>
+                <a id="instrument-trial-result-back" class="button secondary" href="#percorso" hidden>Torna al Percorso</a>
                 <button id="results-back" class="button secondary" type="button">Impostazioni</button>
                 <button id="retry-phrase" class="button secondary" type="button" hidden>Riprova il passaggio</button>
+                <button id="share-challenge" class="button secondary" type="button" hidden>Sfida via QR</button>
+                <button id="leave-concert" class="button secondary" type="button" hidden>Torna al Percorso</button>
+                <button id="next-concert" class="button primary" type="button" hidden>Prossimo brano</button>
                 <button id="replay" class="button primary" type="button"><img class="dark-icon" src="assets/icons/play.png" alt="" draggable="false"> Riprova</button>
               </div>
             </div>
@@ -514,25 +637,30 @@
   </div>
   <dialog id="instrument-gallery" class="sheet instrument-gallery" aria-labelledby="gallery-title">
     <div class="gallery-heading">
-      <h2 id="gallery-title">Vesti degli strumenti</h2>
+      <h2 id="gallery-title">Strumenti</h2>
       <form method="dialog"><button class="button secondary" autofocus>Chiudi</button></form>
+    </div>
+    <div id="gallery-mode" class="gallery-mode" role="group" aria-label="Sezione">
+      <button class="button secondary" type="button" data-gallery-mode="strumenti" aria-pressed="true">Collezione</button>
+      <button class="button secondary" type="button" data-gallery-mode="bottega" aria-pressed="false">Bottega</button>
+      <output id="gallery-balance" data-profile-balance aria-label="Gettoni disponibili">0 gettoni</output>
     </div>
     <div class="gallery-families" role="group" aria-label="Famiglia di strumenti">
       <button class="button secondary" type="button" data-gallery-timbre="ocarina" aria-pressed="true">Ocarine</button>
       <button class="button secondary" type="button" data-gallery-timbre="arpa" aria-pressed="false">Arpe</button>
+      <button class="button secondary" type="button" data-gallery-timbre="fisarmonica" aria-pressed="false">Fisarmoniche</button>
     </div>
+    <p id="gallery-family-status" class="meta" hidden></p>
     <p id="gallery-status" role="status" class="sr-only"></p>
     <ul id="gallery-looks" class="gallery-looks"></ul>
   </dialog>
   <dialog id="audio-settings" class="sheet audio-sheet" aria-labelledby="audio-heading">
     <h2 id="audio-heading">Audio</h2>
-    <label class="audio-setting">
-      <span>Strumento</span>
-      <select id="audio-timbre">
-        <option value="ocarina">Ocarina</option>
-        <option value="arpa">Arpa</option>
-      </select>
-    </label>
+    <select id="audio-timbre" aria-label="Strumento" hidden>
+      <option value="ocarina">Ocarina</option>
+      <option value="arpa">Arpa</option>
+      <option value="fisarmonica">Fisarmonica</option>
+    </select>
     <label class="audio-setting">
       <span>Volume strumento <output id="ocarina-volume-value" for="ocarina-volume">85%</output></span>
       <input id="ocarina-volume" type="range" min="0" max="100" step="5" value="85">
@@ -573,6 +701,19 @@
     <div class="sheet-actions">
       <a id="share-download" class="button primary" download hidden>Salva QR</a>
       <a id="share-file" class="button secondary" download hidden>Salva spartito</a>
+      <form method="dialog"><button class="button secondary" autofocus>Chiudi</button></form>
+    </div>
+  </dialog>
+  <dialog id="challenge-dialog" class="sheet challenge-sheet" aria-labelledby="challenge-heading">
+    <h2 id="challenge-heading">Sfida via QR</h2>
+    <img id="challenge-qr" alt="Codice QR della sfida" hidden>
+    <label class="editor-field">Link della sfida
+      <input id="challenge-link" type="url" readonly>
+    </label>
+    <p id="challenge-share-status" class="notice" role="status"></p>
+    <div class="sheet-actions">
+      <a id="challenge-download" class="button secondary" download="sfida-ocarina-hero.png" hidden>Salva QR</a>
+      <button id="copy-challenge" class="button primary" type="button">Copia link</button>
       <form method="dialog"><button class="button secondary" autofocus>Chiudi</button></form>
     </div>
   </dialog>

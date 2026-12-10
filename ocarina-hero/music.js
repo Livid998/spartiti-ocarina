@@ -66,15 +66,27 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
     const compound = denominator >= 8 && numerator >= 6 && numerator % 3 === 0;
     const beatLength = ticksPerBeat * 4 / denominator * (compound ? 3 : 1);
     const beatsPerMeasure = compound ? numerator / 3 : numerator;
-    const { intervals, polyphonic } = midi.melodyIntervals(track.notes);
+    const sections = track.sections?.map(({ fromTick, family }) => ({ start: secondsAt(fromTick), family }));
+    const { intervals, polyphonic } = sections?.length
+      ? { intervals: track.notes.map((note) => ({ note, start: note.start, end: note.end })), polyphonic: Boolean(track.polyphonic) }
+      : midi.melodyIntervals(track.notes);
+    let activeSection = 0;
     const notes = intervals.flatMap(({ note, start, end }) => {
       if (!note) return [];
       const onset = secondsAt(start);
       const finish = secondsAt(end);
       const beat = Math.round(start / beatLength);
       const accent = Math.abs(start - beat * beatLength) < beatLength * .08;
-      return [{ pitch: note.pitch, start: onset, end: finish, accent, downbeat: accent && beat % beatsPerMeasure === 0,
-        hold: end - start >= ticksPerBeat * 1.5 && finish - onset >= .4 }];
+      const target = { pitch: note.pitch, start: onset, end: finish, accent, downbeat: accent && beat % beatsPerMeasure === 0,
+        hold: end - start >= ticksPerBeat * 1.5 && finish - onset >= .4 };
+      if (sections?.length) {
+        while (sections[activeSection + 1]?.start <= onset) activeSection++;
+        target.family = sections[activeSection].family;
+        if (Number.isInteger(note.fixedPad)) target.fixedPad = note.fixedPad;
+        if (note.pulse) target.pulse = true;
+        if (target.family === "arpa") target.hold = false;
+      }
+      return [target];
     });
 
     const low = notes.reduce((minimum, note) => Math.min(minimum, note.pitch), 127);
@@ -83,7 +95,8 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
     const duration = secondsAt(lastTick);
     const beats = Array.from({ length: Math.min(32768, Math.ceil(lastTick / beatLength)) }, (_, beat) => secondsAt(beat * beatLength));
     const beatDuration = secondsAt(beatLength);
-    return { notes, duration, beats, beatsPerMeasure, beatDuration, low, high, bpm, variable, polyphonic };
+    return { notes, duration, beats, beatsPerMeasure, beatDuration, low, high, bpm, variable, polyphonic,
+      ...(sections?.length ? { sections } : {}) };
   }
 
   function monophonicTrack(track) {
@@ -226,11 +239,11 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
     const playSpeed = Number.isFinite(speed) && speed > 0 ? speed : mode.speed;
     const phrases = phraseWindows(chart);
     const notes = chart.notes.map((note) => ({ ...note }));
-    spaceGraceNotes(notes, chart.beats ?? [], phrases, playSpeed);
+    if (!chart.sections) spaceGraceNotes(notes, chart.beats ?? [], phrases, playSpeed);
     let phrase = 0;
     for (const note of notes) {
       if (phrases[phrase + 1]?.start <= note.start) phrase++;
-      note.pads = [singlePads[note.pitch % 12]];
+      note.pads = [note.fixedPad ?? singlePads[note.pitch % 12]];
       note.phrase = phrase;
       note.hold = note.hold && note.end - note.start >= mode.hold;
     }
@@ -238,7 +251,7 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
     alternateFastRuns(notes, .26 * mode.speed, thumbReleaseTime * playSpeed);
     if (mode.pair) addSafePairs(notes, mode, playSpeed);
     addLaneSpacing(notes);
-    const groupOrnaments = Boolean(ornaments && mode === gameModes.facile);
+    const groupOrnaments = Boolean(ornaments && mode === gameModes.facile && !chart.sections);
     return { ...chart, notes, targets: groupOrnaments ? ornamentTargets(notes, playSpeed) : notes, mode, phrases,
       ornaments: groupOrnaments, playSpeed, guide: [] };
   }
@@ -285,6 +298,7 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
 
   function addSafePairs(notes, mode, speed) {
     const candidates = notes.map((note) => {
+      if (note.fixedPad !== undefined) return [];
       const pads = fingerings[foldPitch(note.pitch) - 60];
       return pads.length === 2 && (mode === gameModes.esperto || note.accent || note.hold) ? pads : [];
     });
@@ -327,8 +341,12 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
   function alternateFastRuns(notes, gap, releaseGap) {
     let start = 0;
     while (start < notes.length) {
+      if (notes[start].fixedPad !== undefined) {
+        start++;
+        continue;
+      }
       let end = start + 1;
-      while (notes[end] && notes[end].start - notes[end - 1].start < gap) end++;
+      while (notes[end] && notes[end].fixedPad === undefined && notes[end].start - notes[end - 1].start < gap) end++;
       const previous = notes[start - 1];
       const useFreeThumb = previous?.hold && notes[start].start - previous.end < releaseGap;
       if (end > start + 1 || useFreeThumb) {
@@ -417,8 +435,13 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
     addLaneSpacing(notes);
     const beats = chart.beats?.filter((beat) => beat >= from && beat < until).map((beat) => beat - from) ?? [];
     const origin = chart.from ?? 0;
+    const sections = chart.sections?.reduce((result, section) => {
+      if (section.start <= from) result[0] = { ...section, start: 0 };
+      else if (section.start < until) result.push({ ...section, start: section.start - from });
+      return result;
+    }, []);
     return { ...chart, duration: until - from, notes, targets: chart.ornaments ? ornamentTargets(notes, chart.playSpeed) : notes,
-      beats, from: origin + from, until: origin + until };
+      beats, from: origin + from, until: origin + until, ...(sections ? { sections } : {}) };
   }
 
   function starsFor(accuracy, coverage) {

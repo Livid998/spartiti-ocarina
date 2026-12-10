@@ -30,17 +30,26 @@ const OcarinaHeroScoreQR = ((generateCode, scoreLink) => {
     return canvas.toDataURL("image/png");
   }
 
-  function readPayload(text) {
+  function imageForLink(link) {
+    return drawCode(makeCode(link));
+  }
+
+  function readLinkHash(text) {
     try {
       const url = new URL(text);
-      if (url.protocol === "https:" || url.protocol === "http:") return scoreLink.payloadFromHash(url.hash);
+      if (url.protocol === "https:" || url.protocol === "http:") return url.hash;
     } catch {
       // Other QR formats have no score payload.
     }
     return null;
   }
 
-  function wire({ getShareScore, shareAddress, onScan }) {
+  function readPayload(text) {
+    const hash = readLinkHash(text);
+    return hash ? scoreLink.payloadFromHash(hash) : null;
+  }
+
+  function wire({ getShareScore, shareAddress, onScan, onChallenge }) {
     const $ = (id) => document.getElementById(id);
     const share = $("share-dialog");
     const codeImage = $("share-image");
@@ -62,7 +71,7 @@ const OcarinaHeroScoreQR = ((generateCode, scoreLink) => {
       try {
         const link = await scoreLink.createLink(score, shareAddress);
         if (!share.open || run !== shareRun) return;
-        const image = drawCode(makeCode(link));
+        const image = imageForLink(link);
         codeImage.src = codeFile.href = image;
         codeFile.download = name + "-QR.png";
         codeImage.hidden = codeFile.hidden = false;
@@ -124,9 +133,16 @@ const OcarinaHeroScoreQR = ((generateCode, scoreLink) => {
 
     function acceptCode(code) {
       stopCamera();
-      const payload = readPayload(code.data);
+      const hash = readLinkHash(code.data);
+      if (onChallenge && hash?.startsWith("#sfida=")) {
+        scan.close();
+        onChallenge(hash);
+        return;
+      }
+      const payload = hash && scoreLink.payloadFromHash(hash);
       if (!payload) {
-        message("Il codice non contiene uno spartito Ocarina Hero.", true);
+        message(onChallenge ? "Il QR non contiene uno spartito o una sfida Ocarina Hero."
+          : "Il codice non contiene uno spartito Ocarina Hero.", true);
         return;
       }
       scan.close();
@@ -214,7 +230,7 @@ const OcarinaHeroScoreQR = ((generateCode, scoreLink) => {
     });
   }
 
-  return { makeCode, readPayload, wire };
+  return { makeCode, imageForLink, readPayload, wire };
 })(
   typeof module === "object" ? require("./vendor/qrcode-generator.js") : qrcode,
   typeof module === "object" ? require("./score-link.js") : OcarinaHeroScoreLink,
