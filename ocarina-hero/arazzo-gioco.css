@@ -319,6 +319,11 @@ body[data-round="result"] .game-screen .stage {
   .game-screen .game-song h1 { font-size: clamp(1.15rem, 5.7dvh, 1.6rem); }
   .game-screen .game-strip { height: 12px; margin-bottom: 2px; }
   body:is([data-round="live"], [data-round="paused"]) .game-conductor { height: 34px; }
+  .game-conductor #gold-hud:has(#gold-steps) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    margin-top: 0;
+  }
+  .game-conductor #gold-steps { grid-column: auto; }
   .game-screen .result-card { padding: clamp(10px, 3dvh, 16px); gap: 8px; }
   .game-screen .result-main .results-instrument { display: none; }
   .game-screen .result-card h2 { font-size: clamp(1.4rem, 6.5dvh, 2.05rem); }
