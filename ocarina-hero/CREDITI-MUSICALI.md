@@ -43,3 +43,8 @@ Le opere di Paolo Scaglia, i relativi spartiti e le registrazioni sono elencati 
 | Le corde del vento | Nuova base per la composizione originale di Ocarina Hero, con basso e pizzicati. |
 | La danza dei Korogu, Primavera nel bosco dei Korogu, Estate nel deserto Gerudo e Il sangue dei Gerudo | Composizioni di Paolo Scaglia. Nuove riduzioni del basso e delle armonie delle registrazioni da camera, adattate per l’accompagnamento in gioco. [Fonti](../LICENZA-CONTENUTI.md) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Il sentiero delle stelle | Composizione di Paolo Scaglia. Nuovo accompagnamento modale per la melodia dello spartito. [Fonte](../LICENZA-CONTENUTI.md) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+
+## Edizioni Ensemble complete
+
+- **La danza dei Korogu**, Paolo Scaglia. La versione per ocarina e arpa conserva la melodia e i cambi di tempo dello spartito. La base da camera alterna pizzicati e archi durante i passaggi d’arpa. [Fonti](../LICENZA-CONTENUTI.md) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- **Valzer di vetro**, Ocarina Hero. La versione per ocarina e fisarmonica conserva la melodia originale. Nei passaggi di fisarmonica, chi gioca suona anche il basso del primo battito, accompagnato dai pizzicati.

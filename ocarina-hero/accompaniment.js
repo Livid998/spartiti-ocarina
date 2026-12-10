@@ -316,7 +316,7 @@ const OcarinaHeroAccompaniment = (({ tempoTimeline }, ensembleScores, concertSco
         duration <= 0 || !Number.isFinite(duration) || !Number.isFinite(speed) || speed <= 0) return [];
     const { secondsAt, tickAt } = tempoTimeline(ticksPerBeat, tempoChanges);
     const until = from + duration;
-    const performance = performances.backing[songId];
+    const performance = performances.backingFor(songId, concertScores.backing, harmonicScores, ticksPerBeat);
     if (Array.isArray(performance)) return makeEnsemble(performance, { from, until, speed, secondsAt, dynamic: true });
     const trackKey = songId + ":" + trackIndex;
     const ensemble = ensembleScores[trackKey] ?? concertScores.backing[trackKey];

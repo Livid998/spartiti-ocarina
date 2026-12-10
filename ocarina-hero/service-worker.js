@@ -1,6 +1,6 @@
 "use strict";
 
-const release = "in-accordo-15";
+const release = "frasi-dorate-16";
 importScripts("guest-scores.js?v=" + release, "concert-scores.js?v=" + release, "instrument-looks.js?v=" + release);
 const root = new URL("./", self.location.href);
 const cachePrefix = "ocarina-hero-offline-";
@@ -22,6 +22,7 @@ const assets = new Set([
   "app.webmanifest?v=" + release,
   "style.css?v=" + release,
   "music-workshop.css?v=" + release,
+  "gold-phrases.css?v=" + release,
   "score-link.js?v=" + release,
   "score-qr.js?v=" + release,
   "game.js?v=" + release,
@@ -45,12 +46,19 @@ const assets = new Set([
   "profile-backup.js?v=" + release,
   "profile-transfer.js?v=" + release,
   "music-workshop.js?v=" + release,
+  "gold-phrases.js?v=" + release,
+  "bottega.js?v=" + release,
   "assets/percorso.webp",
   "assets/instrument-serif.woff2",
+  "assets/shop/bottega.webp",
+  "assets/shop/gettone.webp",
   ...images.map((name) => "assets/icons/" + name + ".png"),
   ...covers.map((name) => "assets/covers/" + name + ".jpg"),
   ...OcarinaHeroConcert.songs.map(({ id }) => "assets/covers/" + id + ".webp"),
   ...Object.values(OcarinaHeroLooks).flatMap((options) => options.map(({ src }) => src)),
+  ...Object.keys(OcarinaHeroLooks).map((family) => "assets/shop/families/" + family + ".webp"),
+  ...Object.values(OcarinaHeroLooks).flatMap((options) => options.flatMap(({ id }) =>
+    ["assets/shop/variants/" + id + ".webp", "assets/shop/objects/" + id + ".webp"])),
 ].map((asset) => new URL(asset, root).href));
 
 async function prepareOffline() {

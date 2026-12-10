@@ -6,10 +6,10 @@
     RhythmRound, formatTime, tempoTimeline } = OcarinaHeroMusic;
   const instrument = OcarinaHeroInstrument;
   const { makeBacking } = OcarinaHeroAccompaniment;
-  const { mixedSong, accordionSong, accordionSourceId, trials } = OcarinaHeroEnsemblePlay;
+  const { mixedSong, accordionSong, accordionSourceId, legacyMixedId, legacyAccordionId, trials } = OcarinaHeroEnsemblePlay;
   const performanceEvents = OcarinaHeroPerformanceEvents;
   const $ = (id) => document.getElementById(id);
-  const screens = ["brani", "brano", "editor", "catalogo", "percorso", "diario", "ascolta", "suona", "gioca"];
+  const screens = ["brani", "brano", "editor", "catalogo", "percorso", "diario", "ascolta", "suona", "bottega", "gioca"];
   const release = document.querySelector('meta[name="ocarina-build"]');
   const build = Number(release.content);
   const catalogEntries = new Map(
@@ -24,6 +24,7 @@
   const recordsKey = "ocarinaHero.records.v3";
   const audioKey = "ocarinaHero.audio.v1";
   const looksKey = "ocarinaHero.looks.v1";
+  const arrangementsKey = "ocarinaHero.arrangements.v1";
   const legacyHarpKey = "ocarinaHero.legacyHarp.v1";
   const workshopKey = "ocarinaHero.workshop.v1";
   const scrollRateKey = "ocarinaHero.scrollRate.v1";
@@ -99,6 +100,7 @@
     const score = source && arrange(source);
     return score ? [[id, score]] : [];
   }));
+  const legacyEnsembles = new Map([["danza-dei-korogu", legacyMixedId], [accordionSourceId, legacyAccordionId]]);
   let storedSongs = readLibrary() ?? [];
   let records = readRecords();
   let courseStart = readCourseStart(records);
@@ -110,7 +112,6 @@
   let legacyHarp = readLegacyHarp();
   if (!hasInstrument(audio.timbre)) audio.timbre = "ocarina";
   let galleryFamily = audio.timbre;
-  let galleryMode = "strumenti";
   let gallerySections = [];
   let galleryPreview = 0;
   let galleryVoices = [];
@@ -121,7 +122,7 @@
   const inputs = new Map();
   const padTouches = new Map();
   const selectedTracks = new Map();
-  const selectedArrangements = new Set();
+  const selectedArrangements = readArrangements();
   const trackCharts = new WeakMap();
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const gameField = makeSurface("lanes");
@@ -132,6 +133,7 @@
   let performanceItem;
   let performanceTrack;
   let ensembleChoice;
+  let ensemblePreview;
   let instrumentTrial;
   let trialReturnSong;
   let equippedLooks;
@@ -157,8 +159,23 @@
   const freePads = makePads("suona", freeLanes, $("free-pads"));
   const gamePads = makePads("gioca", gameKeys.map((key) => ({ key })), $("pads"));
   const publicSongs = new Set(presets.map(({ id }) => id));
-  const profileSongIds = new Set([...publicSongs, ...[...ensembles.values()].map(({ id }) => id)]);
+  const profileSongIds = new Set([...publicSongs, ...legacyEnsembles.values(), ...[...ensembles.values()].map(({ id }) => id)]);
   const profile = OcarinaHeroProfile.create({ onChange: () => { if (equippedLooks) applyTimbre(); } });
+  const shop = OcarinaHeroShop.create({ looks: OcarinaHeroLooks, instrument,
+    describe(family, look) {
+      const price = profile.price(look.id);
+      const missing = !hasInstrument(family);
+      return {
+        price, owned: !price || profile.owns(look.id),
+        unlocked: !missing && (!look.reward || courseRewards().has(look.id)),
+        equipped: audio.timbre === family && activeLook(family).id === look.id,
+        balance: profile.totals().balance,
+        requirement: missing ? "Prova dello strumento · " + courseStages.find(({ instrument }) => instrument === family)?.title : look.reward,
+      };
+    },
+    buy: (id) => profile.buy(id),
+    equip: equipLook,
+  });
   const workshop = OcarinaHeroWorkshop.create({ instrument,
     getTimbre: (family) => equippedLooks[family].timbre,
     onComplete: ({ mode, score, total }) => {
@@ -225,6 +242,14 @@
     } catch {
       return {};
     }
+  }
+
+  function readArrangements() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(arrangementsKey) ?? "[]");
+      if (Array.isArray(saved)) return new Set(saved.filter((id) => ensembles.has(id)));
+    } catch {}
+    return new Set();
   }
 
   function readLegacyHarp() {
@@ -397,6 +422,10 @@
     }
     const alternate = ensembles.get(item.id);
     if (alternate) best = Math.max(best, bestCourseStars(source, alternate));
+    const formerId = legacyEnsembles.get(item.id);
+    if (formerId) {
+      for (const level of Object.keys(gameModes)) best = Math.max(best, source.get(recordKey({ id: formerId }, "0", level))?.stars ?? 0);
+    }
     return best;
   }
 
@@ -594,7 +623,7 @@
     if (saved && card.nextElementSibling !== stage) stage.before(card);
     if (!saved && card.previousElementSibling !== stage) stage.after(card);
     card.hidden = false;
-    const legs = saved?.legs ?? performanceEvents.concert.legs;
+    const legs = saved?.legs ?? concertLineup();
     const next = saved?.results.length;
     const open = Boolean(saved) || progress.stages[0].complete || courseStart >= 1;
     const best = performanceEvents.loadConcert();
@@ -606,23 +635,31 @@
     write("concert-status", saved ? (next === 1 ? "1 brano concluso" : next + " brani conclusi") + " su " + legs.length
       : !open ? "Completa il Bosco per aprire il concerto."
       : best?.medal ? "Medaglia " + best.label + " · " + scoreText(best.score) : "Tre brani · Una medaglia per la scaletta.");
-    $("concert-list").replaceChildren(...legs.map(({ id }, index) => {
+    $("concert-list").replaceChildren(...legs.map(({ id, arrangement }, index) => {
       const row = document.createElement("li");
       const completed = saved?.results[index];
-      row.textContent = title(id) + (completed ? " · " + courseStarText(completed.stars) : "");
+      row.textContent = title(id) + " · " + (arrangement === "ensemble" ? "Ensemble" : "Solista") +
+        (completed ? " · " + courseStarText(completed.stars) : "");
       if (index === next) row.setAttribute("aria-current", "step");
       return row;
     }));
   }
 
-  function newConcertProgress() {
-    const legs = performanceEvents.concert.legs.map((leg) => {
+  function concertLineup() {
+    return performanceEvents.concert.legs.map((leg) => {
       const item = presets.find(({ id }) => id === leg.id);
-      const recommended = leg.level === "facile" ? trackChart(item, leg.choice).suggestedSpeed : gameModes[leg.level].speed;
-      const speed = Number(manuallySetSpeed.get(recordKey(item, leg.choice, leg.level)) ?? recommended);
-      return { ...leg, speed, arrangement: "solo" };
+      const alternate = ensembles.get(item.id);
+      const mixed = Boolean(alternate && selectedArrangements.has(item.id) && !lockedInstrument(alternate));
+      const score = mixed ? alternate : item;
+      const choice = mixed ? "0" : leg.choice;
+      const recommended = leg.level === "facile" ? trackChart(score, choice).suggestedSpeed : gameModes[leg.level].speed;
+      const speed = Number(manuallySetSpeed.get(recordKey(score, choice, leg.level)) ?? recommended);
+      return { ...leg, speed, arrangement: mixed ? "ensemble" : "solo" };
     });
-    return { version: 1, id: localId("concerto"), legs, results: [], updatedAt: Date.now() };
+  }
+
+  function newConcertProgress() {
+    return { version: 1, id: localId("concerto"), legs: concertLineup(), results: [], updatedAt: Date.now() };
   }
 
   function currentConcertLeg() {
@@ -858,8 +895,9 @@
     instrumentTrial = Object.keys(trials).find((family) => trials[family] === song);
     const alternate = ensembles.get(song.id);
     const concertLeg = currentConcertLeg();
-    const ensembleSelected = concertLeg ? concertLeg.arrangement === "ensemble" : selectedArrangements.has(song.id);
-    ensembleChoice = Boolean(alternate && ensembleFamilies(alternate).every((family) => hasInstrument(family)) && ensembleSelected);
+    const ensembleSelected = ensemblePreview?.item === song || (concertLeg ? concertLeg.arrangement === "ensemble"
+      : !incomingChallenge && selectedArrangements.has(song.id) && !lockedInstrument(alternate));
+    ensembleChoice = Boolean(alternate && ensembleSelected);
     performanceItem = ensembleChoice ? alternate : song;
     const { track, notation, grade } = trackChart(performanceItem, performanceChoice());
     performanceTrack = track;
@@ -914,29 +952,85 @@
     return (alternate?.parts[0]?.sections ?? []).map(({ family }) => family);
   }
 
+  function lockedInstrument(alternate) {
+    return ensembleFamilies(alternate).find((family) => !hasInstrument(family));
+  }
+
+  function familyIcon(family) {
+    return "assets/shop/families/" + family + ".webp";
+  }
+
+  function lookIcon(look) {
+    return "assets/shop/variants/" + look.id + ".webp";
+  }
+
   function updateArrangementControls() {
     const alternate = ensembles.get(song.id);
-    const families = ensembleFamilies(alternate);
-    const missing = families.find((family) => !hasInstrument(family));
     for (const control of document.querySelectorAll("[data-arrangement-control]")) {
-      const select = control.querySelector("select");
-      control.hidden = !alternate;
-      const option = select.querySelector('[value="ensemble"]');
-      option.disabled = Boolean(missing);
-      option.textContent = missing ? "Ensemble · " + timbres[missing].label + " da sbloccare" : "Ensemble";
-      select.value = ensembleChoice ? "ensemble" : "solo";
+      control.hidden = !alternate || Boolean(ensemblePreview);
+      if (control.hidden) continue;
+      const families = ensembleFamilies(alternate);
+      const missing = lockedInstrument(alternate);
+      const changing = Boolean(concertRun || incomingChallenge);
+      const family = families.find((entry) => entry !== "ocarina") ?? "ocarina";
+      const solo = control.querySelector('[data-arrangement="solo"]');
+      const mixed = control.querySelector('[data-arrangement="ensemble"]');
+      solo.disabled = changing;
+      mixed.disabled = changing || Boolean(missing);
+      solo.setAttribute("aria-pressed", String(!ensembleChoice));
+      mixed.setAttribute("aria-pressed", String(ensembleChoice));
+      control.querySelector("[data-arrangement-solo-icon]").src = familyIcon(audio.timbre);
+      control.querySelector("[data-arrangement-solo]").textContent = timbres[audio.timbre].label + " · " +
+        formatTime(trackChart(song, $("track").value).notation.duration);
+      const names = [...new Set(families)].map((entry) => timbres[entry].label).join(" e ");
+      control.querySelector("[data-arrangement-mixed]").textContent = names + " · " + formatTime(trackChart(alternate, "0").notation.duration);
+      control.querySelector("[data-arrangement-family]").src = familyIcon(family);
+      control.querySelector("[data-arrangement-preview]").hidden = changing || !alternate.parts[0].preview;
+      const unlock = control.querySelector("[data-arrangement-unlock]");
+      unlock.hidden = changing || !missing;
+      if (missing) unlock.textContent = "Sblocca " + timbres[missing].label.toLowerCase() + " · " + courseStages.find(({ instrument }) => instrument === missing)?.title;
     }
-    const route = families.map((family) => timbres[family].label).join(" → ");
-    for (const id of ["feature-instrument-route", "game-instrument-route"]) {
-      $(id).hidden = !alternate;
-      write(id, "Ensemble · " + route);
+  }
+
+  function previewEnsemble() {
+    const alternate = ensembles.get(song.id);
+    const part = alternate?.parts[0];
+    if (!part?.preview || concertRun || incomingChallenge || ensemblePreview) return;
+    const { secondsAt } = tempoTimeline(part.ticksPerBeat ?? alternate.ticksPerBeat, part.tempoChanges ?? alternate.tempoChanges);
+    ensemblePreview = { item: song, start: secondsAt(part.preview.fromTick), end: secondsAt(part.preview.untilTick),
+      mode: $("game-mode").value, format: $("game-format").value, phrase: $("game-phrase").value,
+      guide: $("game-guide").value, loop: $("game-loop").checked };
+    $("game-mode").value = "facile";
+    $("game-format").value = "frase";
+    $("game-guide").value = "0";
+    $("game-loop").checked = false;
+    chooseTrack();
+    location.hash = "gioca";
+    route();
+    start("gioca");
+  }
+
+  function restoreEnsemblePreview() {
+    const previous = ensemblePreview;
+    if (!previous) return;
+    ensemblePreview = null;
+    $("game-mode").value = previous.mode;
+    $("game-format").value = previous.format;
+    $("game-guide").value = previous.guide;
+    $("game-loop").checked = previous.loop;
+    if (previous.item === song) {
+      chooseTrack();
+      if ($("game-phrase").options[Number(previous.phrase)]) {
+        $("game-phrase").value = previous.phrase;
+        configureGame();
+      }
     }
   }
 
   function configureGame() {
     const level = $("game-mode").value;
     const trial = editorTrial?.item === song ? editorTrial : null;
-    const practice = Boolean(trial) || $("game-format").value === "frase";
+    const practice = Boolean(trial || ensemblePreview) || $("game-format").value === "frase";
     const suggestedSpeed = level === "facile" ? trackChart(performanceItem, performanceChoice()).suggestedSpeed : gameModes[level].speed;
     const speed = String(incomingChallenge?.speed ?? currentConcertLeg()?.speed ??
       manuallySetSpeed.get(recordKey(performanceItem, performanceChoice(), level)) ?? suggestedSpeed);
@@ -944,27 +1038,29 @@
     const part = makePlayChart(chart, level, { speed: Number(speed), optimizeThumbs: incomingChallenge?.optimizeThumbs });
     const noteIndex = trial ? chart.notes.findIndex(({ start }) => start >= trial.from - .000001) : -1;
     const phrase = trial ? { start: part.notes[noteIndex]?.start ?? trial.from, end: trial.until }
-      : phrases[Number($("game-phrase").value)];
+      : ensemblePreview ?? phrases[Number($("game-phrase").value)];
     playChart = practice && phrase ? practicePhrase(part, phrase.start, phrase.end) : part;
     phraseGoal = performanceEvents.getGoal(performanceItem.id, chart);
-    $("game-phrase-goal").hidden = !phraseGoal;
+    $("game-phrase-goal").hidden = !phraseGoal || Boolean(ensemblePreview);
     write("game-phrase-goal", phraseGoal ? phraseGoal.title + " · " + phraseGoal.hint : "");
     $("game-challenge").hidden = !incomingChallenge && !concertRun;
     $("leave-challenge").hidden = !incomingChallenge;
     write("game-challenge", incomingChallenge ? "Sfida · Stesso spartito, livello e velocità."
       : concertRun ? performanceEvents.concert.title + " · " + (concertRun.index + 1) + " / " + performanceEvents.concert.legs.length : "");
-    $("game-format").closest("label").hidden = Boolean(trial || instrumentTrial);
+    $("game-format").closest("label").hidden = Boolean(trial || instrumentTrial || ensemblePreview);
     $("editor-trial-back").hidden = !trial;
     $("editor-trial-result-back").hidden = !trial;
     $("instrument-trial-result-back").hidden = !instrumentTrial;
-    $("phrase-control").hidden = Boolean(trial) || !practice || $("game-phrase").options.length < 2;
+    $("ensemble-preview-back").hidden = !ensemblePreview;
+    $("ensemble-preview-result-back").hidden = !ensemblePreview;
+    $("phrase-control").hidden = Boolean(trial || ensemblePreview) || !practice || $("game-phrase").options.length < 2;
     $("guide-control").hidden = !practice;
     $("loop-control").hidden = !practice;
     const tempo = Math.round(Number(speed) * 100) + "%";
     const edition = editionLabel(performanceItem, performanceTrack);
     $("game-format").options[0].textContent = edition.startsWith("Estratto") ? "Estratto intero" : "Edizione intera";
     write("game-meta", gameModes[level].label + " · Tempo " + tempo);
-    write("game-edition", (practice ? "Frase di prova" : edition) + " · " + formatTime(playChart.duration / Number(speed)));
+    write("game-edition", (ensemblePreview ? "Prova del cambio" : practice ? "Frase di prova" : edition) + " · " + formatTime(playChart.duration / Number(speed)));
     reset();
     refresh();
   }
@@ -986,9 +1082,9 @@
       if (!optimizeThumbs && !legacyFingering) {
         throw new Error("La sfida usa una versione diversa dello spartito.");
       }
+      restoreEnsemblePreview();
       incomingChallenge = { ...challenge, optimizeThumbs };
       concertRun = null;
-      selectedArrangements.delete(item.id);
       prepareCourseGame(item, choice, level, "intero");
       return true;
     } catch (error) {
@@ -1046,7 +1142,8 @@
     return {
       version: 1, records: [...records], legacyRecords: [...legacyRecords], reducedChartRecords: [...reducedChartRecords],
       library: library.slice(presets.length), profile: profile.snapshot(),
-      settings: { audio, looks, courseStart, legacyHarp, scrollRate, workshop: workshopMilestones() },
+      settings: { audio, looks, courseStart, legacyHarp, scrollRate,
+        workshop: workshopMilestones(), arrangements: [...selectedArrangements] },
       concert: performanceEvents.loadConcert(), concertProgress: performanceEvents.loadConcertProgress(), goals: performanceEvents.earnedGoals(),
     };
   }
@@ -1091,6 +1188,7 @@
     const nextScrollRate = settings.scrollRate ?? scrollRate;
     const nextProfile = OcarinaHeroProfile.mergeSnapshots(profile.snapshot(), incoming.profile);
     const nextWorkshop = [...new Set([...workshopMilestones(), ...(settings.workshop ?? [])])];
+    const nextArrangements = settings.arrangements ?? [...selectedArrangements];
     const nextLibrary = [...songs.values()];
     writeDiaryEntries([
       [recordsKey, JSON.stringify([...nextRecords])], [legacyRecordsKey, JSON.stringify([...nextLegacy])],
@@ -1098,6 +1196,7 @@
       [audioKey, JSON.stringify(nextAudio)], [looksKey, JSON.stringify(nextLooks)],
       [courseStartKey, String(nextCourseStart)], [legacyHarpKey, nextLegacyHarp ? "1" : "0"],
       [scrollRateKey, String(nextScrollRate)], [workshopKey, JSON.stringify(nextWorkshop)],
+      [arrangementsKey, JSON.stringify(nextArrangements)],
       [OcarinaHeroProfile.key, JSON.stringify(nextProfile)], ...performanceEvents.restoredPerformanceEntries(incoming),
     ]);
     records = nextRecords;
@@ -1106,6 +1205,8 @@
     courseStart = nextCourseStart;
     legacyHarp = nextLegacyHarp;
     scrollRate = nextScrollRate;
+    selectedArrangements.clear();
+    for (const id of nextArrangements) if (ensembles.has(id)) selectedArrangements.add(id);
     Object.assign(looks, nextLooks);
     Object.assign(audio, nextAudio);
     if (!hasInstrument(audio.timbre)) audio.timbre = "ocarina";
@@ -1115,7 +1216,7 @@
     syncLibrary(nextLibrary);
     applyAudio();
     updateRecordDisplay();
-    updateArrangementControls();
+    chooseTrack();
   }
 
   function showLibraryStatus(text, isError = false) {
@@ -1303,6 +1404,8 @@
     workshop.close();
     if ($("challenge-dialog").open) $("challenge-dialog").close();
     if (screen === "editor") editor.leave();
+    if (screen === "bottega") shop.leave();
+    if (next !== "gioca" && ensemblePreview) restoreEnsemblePreview();
     if (next !== "gioca" && editorTrial) restoreAfterEditorTrial();
     if (next !== "gioca" && instrumentTrial && trialReturnSong) {
       selectSong(trialReturnSong);
@@ -1313,7 +1416,7 @@
       incomingChallenge = null;
       concertRun = null;
       if (previous && previous !== song) selectSong(previous);
-      else configureGame();
+      else chooseTrack();
     }
     if ($("audio-settings").open) $("audio-settings").close();
     if ($("instrument-gallery").open) $("instrument-gallery").close();
@@ -1322,7 +1425,7 @@
     reset();
     screen = next;
     document.body.dataset.screen = screen;
-    const tab = ["catalogo", "editor", "brano"].includes(screen) ? "brani" : screen;
+    const tab = ["catalogo", "editor", "brano"].includes(screen) ? "brani" : screen === "bottega" ? "suona" : screen;
     $("import-button").hidden = screen !== "brani" && screen !== "catalogo";
     for (const id of screens) $(id).hidden = id !== screen;
     for (const link of document.querySelectorAll(".navigation a")) {
@@ -1344,6 +1447,10 @@
       $("diary-title").focus({ preventScroll: true });
     }
     if (screen === "suona") applyTimbre();
+    if (screen === "bottega") {
+      shop.enter(audio.timbre);
+      $("bottega-title").focus({ preventScroll: true });
+    }
     resizeGame();
     resize(listenField);
     refresh();
@@ -1382,7 +1489,7 @@
     $("results").hidden = !result;
     for (const control of $("gioca").querySelectorAll(".game-settings select, .game-settings input")) {
       control.disabled = Boolean(playRun) || loading ||
-        Boolean((concertRun || incomingChallenge) && ["game-mode", "game-speed", "game-format", "game-arrangement"].includes(control.id));
+        Boolean((concertRun || incomingChallenge || ensemblePreview) && ["game-mode", "game-speed", "game-format"].includes(control.id));
     }
     $("listen-speed").disabled = Boolean(listenRun) || loading;
     $("game-instrument-picker").disabled = Boolean(playRun) || loading || Boolean(instrumentTrial);
@@ -1429,7 +1536,8 @@
         notes: part.notes.map((note) => ({ ...note, start: note.start / speed, end: note.end / speed })),
       };
       const level = $("game-mode").value;
-      const practice = playing && ($("game-format").value === "frase" || editorTrial?.item === song);
+      const changeTrial = playing && Boolean(ensemblePreview);
+      const practice = playing && (changeTrial || $("game-format").value === "frase" || editorTrial?.item === song);
       const repeat = previousCoverage !== null;
       const guide = practice && !repeat ? $("game-guide").value : "0";
       const guideVolume = guide === "1" ? .75 : guide === "2" ? .44 : 0;
@@ -1469,9 +1577,10 @@
       session = {
         mode, round, speed, lead, beat, from, started: instrument.time + (guided ? -previewFrom + .14 : lead), paused: null,
         family, voiceFor, sections,
-        goal: phraseGoal, challenge: incomingChallenge, chart: part,
+        goal: practice ? null : phraseGoal, challenge: incomingChallenge, chart: part,
+        gold: playing && !practice ? OcarinaHeroGoldPhrases.create(performanceItem.id, part, round, speed) : null,
         item: performanceItem, choice: performanceChoice(), level,
-        cues, base, nextCue: 0, crossed: 0, voices: new Map(), timing: [], practice, guided, guideVolume, previewFrom, beatsIn,
+        cues, base, nextCue: 0, crossed: 0, voices: new Map(), timing: [], practice, changeTrial, guided, guideVolume, previewFrom, beatsIn,
         loop: practice && $("game-loop").checked, previousCoverage, phraseIndex: Number($("game-phrase").value),
         record: playing && !practice ? recordKey(performanceItem, performanceChoice(), level) : null,
       };
@@ -1579,6 +1688,9 @@
       if (!reference) {
         playBufferedSlides(run, time);
         run.round.advance(time);
+        for (const { at, accent } of run.gold?.advance(time) ?? []) {
+          instrument.playBacking(accent, Math.max(instrument.time + .012, run.started + at));
+        }
       }
       for (const note of run.voices.keys()) if (note.status !== "held") run.voices.delete(note);
       write("game-status", reference ? "Ascolta la frase" : time < 0 ? "Preparati" : "");
@@ -1593,7 +1705,8 @@
       if (run.mode === "gioca") {
         result = run.round;
         const stars = starsFor(result.accuracy ?? 0, result.coverage);
-        write("results-title", instrumentTrial ? "Prova completata" : run.practice ? "Frase completata" : "Brano completato");
+        write("results-title", run.changeTrial ? "Cambio completato" : instrumentTrial ? "Prova completata" :
+          run.practice ? "Frase completata" : "Brano completato");
         write("results-stars", starText(stars));
         $("results-stars").setAttribute("aria-label", stars + " stelle su 3");
         write("results-summary", `${Math.floor(result.coverage)}% note riuscite · ${Math.floor(result.accuracy ?? 0)}% precisione`);
@@ -1635,7 +1748,7 @@
       const round = run?.round ?? result;
       const duration = round?.duration ?? playChart.duration / Number($("game-speed").value);
       renderInstrumentCue(run, time);
-      renderPhraseGoal(run, time);
+      renderPhraseGoal(run, time, renderGold(run, time));
       updateProgress("game", time, duration);
       write("score", (round?.score ?? 0).toLocaleString("it-IT"));
       write("combo", "×" + (round?.combo ?? 0));
@@ -1768,7 +1881,7 @@
     for (const picker of document.querySelectorAll("[data-open-instruments]")) {
       const current = picker.id === "open-instrument-gallery" ? freeFamily : family;
       const look = equippedLooks[current];
-      picker.querySelector("[data-instrument-thumb]").src = look.src;
+      picker.querySelector("[data-instrument-thumb]").src = lookIcon(look);
       picker.querySelector("[data-instrument-name]").textContent = current === family && ensembleChoice && picker.id !== "open-instrument-gallery"
         ? "Ensemble" : timbres[current].label;
       picker.querySelector("[data-instrument-detail]").textContent = ensembleChoice && picker.id !== "open-instrument-gallery"
@@ -1813,7 +1926,7 @@
       pads.setAttribute("aria-label", current === "fisarmonica" ? "Fisarmonica · bassi a sinistra, melodia a destra"
         : current === "arpa" ? "Arpa · sei corde" : "Ocarina · sei tasti, tre per pollice");
     }
-    cue.hidden = !sections.length || Boolean(result) || !run && !instrumentTrial;
+    cue.hidden = !sections.length || Boolean(result) || !run && !instrumentTrial && !ensemblePreview;
     if (cue.hidden) return;
     const upcoming = run && !preview ? sections[index + 1] : null;
     const remaining = upcoming ? Math.ceil((upcoming.start - position) / run.beat) : 0;
@@ -1823,22 +1936,38 @@
     cue.dataset.phase = shifting ? "next" : "now";
     cue.dataset.family = family;
     const art = $("game-instrument-cue-art");
-    if (art.getAttribute("src") !== look.src) art.src = look.src;
+    const icon = familyIcon(family);
+    if (art.getAttribute("src") !== icon) art.src = icon;
     write("game-instrument-cue-name", timbres[family].label);
     write("game-instrument-cue-detail", shifting ? "Tra " + remaining + (remaining === 1 ? " battito" : " battiti")
       : family === "fisarmonica" ? "Bassi a sinistra" : look.title);
   }
 
-  function renderPhraseGoal(run, time) {
+  function renderGold(run, time) {
+    const hud = $("gold-hud");
+    const progress = run?.gold?.state(time);
+    const phase = progress?.won ? "won" : progress?.failed ? "missed" : progress ? "playing" : "idle";
+    hud.hidden = !run?.gold;
+    if (hud.dataset.phase !== phase) hud.dataset.phase = phase;
+    write("gold-progress", progress ? progress.won ? "Frase dorata · +" + scoreText(progress.bonus) :
+      "Frase dorata · " + progress.hits + " / " + progress.total : "");
+    return Boolean(progress);
+  }
+
+  function renderPhraseGoal(run, time, showingGold) {
     const goal = run?.goal;
     const cue = $("phrase-goal-cue");
     const position = run ? (time - run.round.offset) * run.speed + run.from : 0;
-    const seeing = goal && !isPreview(run, time) && position >= Math.max(0, goal.start - .55) && position < goal.end;
+    const seeing = goal && !showingGold && !isPreview(run, time) && position >= Math.max(0, goal.start - .55) && position < goal.end;
     cue.hidden = !seeing;
     if (seeing) write("phrase-goal-cue", goal.title);
   }
 
   function finishPerformance(run, entry, improved) {
+    const gold = run.gold?.summary();
+    $("results-gold").hidden = !gold;
+    write("results-gold", gold ? "Frasi dorate " + gold.won + " / " + gold.total +
+      " · +" + scoreText(gold.points) + " bonus" : "");
     const goal = !run.practice && performanceEvents.evaluateGoal(run.goal, run.round, run.speed);
     if (goal?.complete) performanceEvents.saveGoal(run.goal.id);
     write("results-phrase-goal", goal ? run.goal.title + " · " + (goal.complete ? "Frase conquistata" : goal.percent + "%") : "");
@@ -1905,14 +2034,8 @@
     for (const button of dialog.querySelectorAll("[data-gallery-timbre]")) {
       button.setAttribute("aria-pressed", String(button.dataset.galleryTimbre === galleryFamily));
     }
-    for (const button of dialog.querySelectorAll("[data-gallery-mode]")) {
-      button.setAttribute("aria-pressed", String(button.dataset.galleryMode === galleryMode));
-    }
-    const offers = OcarinaHeroLooks[galleryFamily].filter(({ id }) => galleryMode === "bottega" ? profile.price(id)
-      : !profile.price(id) || profile.owns(id));
-    const rows = offers.map((look) => {
-      const price = profile.price(look.id);
-      const forSale = price && !profile.owns(look.id);
+    const collection = OcarinaHeroLooks[galleryFamily].filter(({ id }) => !profile.price(id) || profile.owns(id));
+    const rows = collection.map((look) => {
       const unlocked = familyAvailable && (!look.reward || rewards.has(look.id));
       const active = familyAvailable && (audio.timbre === galleryFamily || gallerySections.includes(galleryFamily)) && look.id === selected.id;
       const row = document.createElement("li");
@@ -1923,35 +2046,22 @@
       button.setAttribute("aria-pressed", String(active));
       button.disabled = !unlocked;
       const art = document.createElement("img");
-      art.src = look.src;
+      art.src = lookIcon(look);
       art.alt = "";
-      art.classList.toggle("instrument-with-scene", Boolean(look.scene));
       art.draggable = false;
       const title = document.createElement("strong");
       title.textContent = look.title;
       button.append(art, title);
       if (active || !unlocked || look.voice) {
         const detail = document.createElement("small");
-        detail.textContent = [look.voice, forSale ? price + " gettoni" : active ? "In uso" : !unlocked && familyAvailable ? look.reward : ""]
+        detail.textContent = [look.voice, active ? "In uso" : !unlocked && familyAvailable ? look.reward : ""]
           .filter(Boolean).join(" · ");
         button.append(detail);
       }
-      button.addEventListener("click", async () => {
+      button.addEventListener("click", () => {
         stopInstrumentPreview();
-        const family = galleryFamily;
-        if (forSale) {
-          button.disabled = true;
-          const purchase = await profile.buy(look.id);
-          if (!purchase.ok) {
-            write("gallery-status", purchase.reason === "funds" ? "Ti servono " + price + " gettoni." : "Acquisto non disponibile.");
-            renderGallery(look.id);
-            return;
-          }
-        }
-        looks[family] = look.id;
-        try { localStorage.setItem(looksKey, JSON.stringify(looks)); } catch {}
-        changeTimbre(family);
-        write("gallery-status", look.title + (forSale ? " nella tua collezione" : " in uso"));
+        if (!equipLook(galleryFamily, look)) return;
+        write("gallery-status", look.title + " in uso");
         renderGallery(look.id);
       });
       const preview = document.createElement("button");
@@ -1963,21 +2073,25 @@
       row.append(button, preview);
       return row;
     });
-    if (!rows.length) {
-      const empty = document.createElement("li");
-      empty.className = "meta";
-      empty.textContent = "Le vesti di questa famiglia sono nella Collezione.";
-      rows.push(empty);
-    }
     const list = $("gallery-looks");
     list.replaceChildren(...rows);
     if (focus) list.querySelector('[data-look="' + focus + '"]')?.focus({ preventScroll: true });
+  }
+
+  function equipLook(family, look) {
+    if (!hasInstrument(family) || (look.reward && !courseRewards().has(look.id)) ||
+        (profile.price(look.id) && !profile.owns(look.id))) return false;
+    looks[family] = look.id;
+    try { localStorage.setItem(looksKey, JSON.stringify(looks)); } catch {}
+    changeTimbre(family);
+    return true;
   }
 
   function changeTimbre(value) {
     if (!hasInstrument(value)) return;
     audio.timbre = value;
     applyTimbre();
+    updateArrangementControls();
     storeAudio();
     render();
   }
@@ -2501,6 +2615,7 @@
       const brickWidth = Math.min(padWidth * .82, 54);
       const center = head - brickHeight / 2;
       const pair = note.pads.length === 2;
+      const gold = run?.gold?.has(note);
       const chip = pair || brickHeight < 16;
       const labelX = note.pads.reduce((sum, lane) => sum + padBounds[lane].x, 0) / note.pads.length;
       const labelY = Math.max(8, Math.min(height - 8, center + (!chip && brickHeight >= 21 ? 3 : 0)));
@@ -2508,10 +2623,10 @@
       const labelWidth = Math.min(brickWidth, name.length * 6.7 + 7);
       const fits = head >= 10 && head <= height + 2 && !labels.some((label) =>
         Math.abs(label.x - labelX) < (label.width + labelWidth) / 2 + 2 && Math.abs(label.y - labelY) < 14);
-      if (fits) labels.push({ x: labelX, y: labelY, name, width: labelWidth, chip, guide: note === guideNote });
+      if (fits) labels.push({ x: labelX, y: labelY, name, width: labelWidth, chip, gold, guide: note === guideNote });
       if (pair) {
         const [left, right] = note.pads.map((lane) => padBounds[lane].x);
-        pen.strokeStyle = "#f4dbaebc";
+        pen.strokeStyle = gold ? "#ffe596" : "#f4dbaebc";
         pen.lineWidth = Math.max(2, brickHeight * .16);
         pen.setLineDash([4, 6]);
         pen.beginPath();
@@ -2535,8 +2650,17 @@
         rounded(pen, x - brickWidth / 2, head - brickHeight, brickWidth, brickHeight, 5);
         pen.fillStyle = note === guideNote ? "#c1e3ff" : tint;
         pen.fill();
-        pen.strokeStyle = "#fff4d4a0";
+        pen.strokeStyle = gold ? "#ffe290" : "#fff4d4a0";
+        if (gold) pen.lineWidth = 2.5;
         pen.stroke();
+        if (gold) {
+          pen.lineWidth = 1;
+          if (brickHeight > 8) {
+            pen.strokeStyle = "#342c20bc";
+            rounded(pen, x - brickWidth / 2 + 3, head - brickHeight + 3, brickWidth - 6, brickHeight - 6, 3);
+            pen.stroke();
+          }
+        }
         const labelOnBrick = fits && !chip;
         if (brickHeight >= 8 && (!labelOnBrick || brickHeight >= 21)) {
           const inset = x + receiverOffsets[lane % 3] * brickWidth * .25;
@@ -2557,7 +2681,7 @@
         rounded(pen, label.x - label.width / 2, label.y - 7, label.width, 14, 4);
         pen.fillStyle = "#20343f";
         pen.fill();
-        pen.strokeStyle = label.guide ? "#c1e3ff" : "#f4dbaebc";
+        pen.strokeStyle = label.guide ? "#c1e3ff" : label.gold ? "#ffe290" : "#f4dbaebc";
         pen.stroke();
       }
       pen.fillStyle = label.chip ? "#fff3d4" : "#192b32";
@@ -2654,7 +2778,7 @@
   $("leave-concert").addEventListener("click", () => { location.hash = "percorso"; });
   $("leave-challenge").addEventListener("click", () => {
     incomingChallenge = null;
-    configureGame();
+    chooseTrack();
   });
   $("share-challenge").addEventListener("click", () => {
     if (resultChallenge) performanceEvents.showChallenge(resultChallenge);
@@ -2695,13 +2819,21 @@
     manuallySetSpeed.set(recordKey(performanceItem, performanceChoice(), $("game-mode").value), $("game-speed").value);
     configureGame();
   });
-  for (const id of ["feature-arrangement", "game-arrangement"]) {
-    $(id).addEventListener("change", (event) => {
-      if (event.target.value === "ensemble" && ensembleFamilies(ensembles.get(song.id)).every((family) => hasInstrument(family))) {
-        selectedArrangements.add(song.id);
+  for (const control of document.querySelectorAll("[data-arrangement-control]")) {
+    control.append($("arrangement-options").content.cloneNode(true));
+    control.addEventListener("click", (event) => {
+      const choice = event.target.closest("[data-arrangement]");
+      if (choice && !choice.disabled && !concertRun && !incomingChallenge) {
+        if (choice.dataset.arrangement === "ensemble") selectedArrangements.add(song.id);
+        else selectedArrangements.delete(song.id);
+        try { localStorage.setItem(arrangementsKey, JSON.stringify([...selectedArrangements])); } catch {}
+        chooseTrack();
       }
-      else selectedArrangements.delete(song.id);
-      chooseTrack();
+      if (event.target.closest("[data-arrangement-preview]")) previewEnsemble();
+      if (event.target.closest("[data-arrangement-unlock]")) {
+        const missing = lockedInstrument(ensembles.get(song.id));
+        selectedCourseStage = courseStages.findIndex(({ instrument }) => missing && instrument === missing);
+      }
     });
   }
   $("game-scroll").value = String(scrollRate);
@@ -2719,7 +2851,7 @@
       if (screen === "suona") refresh();
     });
   }
-  for (const picker of document.querySelectorAll("[data-open-instruments], [data-open-shop]")) {
+  for (const picker of document.querySelectorAll("[data-open-instruments]")) {
     picker.addEventListener("click", () => {
       if (inputs.size) {
         reset();
@@ -2728,7 +2860,6 @@
       gallerySections = ensembleChoice && (screen === "gioca" || screen === "brano")
         ? chart.sections.map(({ family }) => family) : [];
       galleryFamily = gallerySections[0] ?? audio.timbre;
-      galleryMode = picker.hasAttribute("data-open-shop") ? "bottega" : "strumenti";
       write("gallery-status", "");
       renderGallery();
       $("instrument-gallery").showModal();
@@ -2736,11 +2867,9 @@
   }
   $("instrument-gallery").addEventListener("click", (event) => {
     const tab = event.target.closest("[data-gallery-timbre]");
-    const mode = event.target.closest("[data-gallery-mode]");
-    if (!tab && !mode) return;
+    if (!tab) return;
     stopInstrumentPreview();
-    if (tab) galleryFamily = tab.dataset.galleryTimbre;
-    if (mode) galleryMode = mode.dataset.galleryMode;
+    galleryFamily = tab.dataset.galleryTimbre;
     renderGallery();
   });
   $("instrument-gallery").addEventListener("close", stopInstrumentPreview);

@@ -87,7 +87,8 @@ const OcarinaHeroPerformanceEvents = (() => {
     for (const [index, reference] of concert.legs.entries()) {
       const leg = value.legs[index];
       if (leg?.id !== reference.id || leg.choice !== reference.choice || leg.level !== reference.level ||
-          leg.arrangement !== "solo" || !concertSpeeds.includes(leg.speed)) return null;
+          !concertSpeeds.includes(leg.speed)) return null;
+      if (leg.arrangement !== "solo" && !(leg.arrangement === "ensemble" && reference.id === "valzer-di-vetro")) return null;
       legs.push({ ...reference, speed: leg.speed, arrangement: leg.arrangement });
     }
     const results = [];
@@ -120,7 +121,8 @@ const OcarinaHeroPerformanceEvents = (() => {
   }
 
   function sameConcert(left, right) {
-    return left?.id === right.id && left.legs.every(({ speed }, index) => speed === right.legs[index].speed);
+    return left?.id === right.id && left.legs.every(({ speed, arrangement }, index) =>
+      speed === right.legs[index].speed && arrangement === right.legs[index].arrangement);
   }
 
   function mergeConcertProgress(left, right) {

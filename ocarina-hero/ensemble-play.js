@@ -1,22 +1,22 @@
 "use strict";
 
-const OcarinaHeroEnsemblePlay = (() => {
+const OcarinaHeroEnsemblePlay = (({ tempoTimeline }) => {
   const ticksPerBeat = 480;
   const beatsPerBar = 3;
   const ticks = (beats) => Math.round(beats * ticksPerBeat);
   const barTick = (bar) => ticks(bar * beatsPerBar);
-  const mixedId = "danza-dei-korogu-duetto";
+  const harpSourceId = "danza-dei-korogu";
   const accordionSourceId = "valzer-di-vetro";
-  const accordionId = "valzer-di-vetro-ensemble";
-
-  // Every row specifies beat within the measure, sounding pitch, lane and duration.
-  // Adjacent fingers within a hand follow the direction of each drawn arpeggio.
-  const harpAnswer = [
-    [[0, 64, 0], [.5, 67, 1], [1, 72, 2, .72], [2, 71, 4], [2.5, 69, 3]],
-    [[0, 62, 3], [.5, 67, 4], [1, 71, 5, .72], [2, 69, 4], [2.5, 67, 3]],
-    [[0, 72, 2], [.5, 69, 1], [1, 72, 2], [1.5, 76, 5], [2, 72, 4], [2.5, 69, 3]],
-    [[0, 66, 0], [.5, 69, 1], [1, 72, 2], [1.5, 71, 5], [2, 69, 4], [2.5, 66, 3, .22]],
-  ];
+  const legacyMixedId = "danza-dei-korogu-duetto";
+  const legacyAccordionId = "valzer-di-vetro-ensemble";
+  const mixedId = legacyMixedId + "-completo";
+  const accordionId = legacyAccordionId + "-completo";
+  const harpPassages = [[8, 16], [24, 32]];
+  const accordionPassages = [[4, 12], [16, 20]];
+  const melodyPads = [0, 1, 2, 3, 4, 5];
+  const fastestSpeed = 1.15;
+  const tapGap = .15;
+  const slideGap = .10;
 
   const harpExercise = [
     [[0, 60, 0], [1, 64, 1], [2, 67, 2]],
@@ -43,17 +43,12 @@ const OcarinaHeroEnsemblePlay = (() => {
   ];
 
   const voicedChords = {
-    G: [43, 55, 59, 62], D: [50, 57, 62, 66], Em: [40, 55, 59, 64], C: [48, 55, 60, 64],
-    Am: [45, 57, 60, 64], D7: [50, 54, 60, 69], F: [41, 53, 57, 60],
-    Dm: [50, 57, 62, 65], E7: [52, 56, 59, 62],
+    G: [43, 55, 59, 62], C: [48, 55, 60, 64], Am: [45, 57, 60, 64], F: [41, 53, 57, 60],
   };
 
-  const accordionEntrance = 4;
-  const accordionExit = 12;
-  const glassWaltzBars = 16;
-  const waltzHarmony = ["Am", "Em", "Dm", "E7", "Am", "C", "F", "Am",
-    "Am", "C", "Em", "Am", "C", "Dm", "E7", "Am"];
-  const accordionBasses = [[45, 0], [48, 1], [41, 1], [45, 0], [45, 0], [48, 1], [52, 2], [45, 0]];
+  // The downbeats come from the chamber backing in concert-scores.js.
+  const accordionBasses = [[45, 48, 41, 45, 45, 48, 52, 45], [45, 52, 50, 52]];
+  const bassLanes = { 41: 1, 45: 0, 48: 1, 50: 1, 52: 2 };
   const trebleLanes = { 64: 3, 65: 4, 67: 5, 69: 3, 71: 4, 72: 5, 74: 3, 76: 4, 79: 5, 81: 3 };
 
   function placedNotes(bars, firstBar = 0, bassPulses = false) {
@@ -72,52 +67,75 @@ const OcarinaHeroEnsemblePlay = (() => {
     };
   }
 
-  function mixedSong(guestSong) {
-    const original = guestSong?.parts?.[0]?.notes;
-    if (!original?.length) return null;
-    const ppq = guestSong.ticksPerBeat;
-    const readPhrase = (fromBar, untilBar, startBar) => {
-      const from = fromBar * beatsPerBar * ppq;
-      const until = untilBar * beatsPerBar * ppq;
-      const translate = (tick) => barTick(startBar) + ticks((tick - from) / ppq);
-      return original.filter(({ start }) => start >= from && start < until).map(({ pitch, start, end }) => ({
-        pitch: pitch - 12, start: translate(start), end: translate(Math.min(until, end)),
-      }));
+  function insidePassage(bar, passages) {
+    return passages.some(([from, until]) => bar >= from && bar < until);
+  }
+
+  function ensembleScore(source, id, label, family, passages, notes, polyphonic = false) {
+    const ticksPerBar = beatsPerBar * source.ticksPerBeat;
+    const [entrance] = passages[0];
+    const sections = [{ fromTick: 0, family: "ocarina" }, ...passages.flatMap(([from, until]) => [
+      { fromTick: from * ticksPerBar, family }, { fromTick: until * ticksPerBar, family: "ocarina" },
+    ])];
+    const preview = { fromTick: (entrance - 1) * ticksPerBar, untilTick: (entrance + 3) * ticksPerBar };
+    return {
+      ...source, id, meter: [3, 4],
+      parts: [{ ...source.parts[0], label, notes, sections, preview, polyphonic }],
     };
-    return score({
-      id: mixedId, title: guestSong.title, author: guestSong.author, label: "Ocarina e arpa · arrangiamento breve", bpm: 116,
-      notes: [...readPhrase(0, 8, 0), ...placedNotes(harpAnswer, 8), ...readPhrase(16, 24, 12)],
-      sections: [
-        { fromTick: 0, family: "ocarina" }, { fromTick: barTick(8), family: "arpa" },
-        { fromTick: barTick(12), family: "ocarina" },
-      ],
-      bars: 20,
+  }
+
+  function mixedSong(source) {
+    if (source?.id !== harpSourceId || !source.parts?.[0]?.notes?.length || !source.ticksPerBeat) return null;
+    const ppq = source.ticksPerBeat;
+    const { secondsAt } = tempoTimeline(ppq, source.tempoChanges);
+    const previousByThumb = [];
+    let previous;
+    const notes = source.parts[0].notes.map((note, index, line) => {
+      const time = secondsAt(note.start) / fastestSpeed;
+      const before = line[index - 1];
+      const after = line[index + 1];
+      const closeAttack = (other) => other && Math.abs(time - secondsAt(other.start) / fastestSpeed) < tapGap;
+      const harp = insidePassage(note.start / (ppq * beatsPerBar), harpPassages);
+      if (!harp && !closeAttack(before) && !closeAttack(after)) {
+        previousByThumb.length = 0;
+        previous = undefined;
+        return note;
+      }
+      let preferred = Math.min(5, Math.max(0, Math.floor((note.pitch - 74) / 2)));
+      if (previous) {
+        // Give nearby melodic steps a glide whenever the thumb can reach it.
+        const direction = Math.sign(note.pitch - previous.pitch);
+        const adjacent = previous.pad + direction;
+        if (time - previous.time < .57 && direction && Math.floor(previous.pad / 3) === Math.floor(adjacent / 3)) preferred = adjacent;
+      }
+      // Check both thumbs, since a hand returns two attacks later in a fast run.
+      // Adjacent strings can glide at a pace that would make repeated taps cramped.
+      const canReach = (pad) => {
+        const prior = previousByThumb[Math.floor(pad / 3)];
+        const needed = prior && Math.abs(pad - prior.pad) === 1 ? slideGap : tapGap;
+        return !prior || time - prior.time >= needed - 1e-6;
+      };
+      const candidates = [preferred, 5 - preferred, ...melodyPads];
+      const fixedPad = candidates.find(canReach) ?? preferred;
+      previous = { pad: fixedPad, pitch: note.pitch, time };
+      previousByThumb[Math.floor(fixedPad / 3)] = previous;
+      return { ...note, fixedPad };
     });
+    return ensembleScore(source, mixedId, "Ensemble completo · Ocarina e arpa", "arpa", harpPassages, notes);
   }
 
   function accordionSong(source) {
-    if (source?.id !== accordionSourceId || !source.parts?.[0]?.notes.length || !source.ticksPerBeat) return null;
-    const sourceEnd = glassWaltzBars * beatsPerBar * source.ticksPerBeat;
-    const translate = (tick) => ticks(tick / source.ticksPerBeat);
-    const melody = source.parts[0].notes.filter(({ start }) => start < sourceEnd).map(({ pitch, start, end }) => {
-      const onset = translate(start);
-      const fixedPad = onset >= barTick(accordionEntrance) && onset < barTick(accordionExit)
-        ? trebleLanes[pitch] ?? 3 + pitch % 3 : undefined;
-      return { pitch, start: onset, end: translate(Math.min(end, sourceEnd)), ...(fixedPad === undefined ? {} : { fixedPad }) };
-    });
-    const bass = placedNotes(accordionBasses.map(([pitch, lane]) => [[0, pitch, lane, .62]]), accordionEntrance, true);
-    return {
-      ...score({
-        id: accordionId, title: source.title, author: source.author, label: "Ocarina e fisarmonica · arrangiamento breve", bpm: 108,
-        notes: [...melody, ...bass].sort((a, b) => a.start - b.start || a.pitch - b.pitch),
-        sections: [
-          { fromTick: 0, family: "ocarina" }, { fromTick: barTick(accordionEntrance), family: "fisarmonica" },
-          { fromTick: barTick(accordionExit), family: "ocarina" },
-        ],
-        bars: glassWaltzBars, polyphonic: true,
-      }),
-      category: source.category, attribution: source.attribution,
-    };
+    if (source?.id !== accordionSourceId || !source.parts?.[0]?.notes?.length || !source.ticksPerBeat) return null;
+    const ppq = source.ticksPerBeat;
+    const ticksPerBar = ppq * beatsPerBar;
+    const melody = source.parts[0].notes.map((note) => !insidePassage(note.start / ticksPerBar, accordionPassages)
+      ? note : { ...note, fixedPad: trebleLanes[note.pitch] ?? 3 + note.pitch % 3 });
+    const bass = accordionPassages.flatMap(([from], passage) => accordionBasses[passage].map((pitch, bar) => {
+      const start = (from + bar) * ticksPerBar;
+      return { pitch, start, end: start + Math.round(ppq * .62), fixedPad: bassLanes[pitch], pulse: true };
+    }));
+    const notes = [...melody, ...bass].sort((a, b) => a.start - b.start || a.pitch - b.pitch);
+    return ensembleScore(source, accordionId, "Ensemble completo · Ocarina e fisarmonica", "fisarmonica", accordionPassages, notes, true);
   }
 
   const trials = {
@@ -137,25 +155,35 @@ const OcarinaHeroEnsemblePlay = (() => {
       ...(role === "B" ? voicedChords[chord].slice(0, 1) : voicedChords[chord].slice(1))]);
   }
 
-  const danceHarmony = ["G", "D", "Em", "C", "Am", "D7", "G", "G", "C", "G", "Am", "D7",
-    "G", "D", "Em", "C", "Am", "D7", "G", "G"];
   const backing = {
-    [mixedId]: [
-      ...waltzBacking(danceHarmony, "B", .74, 0, 1.15),
-      ...waltzBacking(danceHarmony, "S", .39, .75, 1.65),
-    ],
     [trials.arpa.id]: waltzBacking(["C", "F", "C", "F", "Am", "F", "C", "C"], "B", .67, 0, 1.8),
     [trials.fisarmonica.id]: waltzBacking(["C", "F", "G", "C", "F", "C", "G", "C"], "S", .35, 1, 1.65),
-    [accordionId]: [
-      // The bass in the middle eight measures belongs to the accordion player.
-      ...waltzBacking(waltzHarmony, "B", .65, 0, 1.48).filter(([start]) =>
-        start < barTick(accordionEntrance) || start >= barTick(accordionExit)),
-      ...waltzBacking(waltzHarmony, "S", .34, .68, 1.65).filter(([start]) =>
-        start < barTick(5) || start >= barTick(6)),
-      [barTick(5) + ticks(.62), ticks(.88), "S", .34, 55, 60, 64],
-      [barTick(5) + ticks(1.5), ticks(1.3), "S", .34, 55, 59, 62],
-    ],
   };
+
+  function backingFor(songId, concertScores, harmonicScores, ppq) {
+    const ticksPerBar = ppq * beatsPerBar;
+    if (songId === mixedId) {
+      return harmonicScores[harpSourceId + ":0"].map((row) => {
+        const [tick, length, role, gain, ...pitches] = row;
+        // Keep the chamber arrangement's offbeats and let the first inner
+        // voice bow the harmony while the player takes over the plucked lead.
+        return role === "P" && tick % ticksPerBar === ppq && insidePassage(tick / ticksPerBar, harpPassages)
+          ? [tick, length, "S", gain * .78, ...pitches] : row;
+      });
+    }
+    if (songId === accordionId) {
+      return concertScores[accordionSourceId + ":0"].flatMap(([tick, length, role, ...pitches]) => {
+        if (role !== "B" || !insidePassage(tick / ticksPerBar, accordionPassages)) return [[tick, length, role, 1, ...pitches]];
+        // Leave the downbeat to the player's bass button. Higher inner
+        // pulses preserve the written arpeggio through the accordion parts.
+        const beat = tick % ticksPerBar / ppq;
+        if (!beat) return [];
+        const upper = pitches.map((pitch) => pitch < 53 ? pitch + 12 : pitch);
+        return [[tick, length, "P", .77, ...upper]];
+      });
+    }
+    return backing[songId];
+  }
 
   function sectionAt(chart, seconds) {
     const sections = chart.sections;
@@ -168,7 +196,7 @@ const OcarinaHeroEnsemblePlay = (() => {
     return null;
   }
 
-  return { mixedId, mixedSong, accordionSourceId, accordionId, accordionSong, trials, backing, sectionAt };
-})();
+  return { mixedId, legacyMixedId, mixedSong, accordionSourceId, accordionId, legacyAccordionId, accordionSong, trials, backingFor, sectionAt };
+})(typeof module === "object" ? require("./music.js") : OcarinaHeroMusic);
 
 if (typeof module === "object") module.exports = OcarinaHeroEnsemblePlay;

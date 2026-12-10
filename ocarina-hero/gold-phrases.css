@@ -1,0 +1,37 @@
+#gold-hud {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 20px;
+  max-width: 100%;
+  margin-top: 3px;
+  padding: 1px 6px;
+  border: 1px solid #deb56599;
+  border-radius: 5px;
+  color: #ffe4a3;
+  background: #31291e;
+  font-size: .73rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+#gold-hud::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border: 1px solid currentColor;
+  transform: rotate(45deg);
+}
+
+#gold-progress {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#gold-hud[data-phase="idle"] { visibility: hidden; }
+#gold-hud[data-phase="won"] { background: #594524; border-color: #ffe1a0; }
+#gold-hud[data-phase="won"]::before { background: currentColor; }
+#gold-hud[data-phase="missed"] { color: #d3b88a; border-color: #a5906680; }
+#gold-hud[hidden], #results-gold[hidden] { display: none; }
+#results-gold { color: #ffe4a3; }

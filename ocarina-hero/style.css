@@ -499,11 +499,22 @@ img { display: block; -webkit-user-drag: none; }
 .feature-play .instrument-picker { flex: 1 1 auto; }
 .feature-play .primary { flex: 0 0 clamp(98px, 30vw, 154px); }
 .feature-options { flex-wrap: wrap; }
-.instrument-arrangement { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.instrument-arrangement:has(> [hidden] + [hidden]) { display: none; }
-.instrument-arrangement .select-control select { min-height: 44px; }
-.instrument-route { color: var(--gold); font-size: .79rem; }
-.game-settings > .instrument-route { flex-basis: 100%; }
+.arrangement-picker { display: grid; gap: 7px; min-width: 0; }
+.game-settings > .arrangement-picker { flex: 1 1 100%; }
+.arrangement-versions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.arrangement-version {
+  display: flex; align-items: center; gap: 7px; padding: 6px 8px; min-height: 48px;
+  color: var(--paper); text-align: left; background: #192936;
+  border: 1px solid var(--seam); border-radius: 9px;
+}
+.arrangement-version[aria-pressed="true"] { color: var(--gold); border-color: var(--gold); background: #293837; }
+.arrangement-version:disabled { opacity: .73; }
+.arrangement-version img { flex: none; object-fit: contain; }
+.arrangement-version span { display: grid; gap: 2px; min-width: 0; }
+.arrangement-version small { color: var(--paper); font-size: .72rem; white-space: normal; }
+.arrangement-actions { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; font-size: .78rem; }
+.arrangement-actions a { color: var(--gold); text-underline-offset: .18em; }
+.arrangement-actions .button { min-height: 40px; }
 .featured .actions .button { min-height: 47px; gap: 5px; padding-inline: 11px; border-radius: 9px; font-size: .85rem; }
 .featured .actions .button img { width: 16px; height: 16px; }
 .score-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 10px; }
@@ -850,7 +861,6 @@ progress::-moz-progress-bar { background: var(--gold); border-radius: 3px; }
 .gallery-heading .button { min-height: 42px; }
 .gallery-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 10px; }
 .gallery-mode > .button { min-height: 44px; padding-inline: 9px; font-size: .78rem; }
-.gallery-mode > .button[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
 #gallery-balance { margin-inline-start: auto; padding: 4px 7px; border: 1px solid var(--seam); border-radius: 6px; color: var(--gold); font-size: .76rem; white-space: nowrap; }
 .gallery-families { display: flex; gap: 6px; margin-block: 12px 9px; }
 .gallery-families .button { flex: 1 1 0; min-width: 0; min-height: 44px; padding-inline: 5px; font-size: clamp(.74rem, 3vw, .87rem); }
@@ -1413,3 +1423,177 @@ body[data-round="paused"] .game-strip { display: grid; }
 .result-phrase[data-challenge="behind"] { border-color: #d3a398; }
 .challenge-sheet img { max-height: min(45dvh, 295px); }
 .challenge-sheet .editor-field { margin-top: 9px; }
+
+body[data-screen="bottega"] .app-shell { width: min(100%, 950px); }
+.bottega-screen {
+  --brass-edge: #aa855484;
+  --brass-light: #e9c585;
+  --ink-green: #1c3031;
+  padding-inline: max(14px, env(safe-area-inset-left)) max(14px, env(safe-area-inset-right));
+  background: var(--weave), radial-gradient(ellipse at 42% 3%, #33423a 0%, #233337 35%, #172832 76%);
+}
+.bottega-heading, .bottega-catalogue-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.bottega-heading { margin-bottom: 12px; }
+.bottega-balance {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px 3px 4px;
+  border: 1px solid var(--brass-edge);
+  border-radius: 99px;
+  background: #111f24e6;
+  color: var(--paper);
+  font-size: .75rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.bottega-balance output { color: var(--brass-light); font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.bottega-families, .bottega-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.bottega-families { margin-bottom: 10px; }
+.bottega-families button, .bottega-choice {
+  display: grid;
+  min-width: 0;
+  justify-items: center;
+  align-content: start;
+  border: 1px solid var(--brass-edge);
+  border-radius: 8px;
+  color: var(--paper);
+  background: var(--weave), linear-gradient(155deg, #343f3b, #192e36 88%);
+  touch-action: manipulation;
+}
+.bottega-families button {
+  min-height: 60px;
+  padding: 1px 3px 4px;
+  align-content: center;
+  font-size: clamp(.72rem, 3.2vw, .92rem);
+  font-weight: 720;
+}
+.bottega-families img { width: 42px; height: 42px; object-fit: contain; }
+.bottega-families button[aria-pressed="true"], .bottega-choice[aria-pressed="true"] {
+  border-color: var(--brass-light);
+  background: var(--weave), linear-gradient(140deg, #6b5431, #3e372a 80%);
+  box-shadow: inset 0 0 0 2px #121e2285;
+  color: #fff3d4;
+}
+.bottega-families button:active, .bottega-choice:active { transform: translateY(1px); }
+.bottega-layout, .bottega-display { display: grid; min-width: 0; align-content: start; gap: 10px; }
+.bottega-layout { gap: 16px; }
+.bottega-showcase {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  display: grid;
+  align-content: end;
+  min-height: 200px;
+  height: clamp(200px, 69vw, 325px);
+  max-height: 48dvh;
+  overflow: hidden;
+  padding: 13px;
+  border: 1px solid var(--brass-edge);
+  border-radius: 13px;
+  background: radial-gradient(ellipse at center, #6d4e2d38, #15181755 75%), url("assets/shop/bottega.webp") 50% 46% / cover, var(--ink-green);
+  box-shadow: inset 0 0 32px #051218f2;
+}
+.bottega-showcase::before, .bottega-showcase::after { content: ""; position: absolute; inset: 5px; pointer-events: none; }
+.bottega-showcase::before { z-index: 1; border: 1px solid #e8c67b4d; border-radius: 9px; }
+.bottega-showcase::after { inset: 28% 0 0; background: linear-gradient(0deg, #111b20 3%, #111b20f2 24%, #111b2066 62%, transparent); }
+.bottega-art {
+  position: absolute;
+  z-index: 1;
+  top: -4%;
+  left: 10%;
+  width: 80%;
+  height: 88%;
+  pointer-events: none;
+  object-fit: contain;
+  filter: drop-shadow(0 9px 13px #090e0bcf);
+}
+.bottega-item-copy { z-index: 2; }
+.bottega-item-copy h2, .bottega-catalogue-title h2 {
+  font: 400 clamp(1.7rem, 7vw, 2.4rem)/1 "Instrument Serif", Georgia, serif;
+  color: var(--paper);
+  overflow-wrap: anywhere;
+}
+.bottega-item-copy p { margin-top: 3px; color: #ead9b6; font-size: .86rem; line-height: 1.3; }
+.bottega-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.bottega-actions .button { width: 100%; min-height: 44px; padding-inline: 5px; white-space: normal; text-align: center; }
+.bottega-actions:has(#shop-course[hidden]) #shop-try { grid-column: 1 / -1; }
+#shop-try[aria-expanded="true"], #shop-audition[aria-pressed="true"] { border-color: var(--brass-light); color: var(--brass-light); background: #4a3f2a; }
+.bottega-actions #shop-price-icon { width: 23px; height: 23px; }
+.bottega-actions #shop-action:disabled { opacity: 1; background: #222c30; border-color: var(--brass-edge); color: #ddc69b; }
+.bottega-actions #shop-action[data-status="equipped"] { background: #23403a; border-color: #9ab59a80; color: #e4eed0; }
+.bottega-requirement { color: #ead9b6; font-size: .83rem; line-height: 1.35; }
+.bottega-display .notice:not(:empty) { padding: 7px 8px; border-left: 2px solid var(--brass-light); background: #13262b; color: var(--paper); }
+.bottega-phrase { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.bottega-phrase i {
+  display: block;
+  min-height: 3px;
+  border-radius: 99px;
+  background: #a5855b66;
+}
+.bottega-phrase i.is-heard { background: var(--brass-light); }
+.bottega-phrase i.is-current { background: #fff4d8; box-shadow: 0 0 8px #f4cd8a8c; }
+.bottega-keys { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; touch-action: none; }
+.bottega-keys button {
+  min-height: 58px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  padding: 4px 1px;
+  border: 1px solid #c2976d8c;
+  border-radius: 7px;
+  color: #fff3d4;
+  background: var(--weave), linear-gradient(#60483b, #2d2e31 93%);
+  font-size: .85rem;
+  font-weight: 700;
+  touch-action: none;
+}
+.bottega-keys button:nth-child(-n+3) { border-color: #96b6a887; background: var(--weave), linear-gradient(#335452, #243239 93%); }
+.bottega-keys button:is(.is-playing, .is-previewed) {
+  border-color: #fff6db;
+  color: var(--dark);
+  background: var(--gold);
+  box-shadow: inset 0 0 0 2px #281f1a55;
+}
+.bottega-keys kbd { color: inherit; opacity: .8; font-weight: 500; font-size: .65rem; }
+.bottega-catalogue { min-width: 0; }
+.bottega-catalogue-title { margin: 0 0 8px; padding-bottom: 7px; border-bottom: 1px solid var(--brass-edge); }
+.bottega-catalogue-title h2 { font-size: 1.7rem; }
+.bottega-catalogue-title p { color: #deceac; font-size: .75rem; text-align: end; }
+.bottega-list { margin: 0; padding: 0 0 3px; list-style: none; }
+.bottega-list li { min-width: 0; }
+.bottega-choice { width: 100%; height: 100%; min-height: 90px; gap: 2px; padding: 4px 3px 6px; line-height: 1.15; text-align: center; }
+.bottega-choice img { width: 54px; height: 54px; object-fit: contain; }
+.bottega-choice strong { font-size: .75rem; overflow-wrap: anywhere; }
+.bottega-choice small { color: #d7bc90; font-size: .69rem; }
+.bottega-choice[data-status="equipped"] small { color: #d5efcc; }
+.bottega-choice[data-status="locked"] small { color: #c5cbcb; }
+@media (min-width: 650px) {
+  .bottega-layout { grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr); gap: clamp(12px, 3vw, 26px); }
+  .bottega-catalogue-title { min-height: 37px; }
+}
+@media (max-height: 535px) and (orientation: landscape) {
+  .bottega-screen { padding-block: 8px 12px; }
+  .bottega-heading { margin-bottom: 7px; }
+  .bottega-heading h1 { font-size: 2.1rem; }
+  .bottega-families { margin-bottom: 8px; }
+  .bottega-families button { display: flex; justify-content: center; align-items: center; gap: 4px; min-height: 44px; padding: 1px 2px; }
+  .bottega-families img { width: 36px; height: 36px; }
+  .bottega-showcase { min-height: 107px; height: clamp(107px, 36dvh, 174px); padding: 9px; }
+  .bottega-art { left: 24%; width: 61%; height: 91%; top: 0; }
+  .bottega-item-copy h2 { font-size: 1.65rem; }
+  .bottega-item-copy p { font-size: .75rem; }
+  .bottega-display { gap: 7px; }
+  .bottega-choice { min-height: 75px; }
+  .bottega-choice img { width: 43px; height: 43px; }
+}
+@media (min-width: 650px) and (max-height: 535px) and (orientation: landscape) {
+  .bottega-actions:has(#shop-course[hidden]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .bottega-actions:has(#shop-course[hidden]) #shop-try { grid-column: auto; }
+  .bottega-actions .button { font-size: .77rem; }
+  .bottega-actions .button img { width: 16px; height: 16px; }
+}
+@media (pointer: coarse) {
+  .bottega-keys kbd { display: none; }
+}

@@ -1,0 +1,310 @@
+"use strict";
+
+const OcarinaHeroShop = (() => {
+  const pitches = [60, 62, 64, 67, 69, 72];
+  const keys = ["KeyA", "KeyS", "KeyD", "KeyJ", "KeyK", "KeyL"];
+  const phrase = [
+    [0, 0, .24], [1, .30, .24], [2, .60, .24], [4, .90, .60],
+    [5, 1.65, .60], [3, 2.40, .25], [0, 2.76, .64],
+  ];
+
+  function create({ looks, instrument, describe, buy, equip }) {
+    const element = (id) => document.getElementById(id);
+    const screen = element("bottega");
+    const list = element("shop-list");
+    const display = element("shop-display");
+    const art = element("shop-art");
+    const keyboard = element("shop-keyboard");
+    const families = [...screen.querySelectorAll("[data-shop-family]")];
+    const pads = [...keyboard.querySelectorAll("[data-shop-note]")];
+    const markers = [...element("shop-phrase").children];
+    const pressed = new Map();
+    const trailingVoices = new Set();
+    const selections = new Map();
+    const coinText = (value) => value === 1 ? "1 gettone" : value.toLocaleString("it-IT") + " gettoni";
+    let active = false;
+    let family = "ocarina";
+    let look;
+    let version = 0;
+    let audition;
+    let purchasing = false;
+
+    function status({ unlocked, owned, equipped }) {
+      if (!unlocked) return "locked";
+      if (equipped) return "equipped";
+      return owned ? "owned" : "offer";
+    }
+
+    function message(text = "") {
+      element("shop-message").textContent = text;
+    }
+
+    function choice(option, state) {
+      const item = document.createElement("li");
+      const button = document.createElement("button");
+      const icon = document.createElement("img");
+      const title = document.createElement("strong");
+      const caption = document.createElement("small");
+      button.type = "button";
+      button.className = "bottega-choice";
+      button.dataset.shopVariant = option.id;
+      button.dataset.status = status(state);
+      button.setAttribute("aria-pressed", String(option === look));
+      icon.src = "assets/shop/variants/" + option.id + ".webp";
+      icon.alt = "";
+      icon.width = 54;
+      icon.height = 54;
+      icon.draggable = false;
+      title.textContent = option.title;
+      caption.textContent = {
+        locked: "Da sbloccare", equipped: "In uso", owned: "In collezione", offer: state.price && coinText(state.price),
+      }[button.dataset.status];
+      button.append(icon, title, caption);
+      item.append(button);
+      return item;
+    }
+
+    function refresh() {
+      if (!active || !look) return;
+      const state = describe(family, look);
+      const mode = status(state);
+      const action = element("shop-action");
+      const requirement = !state.unlocked
+        ? state.requirement || "Sblocca lo strumento nel Percorso."
+        : mode === "offer" && state.price > state.balance
+          ? "Ti mancano " + coinText(state.price - state.balance) + "."
+          : "";
+
+      element("shop-balance").value = state.balance.toLocaleString("it-IT");
+      element("shop-balance-unit").textContent = state.balance === 1 ? "gettone" : "gettoni";
+      element("shop-item-title").textContent = look.title;
+      element("shop-item-voice").textContent = look.voice;
+      const source = "assets/shop/objects/" + look.id + ".webp";
+      if (art.getAttribute("src") !== source) art.src = source;
+      element("shop-price-icon").hidden = mode !== "offer";
+      element("shop-action-label").textContent = purchasing && mode === "offer" ? "Acquisto in corso…" : {
+        locked: "Da sbloccare", equipped: "In uso", owned: "Equipaggia", offer: "Acquista · " + coinText(state.price || 0),
+      }[mode];
+      action.dataset.status = mode;
+      action.disabled = purchasing || mode === "locked" || mode === "equipped" || (mode === "offer" && state.price > state.balance);
+      element("shop-course").hidden = mode !== "locked";
+      element("shop-requirement").textContent = requirement;
+      element("shop-requirement").hidden = !requirement;
+
+      for (const button of families) button.setAttribute("aria-pressed", String(button.dataset.shopFamily === family));
+      const options = looks[family].map((option) => [option, describe(family, option)]);
+      element("shop-owned-count").textContent = options.filter(([, entry]) => entry.owned && entry.unlocked).length + " su " + options.length + " in collezione";
+      const focus = document.activeElement?.dataset.shopVariant;
+      list.replaceChildren(...options.map(([option, entry]) => choice(option, entry)));
+      if (focus) list.querySelector('[data-shop-variant="' + focus + '"]')?.focus({ preventScroll: true });
+    }
+
+    function clearAudition() {
+      if (audition) {
+        const { timers, releases } = audition;
+        audition = undefined;
+        for (const timer of timers) clearTimeout(timer);
+        for (const release of releases) release();
+      }
+      element("shop-audition").setAttribute("aria-pressed", "false");
+      element("shop-audition-label").textContent = "Ascolta la frase";
+      element("shop-audition-icon").src = "assets/icons/play.png";
+      element("shop-phrase").hidden = true;
+      for (const marker of markers) marker.className = "";
+      for (const pad of pads) pad.classList.remove("is-previewed");
+    }
+
+    function releaseKey(id) {
+      const take = pressed.get(id);
+      if (!take) return;
+      take.held = false;
+      pressed.delete(id);
+      take.release?.();
+      if (![...pressed.values()].some((value) => value.index === take.index)) pads[take.index].classList.remove("is-playing");
+    }
+
+    function clearPlaying() {
+      version++;
+      for (const id of pressed.keys()) releaseKey(id);
+      for (const voice of trailingVoices) {
+        clearTimeout(voice.timer);
+        voice.release();
+      }
+      trailingVoices.clear();
+    }
+
+    function select(nextFamily, nextLook) {
+      clearAudition();
+      clearPlaying();
+      family = nextFamily;
+      look = nextLook || selections.get(family) || looks[family].find((candidate) => describe(family, candidate).equipped) || looks[family][0];
+      selections.set(family, look);
+      message();
+      refresh();
+    }
+
+    function setKeyboard(open) {
+      if (!open) clearPlaying();
+      keyboard.hidden = !open;
+      element("shop-try").setAttribute("aria-expanded", String(open));
+    }
+
+    async function listen() {
+      if (audition) {
+        clearAudition();
+        return;
+      }
+      clearPlaying();
+      message();
+      const current = { timers: [], releases: [] };
+      audition = current;
+      element("shop-audition").setAttribute("aria-pressed", "true");
+      element("shop-audition-label").textContent = "Ferma la frase";
+      element("shop-audition-icon").src = "assets/icons/stop.png";
+      element("shop-phrase").hidden = false;
+      try {
+        await instrument.prepare();
+        if (audition !== current) return;
+        const start = instrument.time + .04;
+        const later = (offset, action) => current.timers.push(setTimeout(action, Math.max(0, (start + offset - instrument.time) * 1000)));
+        for (const [step, [index, offset, length]] of phrase.entries()) {
+          current.releases.push(instrument.note(pitches[index], start + offset, length, {
+            volume: .9, channel: "shop-preview", timbre: look.timbre,
+          }));
+          later(offset, () => {
+            markers[step].classList.add("is-heard", "is-current");
+            pads[index].classList.add("is-previewed");
+          });
+          later(offset + length, () => {
+            markers[step].classList.remove("is-current");
+            pads[index].classList.remove("is-previewed");
+          });
+        }
+        later(phrase.at(-1)[1] + phrase.at(-1)[2] + .4, clearAudition);
+      } catch {
+        if (audition !== current) return;
+        clearAudition();
+        message("Audio non disponibile. Riprova.");
+      }
+    }
+
+    async function pressKey(id, index) {
+      if (!active || keyboard.hidden || pressed.has(id)) return;
+      clearAudition();
+      const take = { index, held: true };
+      const begun = version;
+      pressed.set(id, take);
+      pads[index].classList.add("is-playing");
+      try {
+        await instrument.prepare();
+        if (begun !== version) return;
+        take.release = instrument.note(pitches[index], instrument.time, take.held ? 6 : .18, {
+          volume: .9, channel: "shop-key-" + index, timbre: look.timbre,
+        });
+        if (!take.held) {
+          const voice = { release: take.release, timer: setTimeout(() => trailingVoices.delete(voice), 1000) };
+          trailingVoices.add(voice);
+        }
+      } catch {
+        if (begun !== version) return;
+        releaseKey(id);
+        message("Audio non disponibile. Riprova.");
+      }
+    }
+
+    async function activate() {
+      const item = look;
+      const state = describe(family, item);
+      if (!active || purchasing || !state.unlocked || state.equipped) return;
+      if (state.owned) {
+        equip(family, item);
+        message(item.title + " in uso.");
+        refresh();
+        return;
+      }
+      if (state.price > state.balance) return;
+      purchasing = true;
+      refresh();
+      let result;
+      try {
+        result = await buy(item.id);
+      } catch {
+        result = { ok: false };
+      } finally {
+        purchasing = false;
+        refresh();
+      }
+      if (!active || item !== look) return;
+      if (result?.ok) message(item.title + " in collezione.");
+      else if (result?.reason === "funds") message("I gettoni disponibili sono cambiati.");
+      else message("Acquisto non disponibile. Riprova.");
+    }
+
+    for (const button of families) button.addEventListener("click", () => select(button.dataset.shopFamily));
+    list.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-shop-variant]");
+      if (!button) return;
+      const option = looks[family].find((candidate) => candidate.id === button.dataset.shopVariant);
+      if (!option || option === look) return;
+      select(family, option);
+      if (display.getBoundingClientRect().top < screen.getBoundingClientRect().top) display.scrollIntoView({ block: "start" });
+    });
+    element("shop-action").addEventListener("click", activate);
+    element("shop-audition").addEventListener("click", listen);
+    element("shop-try").addEventListener("click", () => {
+      setKeyboard(keyboard.hidden);
+      if (!keyboard.hidden) keyboard.scrollIntoView({ block: "nearest" });
+    });
+    for (const [index, pad] of pads.entries()) {
+      pad.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        pad.setPointerCapture(event.pointerId);
+        pressKey(event.pointerId, index);
+      });
+      for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) {
+        pad.addEventListener(name, (event) => releaseKey(event.pointerId));
+      }
+      pad.addEventListener("click", (event) => {
+        if (event.detail !== 0) return;
+        pressKey(pad, index);
+        releaseKey(pad);
+      });
+    }
+    window.addEventListener("keydown", (event) => {
+      if (!active || keyboard.hidden || event.altKey || event.ctrlKey || event.metaKey ||
+          event.target.closest?.("input, textarea, select, [contenteditable], dialog")) return;
+      const index = keys.indexOf(event.code);
+      if (index < 0) return;
+      event.preventDefault();
+      if (!event.repeat) pressKey(event.code, index);
+    });
+    window.addEventListener("keyup", (event) => releaseKey(event.code));
+    function silence() {
+      if (!active) return;
+      clearAudition();
+      clearPlaying();
+    }
+    window.addEventListener("blur", silence);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) silence();
+    });
+
+    return {
+      enter(activeFamily) {
+        if (active) return;
+        active = true;
+        select(look ? family : Object.hasOwn(looks, activeFamily) ? activeFamily : "ocarina");
+      },
+      leave() {
+        if (!active) return;
+        clearAudition();
+        setKeyboard(false);
+        active = false;
+      },
+      refresh,
+    };
+  }
+
+  return { create };
+})();
