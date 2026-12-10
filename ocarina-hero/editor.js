@@ -9,6 +9,7 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
   const meter = $("editor-meter");
   const zoom = $("editor-zoom");
   const pitch = $("editor-pitch");
+  const duration = $("editor-duration-value");
   const scroll = $("editor-roll-scroll");
   const roll = $("editor-roll");
   const ruler = $("editor-ruler");
@@ -22,6 +23,8 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
   const zoomLevels = [1, 1.5, 2];
   const rowHeight = 24;
   const draftPrefix = "ocarinaHero.editorDraft.v2.";
+  const maxDurationBeats = 32768;
+  const beatFormatter = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 7, useGrouping: false });
   const durationButtons = [...$("score-editor").querySelectorAll("[data-duration]")];
   const undoStack = [];
   const redoStack = [];
@@ -269,9 +272,7 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
     marker(mark, view.tick);
     pitch.value = String(view.pitch);
     zoom.value = String(view.zoom);
-    for (const button of durationButtons) {
-      button.setAttribute("aria-pressed", String(Number(button.dataset.duration) === view.duration));
-    }
+    renderDuration(selected);
     for (const id of ["editor-remove", "editor-lower", "editor-raise"]) $(id).disabled = !selected;
     $("editor-undo").disabled = !undoStack.length;
     $("editor-redo").disabled = !redoStack.length;
@@ -342,6 +343,42 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
       : state.endTick > (state.notes.at(-1)?.end ?? 0) ? state.endTick : 0;
     commit({ notes, endTick: Math.max(tail, notes.at(-1)?.end ?? 0) }, { selected: null, tick: asRest ? end : view.tick });
     navigate();
+  }
+
+  function renderDuration(note = selectedNote()) {
+    const ticks = note ? note.end - note.start : Math.round(view.duration * state.ticksPerBeat);
+    const beats = ticks / state.ticksPerBeat;
+    const formatted = beatFormatter.format(beats);
+    duration.value = formatted === "0" ? String(beats) : formatted;
+    for (const button of durationButtons) {
+      button.setAttribute("aria-pressed", String(Number(button.dataset.duration) === beats));
+    }
+  }
+
+  function setDuration(beats) {
+    const note = selectedNote();
+    const tick = note?.start ?? view.tick;
+    const limit = Math.max(maxDurationBeats, (note ? note.end - tick : 0) / state.ticksPerBeat);
+    const length = Math.max(1, Math.round(state.ticksPerBeat * beats));
+    if (!(beats > 0) || beats > limit || !Number.isSafeInteger(tick + length)) {
+      renderDuration(note);
+      message(beats > limit ? `La durata massima è di ${beatFormatter.format(limit)} battiti.` : "Inserisci una durata positiva.", true);
+      return;
+    }
+    const nextView = { duration: length / state.ticksPerBeat };
+    if (note) {
+      const next = state.notes.find(({ start }) => start > tick);
+      const end = Math.min(tick + length, next?.start ?? Infinity);
+      if (end !== note.end) {
+        replace({ ...note, end }, nextView);
+        return;
+      }
+    }
+    Object.assign(view, nextView);
+    draftDirty = true;
+    message("");
+    renderDuration(note);
+    schedulePersist();
   }
 
   function moveSelected(tick, tone, end) {
@@ -579,18 +616,18 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
       navigate((view.page + delta) * pageTicks());
     });
   }
-  for (const button of durationButtons) button.addEventListener("click", () => {
-    view.duration = Number(button.dataset.duration);
-    const note = selectedNote();
-    if (note) {
-      const next = state.notes.find(({ start }) => start > note.start);
-      const length = Math.max(1, Math.round(state.ticksPerBeat * view.duration));
-      moveSelected(note.start, note.pitch, Math.min(note.start + length, next?.start ?? Infinity));
-    } else {
-      render();
-      schedulePersist();
-    }
+  duration.addEventListener("change", () => {
+    const value = duration.value.trim();
+    const fraction = /^(\d+)\s*\/\s*(\d+)$/.exec(value);
+    const decimal = /^(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:e[+-]?\d+)?$/i.test(value);
+    setDuration(fraction ? Number(fraction[1]) / Number(fraction[2]) : decimal ? Number(value.replace(",", ".")) : NaN);
   });
+  duration.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    duration.blur();
+  });
+  for (const button of durationButtons) button.addEventListener("click", () => setDuration(Number(button.dataset.duration)));
   for (const [id, delta] of [["editor-lower", -1], ["editor-raise", 1]]) {
     $(id).addEventListener("click", () => {
       const note = selectedNote();

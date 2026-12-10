@@ -676,7 +676,7 @@ body[data-screen="editor"] .app-shell { width: min(100%, 1120px); }
 .editor-cursor-line, .editor-playhead { position: absolute; z-index: 2; inset-block: 0; width: 1px; background: var(--gold); pointer-events: none; }
 .editor-playhead { z-index: 3; width: 2px; background: #ffffff; }
 .editor-note-row { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
-.editor-note-row .editor-field { min-width: 78px; }
+.editor-note-row .editor-field { flex: 0 0 72px; }
 .editor-duration, .editor-actions, .editor-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .editor-duration .button { min-width: 42px; }
 .editor-duration .button[aria-pressed="true"] { background: var(--gold); color: var(--dark); }

@@ -5,30 +5,30 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Suona l’ocarina e segui le note a tempo.">
   <meta name="theme-color" content="#182734">
-  <meta name="ocarina-build" content="12" data-version="arazzo">
+  <meta name="ocarina-build" content="13" data-version="arazzo-13">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Ocarina Hero</title>
-  <link rel="manifest" href="app.webmanifest?v=arazzo">
+  <link rel="manifest" href="app.webmanifest?v=arazzo-13">
   <link rel="apple-touch-icon" href="assets/icons/app-180.png">
   <link rel="icon" href="assets/icons/app-192.png">
-  <link rel="stylesheet" href="style.css?v=arazzo">
-  <script src="../midi.js?v=arazzo" defer></script>
-  <script src="base-scores.js?v=arazzo" defer></script>
-  <script src="repertoire.js?v=arazzo" defer></script>
-  <script src="guest-scores.js?v=arazzo" defer></script>
-  <script src="concert-scores.js?v=arazzo" defer></script>
-  <script src="music.js?v=arazzo" defer></script>
-  <script src="ensemble-scores.js?v=arazzo" defer></script>
-  <script src="accompaniment.js?v=arazzo" defer></script>
-  <script src="instrument.js?v=arazzo" defer></script>
-  <script src="instrument-looks.js?v=arazzo" defer></script>
-  <script src="editor.js?v=arazzo" defer></script>
-  <script src="score-link.js?v=arazzo" defer></script>
+  <link rel="stylesheet" href="style.css?v=arazzo-13">
+  <script src="../midi.js?v=arazzo-13" defer></script>
+  <script src="base-scores.js?v=arazzo-13" defer></script>
+  <script src="repertoire.js?v=arazzo-13" defer></script>
+  <script src="guest-scores.js?v=arazzo-13" defer></script>
+  <script src="concert-scores.js?v=arazzo-13" defer></script>
+  <script src="music.js?v=arazzo-13" defer></script>
+  <script src="ensemble-scores.js?v=arazzo-13" defer></script>
+  <script src="accompaniment.js?v=arazzo-13" defer></script>
+  <script src="instrument.js?v=arazzo-13" defer></script>
+  <script src="instrument-looks.js?v=arazzo-13" defer></script>
+  <script src="editor.js?v=arazzo-13" defer></script>
+  <script src="score-link.js?v=arazzo-13" defer></script>
   <script src="vendor/qrcode-generator.js?v=2.0.4" defer></script>
   <script src="vendor/jsQR.js?v=1.4.0" defer></script>
   <script src="score-qr.js?v=qr-offline" defer></script>
-  <script src="game.js?v=arazzo" defer></script>
+  <script src="game.js?v=arazzo-13" defer></script>
 </head>
 <body data-screen="brani">
   <div class="app-shell">
@@ -228,7 +228,10 @@
               <label class="editor-field">Nota
                 <select id="editor-pitch"></select>
               </label>
-              <div class="editor-duration" role="group" aria-label="Durata in battiti">
+              <label class="editor-field">Battiti
+                <input id="editor-duration-value" type="text" inputmode="decimal" aria-label="Durata in battiti" autocomplete="off">
+              </label>
+              <div class="editor-duration" role="group" aria-label="Durate predefinite">
                 <button class="button secondary" type="button" data-duration="0.25" aria-label="Un quarto di battito">¼</button>
                 <button class="button secondary" type="button" data-duration="0.5" aria-label="Mezzo battito">½</button>
                 <button class="button secondary" type="button" data-duration="1" aria-label="Un battito">1</button>
