@@ -58,30 +58,85 @@ const OcarinaHeroInstrument = (() => {
       peak: .50, body: .59, ring: 1.02, release: .36, bright: 5.4, mellow: 1.9, colorDecay: .057,
       pluck: .22, pluckLength: .094,
     },
+    "arpa-salice": {
+      harmonics: [0, 1, .52, .31, .23, .16, .08, .036],
+      strike: [0, .48, .85, .74, .41, .32, .22, .17, .11],
+      peak: .57, body: .46, ring: .67, release: .21, bright: 11, mellow: 3.8, colorDecay: .039,
+      pluck: .31, pluckLength: .059,
+    },
+    "arpa-corte": {
+      harmonics: [0, 1, .32, .47, .12, .22, .14, .059],
+      strike: [0, .39, .53, .88, .29, .57, .41, .18, .092],
+      peak: .59, body: .64, ring: 1.86, release: .56, bright: 9.1, mellow: 4.1, colorDecay: .148,
+      pluck: .21, pluckLength: .118,
+    },
   };
+  const reeds = {
+    "fisarmonica-noce": {
+      harmonics: [0, 1, .46, .64, .29, .38, .14, .21, .075, .102],
+      upper: [0, .43, 1, .28, .52, .185, .37, .12, .22],
+      attack: .017, upperAttack: .035, tail: .067, body: .88,
+      open: 6.5, upperOpen: 9, detune: 8.5, upperLevel: .215, bellows: .44, minCutoff: 1700, maxCutoff: 6500,
+    },
+    "fisarmonica-cantastorie": {
+      harmonics: [0, 1, .61, .38, .32, .17, .18, .12, .072],
+      upper: [0, 1, .31, .41, .14, .18, .067],
+      attack: .014, upperAttack: .024, tail: .068, body: .83,
+      open: 5.2, upperOpen: 8.1, detune: 3.5, upperLevel: .19, bellows: .70,
+    },
+    "fisarmonica-festa": {
+      harmonics: [0, 1, .55, .72, .43, .46, .40, .31, .28, .20, .14],
+      upper: [0, 1, .66, .72, .35, .63, .24, .38, .22, .19, .13],
+      attack: .009, upperAttack: .018, tail: .042, body: .86,
+      open: 11, upperOpen: 14.5, detune: 17, upperLevel: .28, bellows: .63,
+    },
+    "fisarmonica-notturna": {
+      harmonics: [0, 1, .34, .55, .15, .16, .087, .055],
+      upper: [0, 1, .21, .16, .13, .065, .04],
+      attack: .033, upperAttack: .050, tail: .109, body: .94,
+      open: 4.4, upperOpen: 6.5, detune: 5.4, upperLevel: .135, bellows: .77,
+    },
+  };
+  const keyboards = {
+    clavicembalo: {
+      harmonics: [0, 1, .61, .88, .42, .65, .34, .43, .22, .28, .15, .16],
+      attack: .003, decay: .076, bloom: .43, body: .60, ring: 1.24, release: .068,
+      bright: 13, mellow: 5.7, peak: .42, wood: .21, inharmonic: .043,
+    },
+    pianoforte: {
+      harmonics: [0, 1, .45, .29, .26, .16, .10, .061, .041, .023],
+      attack: .007, decay: .103, bloom: .59, body: .59, ring: 2.45, release: .18,
+      bright: 8.4, mellow: 3.1, peak: .38, wood: .15, inharmonic: .21,
+    },
+  };
+  const cello = [0, 1, .61, .81, .49, .31, .46, .23, .19, .17, .12, .108, .081];
+  const response = [0, 1, .15, .09, .052, .017];
   const leadWaves = new Map();
   const harpStrikeWaves = new Map();
+  const reedWaves = new Map();
   const balancedMix = Object.freeze({ ocarina: .85, base: .45 });
   const mix = { ...balancedMix };
   const active = new Set();
   const latest = new Map();
   const pendingAttacks = new Map();
   const harpVoices = new Set();
+  const keyVoices = new Set();
   const liveAttackGap = .024;
   const liveCrossfade = .009;
   const graceTouchWindow = .022;
   let context;
   let ocarinaBus;
   let harpBus;
+  let keyBus;
   let liveReedBus;
   let backingBus;
   let ensembleBus;
   let clickBus;
-  let reedWave;
-  let reedUpperWave;
   let pluckWave;
   let stringWave;
   let bassWave;
+  let responseWave;
+  let celloWave;
   let breathBuffer;
 
   function setMix({ ocarina, base }) {
@@ -104,7 +159,10 @@ const OcarinaHeroInstrument = (() => {
       limiter.ratio.value = 12;
       limiter.attack.value = .002;
       limiter.release.value = .10;
-      limiter.connect(context.destination);
+      const output = context.createWaveShaper();
+      output.curve = softHeadroom(.85, .105);
+      output.oversample = "2x";
+      limiter.connect(output).connect(context.destination);
 
       ocarinaBus = context.createGain();
       ocarinaBus.gain.value = mix.ocarina;
@@ -113,6 +171,10 @@ const OcarinaHeroInstrument = (() => {
       harpBus.curve = softHeadroom(.52, .26);
       harpBus.oversample = "2x";
       harpBus.connect(ocarinaBus);
+      keyBus = context.createWaveShaper();
+      keyBus.curve = softHeadroom(.60, .26);
+      keyBus.oversample = "2x";
+      keyBus.connect(ocarinaBus);
       liveReedBus = context.createWaveShaper();
       liveReedBus.curve = softHeadroom(.48, .24);
       liveReedBus.oversample = "2x";
@@ -125,13 +187,18 @@ const OcarinaHeroInstrument = (() => {
       clickBus = context.createGain();
       clickBus.connect(limiter);
 
-      for (const [name, profile] of Object.entries({ ...ocarinas, ...harps })) leadWaves.set(name, wave(profile.harmonics));
+      for (const [name, profile] of Object.entries({ ...ocarinas, ...harps, ...keyboards })) {
+        leadWaves.set(name, wave(profile.harmonics));
+      }
       for (const [name, profile] of Object.entries(harps)) harpStrikeWaves.set(name, wave(profile.strike));
-      reedWave = wave([0, 1, .46, .64, .29, .38, .14, .21, .075, .102]);
-      reedUpperWave = wave([0, .43, 1, .28, .52, .185, .37, .12, .22]);
+      for (const [name, profile] of Object.entries(reeds)) {
+        reedWaves.set(name, { main: wave(profile.harmonics), upper: wave(profile.upper) });
+      }
       pluckWave = wave([0, 1, .38, .20, .09, .055]);
       stringWave = wave([0, 1, .43, .28, .18, .155, .12, .085, .06]);
       bassWave = wave([0, 1, .66, .35, .15, .06]);
+      responseWave = wave(response);
+      celloWave = wave(cello);
       breathBuffer = context.createBuffer(1, Math.ceil(context.sampleRate * .115), context.sampleRate);
       const noise = breathBuffer.getChannelData(0);
       for (let index = 0; index < noise.length; index++) noise[index] = (Math.random() * 2 - 1) * .85;
@@ -163,13 +230,33 @@ const OcarinaHeroInstrument = (() => {
 
   // All voices share the context clock and the same cancellation path, including
   // backing notes queued ahead of a pause or the end of a phrase.
-  function voice(source, bus, start, points, { nodes = [], channel } = {}) {
+  function voice(source, bus, start, points, { nodes = [], channel, gainPoints, elapsed = 0 } = {}) {
     const envelope = context.createGain();
     const gain = envelope.gain;
     let end = points.at(-1)[1] === 0 ? start + points.at(-1)[0] : Infinity;
     let cutAt = Infinity;
     let cutLevel = 0;
-    (nodes.at(-1) ?? source).connect(envelope).connect(bus);
+    const sceneGain = gainPoints?.length ? context.createGain() : null;
+    (nodes.at(-1) ?? source).connect(envelope);
+    if (sceneGain) {
+      const after = gainPoints.findIndex(([offset]) => offset > elapsed);
+      const before = after < 0 ? gainPoints.length - 1 : Math.max(0, after - 1);
+      const [beforeTime, beforeGain] = gainPoints[before];
+      let level = beforeGain;
+      if (after > 0) {
+        const [afterTime, afterGain] = gainPoints[after];
+        level += (afterGain - beforeGain) * (elapsed - beforeTime) / (afterTime - beforeTime);
+      }
+      sceneGain.gain.setValueAtTime(level, start);
+      if (after >= 0) {
+        for (const [offset, value] of gainPoints.slice(after)) {
+          sceneGain.gain.linearRampToValueAtTime(value, start + offset - elapsed);
+        }
+      }
+      envelope.connect(sceneGain).connect(bus);
+    } else {
+      envelope.connect(bus);
+    }
     gain.setValueAtTime(points[0][1], start);
     for (const [offset, level] of points.slice(1)) gain.linearRampToValueAtTime(level, start + offset);
 
@@ -211,9 +298,11 @@ const OcarinaHeroInstrument = (() => {
     source.onended = () => {
       active.delete(current);
       harpVoices.delete(current);
+      keyVoices.delete(current);
       source.disconnect();
       for (const node of nodes) node.disconnect();
       envelope.disconnect();
+      sceneGain?.disconnect();
       if (latest.get(channel) === current) latest.delete(channel);
     };
     source.start(start);
@@ -223,6 +312,10 @@ const OcarinaHeroInstrument = (() => {
 
   function releaseLead(lead, live, shortFade, naturalFade) {
     return ({ natural = false } = {}) => {
+      if (!live && lead.start > context.currentTime + .012) {
+        lead.endAt(context.currentTime);
+        return;
+      }
       const fade = natural ? naturalFade : shortFade;
       const minimum = live ? lead.start + liveAttackGap : 0;
       lead.endAt(Math.max(context.currentTime, minimum) + fade, fade);
@@ -271,26 +364,28 @@ const OcarinaHeroInstrument = (() => {
     return release;
   }
 
-  function reed(pitch, length, volume, start, channel, { upper = false, expressive = false, live = false } = {}) {
+  function reed(pitch, length, volume, start, channel, name, { upper = false, expressive = false, live = false } = {}) {
+    const profile = reeds[name];
     const tone = context.createOscillator();
-    tone.setPeriodicWave(upper ? reedUpperWave : reedWave);
+    tone.setPeriodicWave(reedWaves.get(name)[upper ? "upper" : "main"]);
     tone.frequency.value = frequency(pitch);
-    tone.detune.value = upper ? 8.5 : -1.6;
+    tone.detune.value = upper ? profile.detune : -1.6;
     const color = context.createBiquadFilter();
     color.type = "lowpass";
     color.Q.value = .56;
-    const open = Math.max(1700, Math.min(6500, tone.frequency.value * (upper ? 9 : 6.5)));
-    const attack = Math.min(upper ? .035 : .017, length * .31);
-    const tail = Math.min(.067, length * .28);
+    const open = Math.max(profile.minCutoff ?? 1200,
+      Math.min(profile.maxCutoff ?? 8200, tone.frequency.value * (upper ? profile.upperOpen : profile.open)));
+    const attack = Math.min(upper ? profile.upperAttack : profile.attack, length * .31);
+    const tail = Math.min(profile.tail, length * .28);
     const body = Math.min(attack + .11, (attack + length - tail) / 2);
-    const peak = volume * (upper ? .215 : .61);
+    const peak = volume * (upper ? profile.upperLevel : .61);
     // The bright rank arrives as bellows pressure builds, then the tone settles.
     color.frequency.setValueAtTime(open * .53, start);
     color.frequency.exponentialRampToValueAtTime(open, start + attack);
     color.frequency.exponentialRampToValueAtTime(open * .83, start + body);
     tone.connect(color);
-    const shape = [[0, 0], [attack, peak], [body, peak * .88]];
-    if (Number.isFinite(length)) shape.push([length - tail, peak * .88], [length, 0]);
+    const shape = [[0, 0], [attack, peak], [body, peak * profile.body]];
+    if (Number.isFinite(length)) shape.push([length - tail, peak * profile.body], [length, 0]);
     const nodes = [color];
     if (expressive) {
       const bellows = context.createGain();
@@ -300,11 +395,136 @@ const OcarinaHeroInstrument = (() => {
     const lead = voice(tone, live ? liveReedBus : ocarinaBus, start, shape, { nodes, channel });
     if (expressive) {
       const { gain } = nodes.at(-1);
-      const range = upper ? .64 : .44;
-      lead.expression = (amount) => gain.setTargetAtTime(1 + (amount - .5) * range,
-        Math.max(context.currentTime, start), .026);
+      const range = profile.bellows * (upper ? 1.46 : 1);
+      lead.expression = (amount) => {
+        const now = Math.max(context.currentTime, start);
+        gain.setTargetAtTime(1 + (amount - .5) * range, now, .026);
+        if (name !== "fisarmonica-noce") color.detune.setTargetAtTime((amount - .5) * 780, now, .035);
+      };
     }
     return lead;
+  }
+
+  function noiseStrike(destination, start, length, peak, cutoff, q, automation) {
+    const noise = context.createBufferSource();
+    noise.buffer = breathBuffer;
+    const color = context.createBiquadFilter();
+    color.type = "bandpass";
+    color.frequency.value = cutoff;
+    color.Q.value = q;
+    noise.connect(color);
+    return voice(noise, destination, start, [[0, 0], [Math.min(.004, length * .25), peak],
+      [length * .43, peak * .44], [length, 0]], { nodes: [color], ...automation });
+  }
+
+  function keyboardNote(pitch, start, duration, volume, name, live) {
+    const profile = keyboards[name];
+    const root = frequency(pitch);
+    const resonance = profile.ring * Math.min(1.24, Math.max(.56, (261 / root) ** .26));
+    const held = Number.isFinite(duration) ? Math.max(.034, duration) : Infinity;
+    const tail = Math.min(resonance, held + profile.release);
+    const attack = Math.min(profile.attack, tail * .22);
+    const decay = Math.min(profile.decay, tail * .45);
+    const bloom = Math.max(decay + .008, tail * profile.bloom);
+    const peak = profile.peak * volume;
+    if (keyVoices.size >= 12) {
+      const oldest = keyVoices.values().next().value;
+      oldest.endAt(start + .030);
+      keyVoices.delete(oldest);
+    }
+
+    const tone = context.createOscillator();
+    tone.setPeriodicWave(leadWaves.get(name));
+    tone.frequency.value = root;
+    const color = context.createBiquadFilter();
+    color.type = "lowpass";
+    color.Q.value = .45;
+    color.frequency.setValueAtTime(Math.min(9200, root * profile.bright), start);
+    color.frequency.exponentialRampToValueAtTime(Math.min(7800, root * profile.mellow), start + .16);
+    tone.connect(color);
+    const main = voice(tone, keyBus, start, [[0, 0], [attack, peak], [decay, peak * profile.body],
+      [bloom, peak * .14], [tail, 0]], { nodes: [color] });
+    // The string's bright partials fade faster than the fundamental. Piano
+    // hammers excite a stretched overtone and a more audible soundboard.
+    const overtone = context.createOscillator();
+    overtone.frequency.value = root * (name === "pianoforte" ? 2.003 : 3.009);
+    const overtoneTail = Math.min(tail, name === "pianoforte" ? .69 : .30);
+    main.layers.push(voice(overtone, keyBus, start, [
+      [0, 0], [attack + .001, peak * profile.inharmonic],
+      [overtoneTail * .38, peak * profile.inharmonic * .36], [overtoneTail, 0],
+    ]));
+    main.layers.push(noiseStrike(keyBus, start, name === "pianoforte" ? .032 : .019, peak * profile.wood,
+      name === "pianoforte" ? 1580 : 2950, .8));
+    keyVoices.add(main);
+    return releaseLead(main, live, profile.release, profile.release);
+  }
+
+  function celloNote(pitch, start, length, volume, channel, live, legato) {
+    const tone = context.createOscillator();
+    const root = frequency(pitch);
+    tone.frequency.value = root;
+    tone.setPeriodicWave(celloWave);
+    const color = context.createBiquadFilter();
+    color.type = "lowpass";
+    color.Q.value = .64;
+    const cutoff = Math.min(4300, Math.max(1100, root * 7.5));
+    const attack = Math.min(legato ? .025 : .052, length * .32);
+    color.frequency.setValueAtTime(cutoff * .55, start);
+    color.frequency.exponentialRampToValueAtTime(cutoff, start + attack);
+    tone.connect(color);
+    const bow = context.createGain();
+    color.connect(bow);
+    const peak = volume * .50;
+    const release = Math.min(.108, length * .34);
+    const body = Math.min(attack + .08, (attack + length - release) / 2);
+    const shape = [[0, 0], [attack, peak], [body, peak * .86]];
+    if (Number.isFinite(length)) shape.push([length - release, peak * .86], [length, 0]);
+    const lead = voice(tone, ocarinaBus, start, shape, { nodes: [color, bow], channel });
+    lead.timbre = "violoncello";
+    lead.layers.push(noiseStrike(ocarinaBus, start, Math.min(legato ? .023 : .079, length),
+      peak * (legato ? .12 : .33), Math.min(2400, root * 5), .7));
+    if (length > .27) {
+      const vibrato = context.createOscillator();
+      vibrato.frequency.value = 5.1;
+      const movement = [[0, 0], [.12, 0], [Math.min(.31, length - release), 8]];
+      if (Number.isFinite(length)) movement.push([length, 0]);
+      lead.layers.push(voice(vibrato, tone.detune, start, movement));
+    }
+    latest.set(channel, lead);
+    const stop = releaseLead(lead, live, .043, .115);
+    stop.expression = (amount) => {
+      if (!Number.isFinite(amount)) return;
+      const pressure = Math.min(1, Math.max(0, amount));
+      const now = Math.max(context.currentTime, start);
+      bow.gain.setTargetAtTime(.47 + pressure * .95, now, .031);
+      color.detune.setTargetAtTime((pressure - .5) * 1000, now, .040);
+    };
+    return stop;
+  }
+
+  function drumNote(pitch, start, volume, { strike, destination = ocarinaBus, automation, live } = {}) {
+    const rim = strike ? strike === "rim" : [37, 38, 39, 42].includes(pitch);
+    const brush = rim && pitch === 42;
+    const peak = volume * (rim ? .415 : .54);
+    const duration = rim ? (brush ? .119 : .088) : .282;
+    const mode = context.createOscillator();
+    const base = rim ? (brush ? 266 : 232) : 113;
+    mode.frequency.setValueAtTime(base * (rim ? 1.09 : 1.20), start);
+    mode.frequency.exponentialRampToValueAtTime(base, start + duration * .23);
+    const main = voice(mode, destination, start, [[0, 0], [.006, peak],
+      [duration * .36, peak * .26], [duration, 0]], automation);
+    const edge = context.createOscillator();
+    edge.frequency.value = base * (rim ? 2.47 : 1.59);
+    main.layers.push(voice(edge, destination, start, [[0, 0], [.004, peak * (rim ? .42 : .29)],
+      [duration * .27, peak * .08], [duration * .65, 0]], automation));
+    main.layers.push(noiseStrike(destination, start, brush ? .107 : rim ? .049 : .087,
+      peak * (rim ? 1.06 : .61), brush ? 2680 : rim ? 1690 : 538, rim ? .78 : 1.28, automation));
+    // Let a played hit decay. An audition can also cancel a scheduled hit.
+    const release = () => {
+      if (!live) main.endAt(context.currentTime + .013, .013);
+    };
+    release.ringDuration = duration;
+    return release;
   }
 
   function flushGraceAttacks(channel) {
@@ -313,13 +533,17 @@ const OcarinaHeroInstrument = (() => {
     clearTimeout(pending.timer);
     pendingAttacks.delete(channel);
     for (const attack of pending.attacks.sort((a, b) => a.order - b.order)) {
-      if (!attack.cancelled) attack.release = playNote(...attack.args);
+      attack.release = playNote(...attack.args);
+      if (attack.pressure !== undefined) attack.release.expression?.(attack.pressure);
+      if (attack.released) attack.release(attack.releaseOptions);
     }
   }
 
   function note(pitch, when = context.currentTime, duration, options = {}) {
     const { live, channel = "player", articulation, timbre } = options;
-    const grace = live && timbre !== "arpa" && !Object.hasOwn(harps, timbre) ? articulation : undefined;
+    const percussive = timbre === "arpa" || Object.hasOwn(harps, timbre) ||
+      Object.hasOwn(keyboards, timbre) || timbre === "tamburo" || timbre === "tamburo-cornice";
+    const grace = live && !percussive ? articulation : undefined;
     let pending = pendingAttacks.get(channel);
     if (pending && (pending.group !== grace?.group || context.currentTime - pending.created > graceTouchWindow)) {
       flushGraceAttacks(channel);
@@ -342,21 +566,44 @@ const OcarinaHeroInstrument = (() => {
         pending.attacks.some(({ order }) => order === waitingFor))) flushGraceAttacks(channel);
     // Only touched notes enter the queue. A missed earlier ornament doesn't
     // invent a pitch or block the touched note beyond this small window.
-    return (releaseOptions) => {
+    const release = (releaseOptions) => {
       if (attack.release) attack.release(releaseOptions);
-      else attack.cancelled = true;
+      else {
+        attack.released = true;
+        attack.releaseOptions = releaseOptions;
+      }
     };
+    if (timbre === "violoncello" || timbre === "fisarmonica" || Object.hasOwn(reeds, timbre)) {
+      release.expression = (amount) => {
+        if (attack.release) attack.release.expression?.(amount);
+        else attack.pressure = amount;
+      };
+    }
+    return release;
   }
 
-  function playNote(pitch, when, duration, { volume = 1, channel = "player", timbre, live = false }) {
+  function playNote(pitch, when, duration, { volume = 1, channel = "player", timbre, live = false, strike, legato } = {}) {
     let start = audioStart(when);
     if (timbre === "arpa") timbre = "arpa-noce";
+    if (timbre === "fisarmonica") timbre = "fisarmonica-noce";
     if (Object.hasOwn(harps, timbre)) {
       duckEnsemble(start, volume, channel);
       return harpNote(pitch, start, duration, volume, timbre);
     }
+    if (Object.hasOwn(keyboards, timbre)) {
+      duckEnsemble(start, volume, channel);
+      return keyboardNote(pitch, start, duration, volume, timbre, live);
+    }
+    if (timbre === "tamburo" || timbre === "tamburo-cornice") {
+      duckEnsemble(start, volume, channel);
+      return drumNote(pitch, start, volume, { strike, live });
+    }
     const previous = latest.get(channel);
-    if (previous && live) {
+    const connectedBow = timbre === "violoncello" && previous?.timbre === timbre;
+    if (connectedBow) {
+      start = live ? Math.max(start, previous.start + liveAttackGap) : start;
+      previous.endAt(start + .037, .037);
+    } else if (previous && live) {
       // Touches delivered in the same audio frame each get a brief attack.
       // A short overlap joins the old voice to the next attack without a chord.
       start = Math.max(start, previous.start + liveAttackGap);
@@ -366,12 +613,15 @@ const OcarinaHeroInstrument = (() => {
     }
     duckEnsemble(start, volume, channel);
     const length = duration === undefined ? Infinity : Math.max(live ? .035 : .016, duration);
-    if (timbre === "fisarmonica" || timbre === "fisarmonica-noce") {
+    if (timbre === "violoncello") {
+      return celloNote(pitch, start, length, volume, channel, live, legato ?? connectedBow);
+    }
+    if (Object.hasOwn(reeds, timbre)) {
       const expressive = live && channel !== "accordion-bass";
       // The bass, treble and a brief handoff of the previous reed can coincide.
       const reedVolume = live ? volume * .89 : volume;
-      const lead = reed(pitch, length, reedVolume, start, channel, { expressive, live });
-      const upper = reed(pitch, length, reedVolume, start, undefined, { upper: true, expressive, live });
+      const lead = reed(pitch, length, reedVolume, start, channel, timbre, { expressive, live });
+      const upper = reed(pitch, length, reedVolume, start, undefined, timbre, { upper: true, expressive, live });
       lead.layers.push(upper);
       latest.set(channel, lead);
       const release = releaseLead(lead, live, .032, .10);
@@ -424,14 +674,20 @@ const OcarinaHeroInstrument = (() => {
 
   function playEnsembleVoice(entry, gain, start, elapsed, destination = ensembleBus) {
     const length = entry.duration - elapsed;
-    if (length < .018 || (elapsed > 0 && entry.role === "P")) return;
-    const sustained = entry.role === "S";
+    if (length < .018 || (elapsed > 0 && ["P", "D"].includes(entry.role))) return;
+    const automation = { gainPoints: entry.gainPoints, elapsed };
+    if (entry.role === "D") {
+      drumNote(entry.pitch, start, gain * (entry.velocity ?? .8), { destination, automation });
+      return;
+    }
+    const reply = entry.role === "R";
+    const sustained = reply || entry.role === "S";
     const bass = entry.role === "B";
     const attack = Math.min(sustained ? .056 : bass ? .016 : .008, length * .31);
     const tail = Math.min(sustained ? .15 : .082, length * .32);
     const peak = gain * (entry.velocity ?? .8) * (entry.continued || elapsed > 0 ? .74 : 1);
     const tone = context.createOscillator();
-    tone.setPeriodicWave(sustained ? stringWave : bass ? bassWave : pluckWave);
+    tone.setPeriodicWave(reply ? responseWave : sustained ? stringWave : bass ? bassWave : pluckWave);
     tone.frequency.value = frequency(entry.pitch);
     const decay = sustained ? .73 : bass ? .46 : .34;
     const body = Math.min(attack + (sustained ? .13 : .055), (attack + length - tail) / 2);
@@ -439,7 +695,7 @@ const OcarinaHeroInstrument = (() => {
       body, peak * decay],
       [length - tail, peak * decay * (sustained ? .87 : .39)], [length, 0],
     ];
-    voice(tone, destination, start, shape);
+    voice(tone, destination, start, shape, automation);
   }
 
   function playGoldAccent({ voices }, when = context.currentTime) {
@@ -453,8 +709,10 @@ const OcarinaHeroInstrument = (() => {
   function playBacking({ voices = [], accent = 0, duration, ensemble }, when = context.currentTime, elapsed = 0) {
     const start = audioStart(when);
     if (ensemble) {
-      const gain = .42 / Math.sqrt(Math.max(1, voices.length));
-      for (const entry of voices) playEnsembleVoice(entry, gain, start, elapsed);
+      const normalization = 1 / Math.sqrt(Math.max(1, voices.length));
+      for (const entry of voices) {
+        playEnsembleVoice(entry, .42 * (entry.normalization ?? normalization), start, elapsed);
+      }
       return;
     }
     const pluckLevel = .275 / Math.sqrt(Math.max(1, voices.length));
@@ -491,6 +749,7 @@ const OcarinaHeroInstrument = (() => {
     for (const sound of active) sound.endAt(context.currentTime + .018);
     latest.clear();
     harpVoices.clear();
+    keyVoices.clear();
     ensembleBus.gain.cancelScheduledValues(context.currentTime);
     ensembleBus.gain.setTargetAtTime(1, context.currentTime, .02);
   }

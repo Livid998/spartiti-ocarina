@@ -2,6 +2,7 @@
 
 const OcarinaHeroShop = (() => {
   const pitches = [60, 62, 64, 67, 69, 72];
+  const drumPitches = [36, 38, 42, 36, 38, 42];
   const keys = ["KeyA", "KeyS", "KeyD", "KeyJ", "KeyK", "KeyL"];
   const phrase = [
     [0, 0, .24], [1, .30, .24], [2, .60, .24], [4, .90, .60],
@@ -92,9 +93,13 @@ const OcarinaHeroShop = (() => {
       keyboard.dataset.family = family;
       keyboard.dataset.look = look.id;
       keyboard.setAttribute("aria-label", "Tasti di prova · " + look.title);
-      keyboard.style.setProperty("--shop-pad-atlas", `url("assets/pad-sprites/${look.id}.webp")`);
+      if (look.shopSrc) keyboard.style.removeProperty("--shop-pad-atlas");
+      else keyboard.style.setProperty("--shop-pad-atlas", `url("assets/pad-sprites/${look.id}.webp")`);
+      for (const [index, pad] of pads.entries()) {
+        pad.setAttribute("aria-label", family === "tamburo" ? ["Pelle", "Bordo", "Dita"][index % 3] : "Tasto " + (index + 1));
+      }
       const directory = look.scene ? "assets/kit/variants/" : "assets/shop/objects/";
-      const source = directory + look.id + ".webp";
+      const source = look.shopSrc ?? directory + look.id + ".webp";
       if (art.getAttribute("src") !== source) art.src = source;
       element("shop-price-icon").hidden = mode !== "offer";
       element("shop-action-label").textContent = purchasing && mode === "offer" ? "Acquisto in corso…" : {
@@ -194,7 +199,7 @@ const OcarinaHeroShop = (() => {
         const start = instrument.time + .04;
         const later = (offset, action) => current.timers.push(setTimeout(action, Math.max(0, (start + offset - instrument.time) * 1000)));
         for (const [step, [index, offset, length]] of phrase.entries()) {
-          current.releases.push(instrument.note(pitches[index], start + offset, length, {
+          current.releases.push(instrument.note((family === "tamburo" ? drumPitches : pitches)[index], start + offset, length, {
             volume: .9, channel: "shop-preview", timbre: look.timbre,
           }));
           later(offset, () => {
@@ -225,10 +230,11 @@ const OcarinaHeroShop = (() => {
         await instrument.prepare();
         if (begun !== version) return;
         const harp = family === "arpa";
-        const release = instrument.note(pitches[index], instrument.time, harp ? undefined : take.held ? 6 : .18, {
+        const release = instrument.note((family === "tamburo" ? drumPitches : pitches)[index], instrument.time,
+          harp ? undefined : family === "tamburo" ? .2 : take.held ? 6 : .18, {
           live: true, volume: .9, channel: "shop-key-" + index, timbre: look.timbre,
         });
-        if (harp || !take.held) {
+        if (harp || family === "tamburo" || !take.held) {
           const voice = { release, index, harp };
           const tail = harp ? release.ringDuration ?? .8 : 1;
           if (harp) {

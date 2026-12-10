@@ -52,3 +52,13 @@ Le opere di Paolo Scaglia, i relativi spartiti e le registrazioni sono elencati 
 - **La danza dei Korogu**, Paolo Scaglia. La versione per ocarina e arpa conserva la melodia e i cambi di tempo dello spartito. La base da camera alterna pizzicati e archi durante i passaggi d’arpa. [Fonti](../LICENZA-CONTENUTI.md) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - **Valzer di vetro**, Ocarina Hero. La versione per ocarina e fisarmonica conserva la melodia originale. Nei passaggi di fisarmonica, chi gioca suona anche il basso del primo battito, accompagnato dai pizzicati.
 - **Lanterna sul lago**, Ocarina Hero. L’ocarina presenta il tema e torna nelle frasi di risposta. L’arpa riprende la melodia con figure di corde vicine in tre tempi, al tempo e per la durata del brano originale. I pizzicati della base scendono di registro durante le sezioni d’arpa.
+
+## Edizioni per i nuovi strumenti
+
+- **Lanterna sul lago · Arpa solista**, Ocarina Hero. Nuove salite, discese e cadenze sulle corde adiacenti, con la base da camera in un registro più grave.
+- **Sicilienne · Ocarina e fisarmonica**, Gabriel Fauré. La fisarmonica riprende il tema e aggiunge bassi e tenute per il mantice sugli accenti del 6/8. L’adattamento parte dalla riduzione di Ludovic Alexandre Morin per chitarra. [Mutopia n. 636](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=636)
+- **Il sangue dei Gerudo · Ocarina e tamburo a cornice**, Paolo Scaglia. Nuova parte ritmica con risposte a centro e bordo. La base da camera porta il tema durante gli interventi del tamburo. [Fonti](../LICENZA-CONTENUTI.md) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- **La Follia**, Michel Farinel. Nuove riduzioni del tema e della prima variazione per clavicembalo solista e per il dialogo con l’ocarina, con accordi a due voci e arpeggi. [Edizione di Allen Garvin, Mutopia n. 1633](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1633)
+- **Aria sulla quarta corda**, Johann Sebastian Bach. Il violoncello riprende il tema un’ottava sotto nell’edizione solista e nel dialogo si alterna all’ocarina su intere frasi. [Edizione di Mike Blackstock, Mutopia n. 1534](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1534)
+- **Prima luce · Pianoforte**, Ocarina Hero. La mano sinistra riprende il basso e appoggia la melodia con accordi e passaggi fra le mani. Gli archi accompagnano la ballata.
+- **Il passo del corteo**, **La chiave del salotto**, **Il respiro della sera** e **Le prime luci** sono esercizi e accompagnamenti originali di Ocarina Hero per tamburo, clavicembalo, violoncello e pianoforte.

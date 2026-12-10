@@ -1,6 +1,6 @@
 "use strict";
 
-const release = "sprite-25";
+const release = "edizioni-26";
 importScripts("guest-scores.js?v=" + release, "concert-scores.js?v=" + release, "instrument-looks.js?v=" + release);
 const root = new URL("./", self.location.href);
 const cachePrefix = "ocarina-hero-offline-";
@@ -46,6 +46,7 @@ const assets = new Set([
   "ensemble-cards.css?v=" + release,
   "instrument-pads.css?v=" + release,
   "pad-sprites.css?v=" + release,
+  "extended-instruments.css?v=" + release,
   "score-link.js?v=" + release,
   "score-qr.js?v=" + release,
   "game.js?v=" + release,
@@ -83,13 +84,15 @@ const assets = new Set([
   "assets/kit/brand/launcher-180.png",
   "assets/kit/brand/launcher-192.png",
   ...Object.entries(kitImages).flatMap(([folder, names]) => names.map((name) => "assets/kit/" + folder + "/" + name + ".webp")),
-  ...kitImages.variants.map((id) => "assets/pad-sprites/" + id + ".webp"),
+  ...Object.values(OcarinaHeroLooks).flatMap((options) => options.filter((look) => !look.shopSrc)
+    .map(({ id }) => "assets/pad-sprites/" + id + ".webp")),
   ...images.map((name) => "assets/icons/" + name + ".png"),
   ...covers.map((name) => "assets/covers/" + name + ".jpg"),
   ...OcarinaHeroConcert.songs.map(({ id }) => "assets/covers/" + id + ".webp"),
   ...Object.values(OcarinaHeroLooks).flatMap((options) => options.map(({ src }) => src)),
-  ...Object.keys(OcarinaHeroLooks).map((family) => "assets/shop/families/" + family + ".webp"),
-  ...Object.values(OcarinaHeroLooks).flatMap((options) => options.flatMap(({ id }) =>
+  ...Object.keys(OcarinaHeroLooks).filter((family) => !OcarinaHeroLooks[family][0].shopSrc)
+    .map((family) => "assets/shop/families/" + family + ".webp"),
+  ...Object.values(OcarinaHeroLooks).flatMap((options) => options.filter((look) => !look.shopSrc).flatMap(({ id }) =>
     ["assets/shop/variants/" + id + ".webp", "assets/shop/objects/" + id + ".webp"])),
 ].map((asset) => new URL(asset, root).href));
 

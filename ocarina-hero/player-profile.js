@@ -2,10 +2,11 @@
 
 const OcarinaHeroProfile = (() => {
   const key = "ocarinaHero.profile.v1";
-  const prices = Object.freeze({ brina: 6, "arpa-miele": 9 });
+  const prices = Object.freeze({ brina: 6, "arpa-miele": 9, "arpa-salice": 8, "arpa-corte": 12,
+    "fisarmonica-cantastorie": 7, "fisarmonica-festa": 10, "fisarmonica-notturna": 12 });
   const payouts = [0, 2, 3, 5];
   const experiencePerLevel = 250;
-  const optionalInstruments = ["arpa", "fisarmonica"];
+  const optionalInstruments = ["arpa", "fisarmonica", "tamburo", "clavicembalo", "violoncello", "pianoforte"];
   const milestoneRules = {
     "first-concert": { title: "Primo concerto", detail: "Porta a termine una scaletta di tre brani.", coins: 4 },
     "signature-phrase": { title: "Frase caratteristica", detail: "Centra una frase caratteristica.", coins: 2 },
@@ -48,6 +49,7 @@ const OcarinaHeroProfile = (() => {
       version: 1,
       name: nameText(raw.name),
       nameAt: Number.isSafeInteger(raw.nameAt) && raw.nameAt > 0 ? raw.nameAt : 0,
+      carriedCoins: Number.isSafeInteger(raw.carriedCoins) && raw.carriedCoins >= 0 ? raw.carriedCoins : 0,
       stars: [...stars].sort(),
       scenes: [...new Set(Array.isArray(raw.scenes) ? raw.scenes.filter((index) =>
         Number.isInteger(index) && index >= 0 && index < 7) : [])].sort(),
@@ -61,6 +63,7 @@ const OcarinaHeroProfile = (() => {
     const newerName = right.nameAt > left.nameAt || (right.nameAt === left.nameAt && right.name > left.name) ? right : left;
     return normalize({
       version: 1, name: newerName.name, nameAt: newerName.nameAt,
+      carriedCoins: Math.max(left.carriedCoins, right.carriedCoins),
       stars: [...left.stars, ...right.stars],
       scenes: [...left.scenes, ...right.scenes],
       instruments: [...left.instruments, ...right.instruments],
@@ -71,7 +74,7 @@ const OcarinaHeroProfile = (() => {
 
   function totals(state) {
     const mastered = state.stars.filter(([, count]) => count === 3).length;
-    const earned = state.stars.reduce((sum, [, count]) => sum + payouts[count], 0) +
+    const earned = state.carriedCoins + state.stars.reduce((sum, [, count]) => sum + payouts[count], 0) +
       state.scenes.length * 3 + state.instruments.length * 2 + state.milestones.reduce((sum, [, coins]) => sum + coins, 0);
     const spent = state.purchases.reduce((sum, id) => sum + prices[id], 0);
     const concertComplete = state.milestones.some(([id]) => id === "first-concert");
@@ -97,7 +100,7 @@ const OcarinaHeroProfile = (() => {
     for (const source of [records, ...legacy]) {
       for (const [key, record] of source ?? []) {
         const id = itemId(key);
-        if (songIds.has(id)) stars.push([id, record?.stars]);
+        if (songIds.has(id)) stars.push([songIds.get?.(id) ?? id, record?.stars]);
       }
     }
     return normalize({
@@ -107,14 +110,22 @@ const OcarinaHeroProfile = (() => {
     });
   }
 
-  function create({ onChange = () => {}, root = document, storage, locks } = {}) {
+  function create({ onChange = () => {}, root = document, storage, locks, songIds } = {}) {
     const element = (id) => root.getElementById(id);
     const getStorage = () => storage ?? localStorage;
     const coordinator = locks ?? (typeof navigator === "object" ? navigator.locks : undefined);
     const owner = root.defaultView;
 
+    function canonicalize(value) {
+      const state = normalize(value);
+      if (!songIds) return state;
+      const canonical = normalize({ ...state, stars: state.stars.map(([id, stars]) => [songIds.get(id) ?? id, stars]) });
+      canonical.carriedCoins += totals(state).earned - totals(canonical).earned;
+      return canonical;
+    }
+
     function read() {
-      try { return normalize(JSON.parse(getStorage().getItem(key) ?? "null")); }
+      try { return canonicalize(JSON.parse(getStorage().getItem(key) ?? "null")); }
       catch { return normalize(); }
     }
 
@@ -140,7 +151,7 @@ const OcarinaHeroProfile = (() => {
     }
 
     function merge(value) {
-      const next = join(join(read(), state), normalize(value));
+      const next = join(join(read(), state), canonicalize(value));
       persist(next);
       accept(next);
       return totals(state);

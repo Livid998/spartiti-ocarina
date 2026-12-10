@@ -5,6 +5,10 @@ const OcarinaHeroEnsembleHUD = (() => {
     ocarina: "Tocca e tieni le note lunghe",
     arpa: "Pizzica o scorri sulle corde",
     fisarmonica: "Bassi a sinistra",
+    tamburo: "Alterna pelle e bordo",
+    clavicembalo: "Arpeggi e accordi a due mani",
+    violoncello: "Tieni il suono dell’arco",
+    pianoforte: "Lascia risuonare gli accordi",
   };
   const edge = .00001;
   const switchDuration = .75;

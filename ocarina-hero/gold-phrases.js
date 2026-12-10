@@ -113,14 +113,15 @@ const OcarinaHeroGoldPhrases = (() => {
   }
 
   function harmonicAnswer(backing, notes, closing, when, duration) {
-    const melody = notes.filter((note) => !note.pulse && note.start < when + duration && note.end > when);
+    const melody = notes.filter((note) => !note.pulse && note.family !== "tamburo" &&
+      note.start < when + duration && note.end > when);
     const candidates = new Map();
     for (const event of backing) {
       if (event.start > when + .013) break;
       if (event.start + event.duration <= when) continue;
       for (const { pitch, role, duration: length } of event.voices) {
         const remaining = event.start + length - when;
-        if (remaining < .04) continue;
+        if (role === "D" || remaining < .04) continue;
         const register = answerRegister(pitch);
         const clashes = melody.filter((note) => [1, 2, 6, 10, 11].includes((note.pitch - register + 120) % 12)).length;
         const fit = Math.min(remaining, duration) * 4 + (role === "B" ? 0 : .15)
@@ -129,7 +130,8 @@ const OcarinaHeroGoldPhrases = (() => {
       }
     }
     const [answer] = [...candidates].reduce((best, current) => current[1] > best[1] ? current : best, [undefined, -Infinity]);
-    return [answer ?? answerRegister(closing.pitch)];
+    if (answer !== undefined) return [answer];
+    return closing.family === "tamburo" ? [] : [answerRegister(closing.pitch)];
   }
 
   function create(songId, chart, round, speed, { backing = [], notation = chart } = {}) {
@@ -180,9 +182,9 @@ const OcarinaHeroGoldPhrases = (() => {
         const duration = .18;
         const at = group.answer ? group.cadence : Math.max(group.cadence, time + .012);
         const answer = group.answer ?? harmonicAnswer(backing, round.notes, group.closing, at, duration);
-        const voices = answer.map((pitch, index) => ({
+        const voices = answer.length ? answer.map((pitch, index) => ({
           pitch, role: "P", velocity: index ? .36 : .48, duration,
-        }));
+        })) : [{ pitch: 42, role: "D", velocity: .48, duration }];
         rewards.push({ at, points: bonus, accent: { ensemble: true, duration, voices } });
       }
       return rewards;

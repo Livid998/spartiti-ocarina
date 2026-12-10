@@ -49,7 +49,7 @@ const OcarinaHeroScoreQR = ((generateCode, scoreLink) => {
     return hash ? scoreLink.payloadFromHash(hash) : null;
   }
 
-  function wire({ getShareScore, shareAddress, onScan, onChallenge }) {
+  function wire({ getShareScore, shareAddress, getEditionLink, onScan, onChallenge, onEdition }) {
     const $ = (id) => document.getElementById(id);
     const share = $("share-dialog");
     const codeImage = $("share-image");
@@ -69,7 +69,7 @@ const OcarinaHeroScoreQR = ((generateCode, scoreLink) => {
       shareStatus.textContent = "Creo il codice…";
       share.showModal();
       try {
-        const link = await scoreLink.createLink(score, shareAddress);
+        const link = getEditionLink?.() ?? await scoreLink.createLink(score, shareAddress);
         if (!share.open || run !== shareRun) return;
         const image = imageForLink(link);
         codeImage.src = codeFile.href = image;
@@ -134,6 +134,11 @@ const OcarinaHeroScoreQR = ((generateCode, scoreLink) => {
     function acceptCode(code) {
       stopCamera();
       const hash = readLinkHash(code.data);
+      if (onEdition && hash?.startsWith("#edizione=")) {
+        scan.close();
+        onEdition(hash);
+        return;
+      }
       if (onChallenge && hash?.startsWith("#sfida=")) {
         scan.close();
         onChallenge(hash);

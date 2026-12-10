@@ -23,7 +23,15 @@
 #instrument-gallery .gallery-close img { width: 28px; height: 28px; }
 
 .gallery-body { min-height: 0; padding: 8px 11px 10px; overflow: auto; overscroll-behavior: contain; }
-.gallery-families, .bottega-families { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.gallery-families, .bottega-families {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(80px, 1fr);
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding: 2px 2px 5px;
+}
 .gallery-families { margin: 0 0 8px; }
 .gallery-families .button, .bottega-families button {
   display: grid;

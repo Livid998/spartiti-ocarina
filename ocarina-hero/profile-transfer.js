@@ -1,7 +1,7 @@
 "use strict";
 
 const OcarinaHeroProfileTransfer = (({ validateConcertProgress }) => {
-  const families = ["ocarina", "arpa", "fisarmonica"];
+  const families = ["ocarina", "arpa", "fisarmonica", "tamburo", "clavicembalo", "violoncello", "pianoforte"];
   const localScoreId = /^(midi|score|edit)-[a-z0-9-]{1,140}$/i;
   const identifier = /^[a-z0-9][a-z0-9._-]{0,159}$/i;
   const levels = ["facile", "normale", "esperto"];
@@ -64,15 +64,16 @@ const OcarinaHeroProfileTransfer = (({ validateConcertProgress }) => {
     if (legacy && slug(key)) return key;
     let fields;
     try { fields = JSON.parse(key); } catch { check(false); }
-    check(Array.isArray(fields) && (fields.length === 3 || fields.length === 4));
+    check(Array.isArray(fields) && (fields.length === 3 || fields.length === 4 || fields.length === 5));
     const [id, choice, level, variant] = fields;
     check(slug(id) && typeof choice === "string" && (choice === "arrangement" || /^\d{1,4}$/.test(choice)) &&
-      levels.includes(level) && (fields.length === 3 || variants.includes(variant)));
+      levels.includes(level) && (fields.length === 3 || fields.length === 4 && variants.includes(variant) ||
+        fields.length === 5 && variant === "tempo" && number(fields[4], .5, 1.15)));
     return JSON.stringify(fields);
   }
 
   function recordRows(value, legacy = false) {
-    return pairs(value, 12000, ([key, entry]) => {
+    return pairs(value, 24000, ([key, entry]) => {
       check(plain(entry) && integer(entry.stars, 0, 3) && integer(entry.score, 0) &&
         number(entry.speed, 0.01, 4) && (entry.bestCombo === undefined || integer(entry.bestCombo, 0)));
       return [recordKey(key, legacy), { stars: entry.stars, score: entry.score, speed: entry.speed,
@@ -158,12 +159,13 @@ const OcarinaHeroProfileTransfer = (({ validateConcertProgress }) => {
     check(plain(value) && value.version === 1 && text(value.name, 28) && integer(value.nameAt, 0));
     return {
       version: 1, name: value.name, nameAt: value.nameAt,
+      carriedCoins: integer(value.carriedCoins, 0, 2560) ? value.carriedCoins : 0,
       stars: pairs(value.stars, 512, ([id, count]) => {
         check(slug(id) && integer(count, 1, 3));
         return [id, count];
       }),
       scenes: list(value.scenes, 7, (index) => integer(index, 0, 6)),
-      instruments: list(value.instruments, 3, (family) => families.includes(family)),
+      instruments: list(value.instruments, families.length, (family) => families.includes(family)),
       purchases: list(value.purchases, 32, slug),
       milestones: pairs(value.milestones, 64, ([id, count]) => {
         check(slug(id) && integer(count, 1, 100));
@@ -178,9 +180,9 @@ const OcarinaHeroProfileTransfer = (({ validateConcertProgress }) => {
     if (value.audio !== undefined) {
       const { audio } = value;
       check(plain(audio));
-      const { ocarina, base, offset, timbre } = audio;
+      const { ocarina, base, offset, timbre, mixVersion } = audio;
       check(number(ocarina, 0, 1) && number(base, 0, 1) && number(offset, -.25, .25) && families.includes(timbre));
-      result.audio = { ocarina, base, offset, timbre };
+      result.audio = { ocarina, base, offset, timbre, ...(integer(mixVersion, 0, 100) ? { mixVersion } : {}) };
     }
     if (value.looks !== undefined) {
       check(plain(value.looks));
@@ -211,6 +213,16 @@ const OcarinaHeroProfileTransfer = (({ validateConcertProgress }) => {
       const arrangedSongs = ["danza-dei-korogu", "valzer-di-vetro", "lanterna-lago"];
       result.arrangements = list(value.arrangements, arrangedSongs.length, (id) => arrangedSongs.includes(id));
     }
+    if (value.editions !== undefined) {
+      check(plain(value.editions));
+      result.editions = {
+        choices: pairs(value.editions.choices, 512, ([source, id]) => {
+          check(slug(source) && slug(id));
+          return [source, id];
+        }),
+        unlocked: list(value.editions.unlocked, 512, slug),
+      };
+    }
     return result;
   }
 
@@ -235,6 +247,7 @@ const OcarinaHeroProfileTransfer = (({ validateConcertProgress }) => {
     };
     if (value.profile !== undefined) result.profile = profileState(value.profile);
     if (value.concert !== undefined) result.concert = concertResult(value.concert);
+    if (value.chamberConcert !== undefined) result.chamberConcert = concertResult(value.chamberConcert);
     if (value.concertProgress !== undefined && value.concertProgress !== null) {
       const progress = validateConcertProgress(value.concertProgress);
       check(progress && progress.results.length < progress.legs.length);
