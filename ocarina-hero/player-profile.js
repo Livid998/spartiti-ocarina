@@ -4,6 +4,7 @@ const OcarinaHeroProfile = (() => {
   const key = "ocarinaHero.profile.v1";
   const prices = Object.freeze({ brina: 6, "arpa-miele": 9 });
   const payouts = [0, 2, 3, 5];
+  const experiencePerLevel = 250;
   const optionalInstruments = ["arpa", "fisarmonica"];
   const milestoneRules = {
     "first-concert": { title: "Primo concerto", detail: "Porta a termine una scaletta di tre brani.", coins: 4 },
@@ -76,8 +77,11 @@ const OcarinaHeroProfile = (() => {
     const concertComplete = state.milestones.some(([id]) => id === "first-concert");
     const level = state.scenes.length === 7 ? 5 : state.scenes.includes(5) || concertComplete ? 4 :
       mastered >= 3 || state.scenes.includes(2) ? 3 : state.scenes.includes(0) ? 2 : 1;
+    const experience = state.stars.reduce((sum, [, count]) => sum + count * 50, 0) +
+      state.scenes.length * 150 + state.instruments.length * 100 + state.milestones.length * 75;
     return {
       level, rank: ranks[level - 1].title, next: ranks[level - 1].next,
+      experience, experienceLevel: Math.floor(experience / experiencePerLevel) + 1,
       earned, balance: Math.max(0, earned - spent), completed: state.stars.length, mastered, scenes: state.scenes.length,
     };
   }
@@ -152,14 +156,21 @@ const OcarinaHeroProfile = (() => {
     }
 
     function render() {
-      const { level, rank, next, earned, balance, completed, mastered, scenes } = totals(state);
+      const { experience, experienceLevel, rank, earned, balance, completed, mastered, scenes } = totals(state);
+      const levelProgress = experience % experiencePerLevel;
       for (const [id, value] of Object.entries({
-        "profile-level": level, "profile-rank": rank, "profile-next": next,
+        "profile-level": experienceLevel, "profile-rank": rank,
+        "profile-xp-label": levelProgress + " / " + experiencePerLevel + " PE",
         "profile-songs": completed, "profile-mastered": mastered, "profile-scenes": scenes,
         "profile-coins": balance, "profile-earned": earned + " guadagnati",
       })) {
         const target = element(id);
         if (target && target.textContent !== String(value)) target.textContent = value;
+      }
+      const meter = element("profile-xp");
+      if (meter) {
+        meter.max = experiencePerLevel;
+        meter.value = levelProgress;
       }
       const balanceLabel = balance + (balance === 1 ? " gettone" : " gettoni");
       for (const target of root.querySelectorAll("[data-profile-balance]")) {
@@ -236,7 +247,7 @@ const OcarinaHeroProfile = (() => {
     };
   }
 
-  return { create, key, price, mergeSnapshots: (left, right) => join(normalize(left), normalize(right)) };
+  return { create, key, price, itemId, mergeSnapshots: (left, right) => join(normalize(left), normalize(right)) };
 })();
 
 if (typeof module === "object") module.exports = OcarinaHeroProfile;

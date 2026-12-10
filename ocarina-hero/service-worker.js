@@ -1,6 +1,6 @@
 "use strict";
 
-const release = "arazzo-19";
+const release = "palco-20";
 importScripts("guest-scores.js?v=" + release, "concert-scores.js?v=" + release, "instrument-looks.js?v=" + release);
 const root = new URL("./", self.location.href);
 const cachePrefix = "ocarina-hero-offline-";
@@ -40,6 +40,7 @@ const assets = new Set([
   "music-workshop.css?v=" + release,
   "gold-phrases.css?v=" + release,
   "arazzo.css?v=" + release,
+  "arazzo-bottega.css?v=" + release,
   "arazzo-gioco.css?v=" + release,
   "score-link.js?v=" + release,
   "score-qr.js?v=" + release,

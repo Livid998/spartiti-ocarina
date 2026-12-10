@@ -9,7 +9,7 @@
   const { mixedSong, accordionSong, accordionSourceId, legacyMixedId, legacyAccordionId, trials } = OcarinaHeroEnsemblePlay;
   const performanceEvents = OcarinaHeroPerformanceEvents;
   const $ = (id) => document.getElementById(id);
-  const screens = ["brani", "brano", "editor", "catalogo", "percorso", "diario", "ascolta", "suona", "bottega", "gioca"];
+  const screens = ["brani", "brano", "editor", "catalogo", "percorso", "profilo", "ascolta", "suona", "bottega", "gioca"];
   const release = document.querySelector('meta[name="ocarina-build"]');
   const build = Number(release.content);
   const catalogEntries = new Map(
@@ -273,6 +273,77 @@
     ].filter(Boolean);
     return profile.update({ records, legacy: [legacyRecords, reducedChartRecords], stages: courseProgress().stages,
       songIds: profileSongIds, instruments: Object.keys(trials).filter((family) => hasInstrument(family)), milestones });
+  }
+
+  function renderProfile() {
+    const rewards = courseRewards();
+    const collection = Object.entries(OcarinaHeroLooks).flatMap(([family, options]) =>
+      options.filter((look) => ownsLook(family, look, rewards)).map((look) => {
+        const row = document.createElement("li");
+        const art = document.createElement("img");
+        const copy = document.createElement("span");
+        const name = document.createElement("strong");
+        const detail = document.createElement("small");
+        const equipped = family === audio.timbre && look === equippedLooks[family];
+        row.toggleAttribute("data-equipped", equipped);
+        art.src = lookIcon(look);
+        art.alt = "";
+        art.width = art.height = 44;
+        art.draggable = false;
+        name.textContent = look.title;
+        detail.textContent = timbres[family].label + (equipped ? " · In uso" : "");
+        copy.append(name, detail);
+        row.append(art, copy);
+        return row;
+      }));
+    $("profile-collection").replaceChildren(...collection);
+
+    const progress = courseProgress().stages;
+    const goal = progress.findIndex(({ stage }) => stage.instrument && !hasInstrument(stage.instrument));
+    const link = $("profile-goal");
+    const { level, next } = profile.totals();
+    link.hidden = goal < 0 && level === 5;
+    if (goal < 0) {
+      write("profile-next", next);
+      link.onclick = () => { selectedCourseStage = undefined; };
+    } else {
+      const { stage, unlocked } = progress[goal];
+      const nextStop = unlocked ? goal : progress.slice(0, goal).findLastIndex((entry) => entry.unlocked);
+      const venue = progress[Math.max(0, nextStop)].stage.title;
+      const instrument = stage.instrument === "arpa" ? "l’arpa" : "la fisarmonica";
+      write("profile-next", unlocked
+        ? "Ottieni una stella nella prova «" + stage.title + "» per sbloccare " + instrument + "."
+        : "Completa «" + venue + "» per avvicinarti alla prova «" + stage.title + "».");
+      link.onclick = () => { selectedCourseStage = Math.max(0, nextStop); };
+    }
+
+    const best = new Map();
+    const scores = new Map(library.map((item) => [item.id, item]));
+    for (const [source, arrangement] of ensembles) scores.set(arrangement.id, scores.get(source));
+    for (const [source, legacyId] of legacyEnsembles) scores.set(legacyId, scores.get(source));
+    for (const [key, record] of [...legacyRecords, ...reducedChartRecords, ...records]) {
+      const item = scores.get(OcarinaHeroProfile.itemId(key));
+      if (item && record.score > 0 && betterRecord(record, best.get(item))) best.set(item, record);
+    }
+    const rows = [...best].sort(([, first], [, second]) =>
+      second.stars - first.stars || second.score - first.score).slice(0, 3).map(([item, record]) => {
+      const row = document.createElement("li");
+      const button = document.createElement("a");
+      const name = document.createElement("span");
+      const stars = document.createElement("strong");
+      const points = document.createElement("small");
+      button.href = "#brano";
+      button.addEventListener("click", () => selectSong(item));
+      name.textContent = item.title;
+      stars.textContent = starText(record.stars);
+      stars.setAttribute("aria-label", record.stars + " stelle su 3");
+      points.textContent = scoreText(record.score);
+      button.append(name, stars, points);
+      row.append(button);
+      return row;
+    });
+    $("profile-records").replaceChildren(...rows);
+    $("profile-records-empty").hidden = Boolean(rows.length);
   }
 
   function workshopMilestones() {
@@ -1429,6 +1500,7 @@
       requested = "brani";
       importLinkedScore(scoreLink);
     }
+    if (requested === "diario") requested = "profilo";
     const next = requested === "gioco" ? "gioca" : screens.includes(requested) ? requested : "brani";
     if (next === screen) return;
     workshop.close();
@@ -1457,7 +1529,7 @@
     document.body.dataset.screen = screen;
     const tab = screen === "gioca" && concertRun ? "percorso"
       : ["catalogo", "editor", "brano", "ascolta", "gioca"].includes(screen) ? "brani"
-        : screen === "bottega" ? "suona" : screen;
+        : screen;
     $("import-button").hidden = screen !== "brani" && screen !== "catalogo";
     for (const id of screens) $(id).hidden = id !== screen;
     for (const link of document.querySelectorAll(".navigation a")) {
@@ -1474,8 +1546,9 @@
       renderCourse();
       $("course-title").focus({ preventScroll: true });
     }
-    if (screen === "diario") {
+    if (screen === "profilo") {
       updateProfile();
+      renderProfile();
       $("diary-title").focus({ preventScroll: true });
     }
     if (screen === "suona") applyTimbre();
@@ -1791,6 +1864,42 @@
     frame = requestAnimationFrame(tick);
   }
 
+  function renderStrikeFeedback(run, time, last, rating, preview, count) {
+    const judgment = $("judgment");
+    const embroidery = $("game-embroidery");
+    const active = last && time - last.time < .5;
+    const [label = "", timing = ""] = active ? ratings[rating] ?? [] : [];
+    const displayedRating = active ? rating : "";
+    if (judgment.dataset.rating !== displayedRating) judgment.dataset.rating = displayedRating;
+    judgment.hidden = !label;
+    write("judgment-label", label);
+    write("judgment-timing", timing);
+
+    const succeeded = last?.rating === "perfect" || last?.rating === "good";
+    if (active && succeeded && last !== renderedJudgment) {
+      if (last.pads.some((lane) => lane < 3)) run.leftStitchAt = time;
+      if (last.pads.some((lane) => lane >= 3)) run.rightStitchAt = time;
+      const size = last.combo;
+      if (size === 10 || size === 25 || (size > 0 && size % 50 === 0)) run.milestoneAt = time;
+      if (!reducedMotion.matches) {
+        for (const animation of judgment.getAnimations()) animation.cancel();
+        judgment.animate([
+          { transform: "translateY(2px) scale(.96)" },
+          { transform: "translateY(0) scale(1.045)", offset: .36 },
+          { transform: "translateY(0) scale(1)" },
+        ], { duration: 155, easing: "ease-out" });
+      }
+    }
+
+    embroidery.toggleAttribute("data-left", Boolean(run && time - run.leftStitchAt < .16));
+    embroidery.toggleAttribute("data-right", Boolean(run && time - run.rightStitchAt < .16));
+    const combo = $("combo-display");
+    combo.hidden = !run?.round.combo || preview || Boolean(count);
+    combo.toggleAttribute("data-milestone", !combo.hidden && time - run.milestoneAt < .7);
+    $("beat-display").dataset.count = String(count);
+    write("beat-display", count ? "● ".repeat(count) + "○ ".repeat(run.beatsIn - count) : "");
+  }
+
   function render() {
     if (screen === "ascolta") {
       const run = session?.mode === "ascolta" ? session : null;
@@ -1816,21 +1925,7 @@
       const preview = run && isPreview(run, time);
       const prelude = run && time < 0 && time >= -run.beat * run.beatsIn;
       const count = prelude ? (run.beatsIn + 1 - Math.ceil(-time / run.beat)) : 0;
-      const active = last && time - last.time < .5;
-      const [judgment = "", timing = ""] = active ? ratings[rating] ?? [] : [];
-      $("judgment").dataset.rating = active ? rating : "";
-      $("judgment").hidden = !judgment;
-      write("judgment-label", judgment);
-      write("judgment-timing", timing);
-      $("combo-display").hidden = !run || preview || Boolean(count);
-      if (last !== renderedJudgment && ["perfect", "good"].includes(last?.rating)) {
-        const size = last.combo;
-        if (size === 10 || size === 25 || (size > 0 && size % 50 === 0)) run.milestoneAt = time;
-      }
-      $("combo-display").toggleAttribute("data-milestone",
-        Boolean(run && time - run.milestoneAt < .7 && round.combo > 0));
-      $("beat-display").dataset.count = String(count);
-      write("beat-display", count ? "● ".repeat(count) + "○ ".repeat(run.beatsIn - count) : "");
+      renderStrikeFeedback(run, time, last, rating, preview, count);
       const repeat = run?.previousCoverage != null && time < 0;
       $("guide-badge").hidden = !preview && !repeat && !run?.interlude;
       write("guide-badge", preview ? "Ascolta la frase" : repeat ? run.previousCoverage + "% note riuscite · Ripeti" : run?.interlude ?? "");
@@ -1938,12 +2033,12 @@
       if (id !== "results-instrument") art.alt = timbres[current].label + " · " + look.title;
     }
     for (const picker of document.querySelectorAll("[data-open-instruments]")) {
-      const current = picker.id === "open-instrument-gallery" ? freeFamily : family;
+      const showsEnsemble = ensembleChoice && picker.id !== "open-instrument-gallery" && picker.id !== "profile-instrument-picker";
+      const current = picker.id === "open-instrument-gallery" || picker.id === "profile-instrument-picker" ? freeFamily : family;
       const look = equippedLooks[current];
       picker.querySelector("[data-instrument-thumb]").src = lookIcon(look);
-      picker.querySelector("[data-instrument-name]").textContent = current === family && ensembleChoice && picker.id !== "open-instrument-gallery"
-        ? "Ensemble" : timbres[current].label;
-      picker.querySelector("[data-instrument-detail]").textContent = ensembleChoice && picker.id !== "open-instrument-gallery"
+      picker.querySelector("[data-instrument-name]").textContent = showsEnsemble ? "Ensemble" : timbres[current].label;
+      picker.querySelector("[data-instrument-detail]").textContent = showsEnsemble
         ? [...new Set(ensembleFamilies(performanceItem))].map((family) => timbres[family].label).join(" · ") : look.title;
     }
     $("free-pads").dataset.family = freeFamily;
@@ -1960,6 +2055,7 @@
       pad.setAttribute("aria-label", (bass ? "Basso " : "") + title + ", tasto " + freeLanes[lane].key);
     }
     if (screen === "suona") write("free-status", timbres[freeFamily].gesture);
+    if (screen === "profilo") renderProfile();
   }
 
   function activeLook(family, rewards = courseRewards()) {
@@ -2092,6 +2188,11 @@
     }
   }
 
+  function ownsLook(family, look, rewards = courseRewards()) {
+    return hasInstrument(family) && (!look.reward || rewards.has(look.id)) &&
+      (!profile.price(look.id) || profile.owns(look.id));
+  }
+
   function renderGallery(focus) {
     const dialog = $("instrument-gallery");
     const rewards = courseRewards();
@@ -2104,30 +2205,34 @@
     for (const button of dialog.querySelectorAll("[data-gallery-timbre]")) {
       button.setAttribute("aria-pressed", String(button.dataset.galleryTimbre === galleryFamily));
     }
-    const collection = OcarinaHeroLooks[galleryFamily].filter(({ id }) => !profile.price(id) || profile.owns(id));
+    const activeFamily = audio.timbre === galleryFamily || gallerySections.includes(galleryFamily);
+    const collection = OcarinaHeroLooks[galleryFamily].filter((look) => ownsLook(galleryFamily, look, rewards));
     const rows = collection.map((look) => {
-      const unlocked = familyAvailable && (!look.reward || rewards.has(look.id));
-      const active = familyAvailable && (audio.timbre === galleryFamily || gallerySections.includes(galleryFamily)) && look.id === selected.id;
+      const active = activeFamily && look.id === selected.id;
       const row = document.createElement("li");
       const button = document.createElement("button");
+      row.className = "gallery-row";
       button.type = "button";
       button.className = "gallery-look";
       button.dataset.look = look.id;
       button.setAttribute("aria-pressed", String(active));
-      button.disabled = !unlocked;
       const art = document.createElement("img");
       art.src = lookIcon(look);
       art.alt = "";
+      art.width = art.height = 50;
       art.draggable = false;
+      const copy = document.createElement("span");
+      copy.className = "gallery-look-copy";
       const title = document.createElement("strong");
       title.textContent = look.title;
-      button.append(art, title);
-      if (active || !unlocked || look.voice) {
-        const detail = document.createElement("small");
-        detail.textContent = [look.voice, active ? "In uso" : !unlocked && familyAvailable ? look.reward : ""]
-          .filter(Boolean).join(" · ");
-        button.append(detail);
+      copy.append(title);
+      if (active) {
+        const equipped = document.createElement("span");
+        equipped.className = "gallery-equipped";
+        equipped.textContent = "In uso";
+        copy.append(equipped);
       }
+      button.append(art, copy);
       button.addEventListener("click", () => {
         stopInstrumentPreview();
         if (!equipLook(galleryFamily, look)) return;
@@ -2138,7 +2243,12 @@
       preview.type = "button";
       preview.className = "button secondary gallery-preview";
       preview.setAttribute("aria-label", "Ascolta " + look.title);
-      preview.textContent = "Ascolta";
+      const play = document.createElement("img");
+      play.src = "assets/kit/pictograms/play.webp";
+      play.alt = "";
+      play.width = play.height = 15;
+      play.draggable = false;
+      preview.append(play, "Ascolta");
       preview.addEventListener("click", () => previewInstrument(galleryFamily, look));
       row.append(button, preview);
       return row;
@@ -2146,11 +2256,11 @@
     const list = $("gallery-looks");
     list.replaceChildren(...rows);
     if (focus) list.querySelector('[data-look="' + focus + '"]')?.focus({ preventScroll: true });
+    else list.parentElement.scrollTop = 0;
   }
 
   function equipLook(family, look) {
-    if (!hasInstrument(family) || (look.reward && !courseRewards().has(look.id)) ||
-        (profile.price(look.id) && !profile.owns(look.id))) return false;
+    if (!ownsLook(family, look)) return false;
     looks[family] = look.id;
     try { localStorage.setItem(looksKey, JSON.stringify(looks)); } catch {}
     changeTimbre(family);
@@ -2253,13 +2363,16 @@
         const hand = lane < 3 ? "sinistro" : "destro";
         button.setAttribute("aria-label", `Tasto ${lane + 1}, pollice ${hand}, scorciatoia ${key}`);
         button.style.setProperty("--receiver-offset", receiverOffsets[lane % 3]);
+        const face = document.createElement("span");
+        face.className = "pad-face";
+        face.setAttribute("aria-hidden", "true");
         const receiver = document.createElement("span");
         receiver.className = "pad-receiver";
         receiver.setAttribute("aria-hidden", "true");
         const shortcut = document.createElement("kbd");
         shortcut.setAttribute("aria-hidden", "true");
         shortcut.textContent = key;
-        button.append(receiver, shortcut);
+        button.append(face, receiver, shortcut);
         button.addEventListener("contextmenu", (event) => event.preventDefault());
       } else {
         const label = OcarinaMidi.noteName(pitch);
@@ -2281,6 +2394,11 @@
     });
     element.replaceChildren(...pads);
     const surface = mode === "gioca" ? $("gioca") : element;
+    if (mode === "gioca") {
+      for (const type of ["selectstart", "dragstart"]) {
+        surface.addEventListener(type, (event) => event.preventDefault());
+      }
+    }
     surface.addEventListener("pointerdown", (event) => {
       if (event.button !== 0 || mode !== screen) return;
       const { pointerId, clientX, clientY } = event;
@@ -2526,6 +2644,22 @@
     else pen.rect(x, y, width, height);
   }
 
+  function noteSeal(pen, x, y, width, height) {
+    const cut = Math.min(5, height * .32);
+    const right = x + width;
+    const bottom = y + height;
+    pen.beginPath();
+    pen.moveTo(x + cut, y);
+    pen.lineTo(right - cut, y);
+    pen.lineTo(right, y + cut);
+    pen.lineTo(right, bottom - cut);
+    pen.lineTo(right - cut, bottom);
+    pen.lineTo(x + cut, bottom);
+    pen.lineTo(x, bottom - cut);
+    pen.lineTo(x, y + cut);
+    pen.closePath();
+  }
+
   function drawListening(time, pitch) {
     const { pen, width, height } = listenField;
     pen.clearRect(0, 0, width, height);
@@ -2678,7 +2812,7 @@
           !linkedSlide(from, to, visibleSlideGap)) continue;
       const [left] = from.pads;
       const [right] = to.pads;
-      pen.strokeStyle = thumbColors[Math.floor(left / 3)] + "85";
+      pen.strokeStyle = run?.gold?.has(from) && run.gold.has(to) ? "#ffcb688f" : thumbColors[Math.floor(left / 3)] + "85";
       pen.lineWidth = 3;
       pen.beginPath();
       pen.moveTo(padBounds[left].x, Math.min(line - 3, line - (from.start - position) * travel - 5));
@@ -2699,15 +2833,16 @@
       const brickWidth = Math.min(padWidth * .82, 54);
       const center = head - brickHeight / 2;
       const pair = note.pads.length === 2;
-      const gold = run?.gold?.has(note);
-      const chip = pair || brickHeight < 16;
+      const gold = Boolean(run?.gold?.has(note));
+      const guide = note === guideNote;
+      const chip = pair || brickHeight < (gold ? 21 : 16);
       const labelX = note.pads.reduce((sum, lane) => sum + padBounds[lane].x, 0) / note.pads.length;
       const labelY = Math.max(8, Math.min(height - 8, center + (!chip && brickHeight >= 21 ? 3 : 0)));
       const name = OcarinaMidi.noteName(note.pitch).replace(/-?\d+$/, "");
       const labelWidth = Math.min(brickWidth, name.length * 6.7 + 7);
       const fits = head >= 10 && head <= height + 2 && !labels.some((label) =>
         Math.abs(label.x - labelX) < (label.width + labelWidth) / 2 + 2 && Math.abs(label.y - labelY) < 14);
-      if (fits) labels.push({ x: labelX, y: labelY, name, width: labelWidth, chip, gold, guide: note === guideNote });
+      if (fits) labels.push({ x: labelX, y: labelY, name, width: labelWidth, chip, gold, guide });
       if (pair) {
         const [left, right] = note.pads.map((lane) => padBounds[lane].x);
         pen.strokeStyle = gold ? "#ffe596" : "#f4dbaebc";
@@ -2722,31 +2857,57 @@
       }
       for (const lane of note.pads) {
         const { x } = padBounds[lane];
-        const tint = note.pulse ? "#efc477" : note.family === "arpa" ? "#c6b8eb" : thumbColors[Math.floor(lane / 3)];
+        const tint = guide ? "#c1e3ff" : note.pulse ? "#efc477" : note.family === "arpa" ? "#c6b8eb" :
+          lane < 3 ? thumbColors[0] : "#d5977b";
+        const top = head - brickHeight;
+        const left = x - brickWidth / 2;
         if (note.hold && tail < center) {
+          const ribbon = gold ? "#ffcc67" : tint;
           const gradient = pen.createLinearGradient(0, tail, 0, center);
-          gradient.addColorStop(0, tint + "24");
-          gradient.addColorStop(1, tint + "cc");
-          rounded(pen, x - brickWidth * .22, tail, brickWidth * .44, center - tail + 1, 5);
+          gradient.addColorStop(0, ribbon + "2c");
+          gradient.addColorStop(1, ribbon + "d6");
+          const trailWidth = brickWidth * (gold ? .52 : .44);
+          rounded(pen, x - trailWidth / 2, tail, trailWidth, center - tail + 1, 5);
           pen.fillStyle = gradient;
           pen.fill();
-        }
-        rounded(pen, x - brickWidth / 2, head - brickHeight, brickWidth, brickHeight, 5);
-        pen.fillStyle = note === guideNote ? "#c1e3ff" : gold ? "#f8d482" : tint;
-        pen.fill();
-        pen.strokeStyle = gold ? "#ffe290" : "#fff4d4a0";
-        if (gold) pen.lineWidth = 2.5;
-        pen.stroke();
-        if (gold) {
-          pen.lineWidth = 1;
-          if (brickHeight > 8) {
-            pen.strokeStyle = "#342c20bc";
-            rounded(pen, x - brickWidth / 2 + 3, head - brickHeight + 3, brickWidth - 6, brickHeight - 6, 3);
-            pen.stroke();
+          if (gold) {
+            pen.fillStyle = "#fff3c07d";
+            pen.fillRect(x - 1, tail + 2, 2, Math.max(0, center - tail - 1));
           }
         }
+        const face = pen.createLinearGradient(0, top, 0, head);
+        face.addColorStop(0, gold ? "#fff2bc" : "#f8eaca");
+        face.addColorStop(.38, gold ? "#ffd473" : tint);
+        face.addColorStop(.83, gold ? "#f3b84e" : tint);
+        face.addColorStop(1, gold ? "#b36b25" : "#877b68");
+        if (gold) noteSeal(pen, left, top, brickWidth, brickHeight);
+        else rounded(pen, left, top, brickWidth, brickHeight, 5);
+        pen.fillStyle = face;
+        pen.fill();
+        pen.strokeStyle = guide ? "#ebf9ff" : gold ? "#fff0a5" : "#ffffe6b0";
+        pen.lineWidth = gold ? 1.65 : 1;
+        pen.stroke();
+        pen.lineWidth = 1;
         const labelOnBrick = fits && !chip;
-        if (brickHeight >= 8 && (!labelOnBrick || brickHeight >= 21)) {
+        if (gold) {
+          if (brickHeight >= 12) {
+            pen.strokeStyle = "#8c5228b0";
+            noteSeal(pen, left + 2.5, top + 2.5, brickWidth - 5, brickHeight - 5);
+            pen.stroke();
+          }
+          const diamondY = labelOnBrick ? top + 5.5 : center;
+          const diamond = Math.min(labelOnBrick ? 2.8 : 5, brickHeight * .3);
+          pen.beginPath();
+          pen.moveTo(x, diamondY - diamond);
+          pen.lineTo(x + diamond * 1.25, diamondY);
+          pen.lineTo(x, diamondY + diamond);
+          pen.lineTo(x - diamond * 1.25, diamondY);
+          pen.closePath();
+          pen.fillStyle = "#fff8d8";
+          pen.fill();
+          pen.strokeStyle = "#865023";
+          pen.stroke();
+        } else if (brickHeight >= 8 && (!labelOnBrick || brickHeight >= 21)) {
           const inset = x + receiverOffsets[lane % 3] * brickWidth * .25;
           const insetWidth = Math.min(14, brickWidth * .28);
           const insetHeight = labelOnBrick ? 2 : Math.min(4, brickHeight * .33);
@@ -2763,7 +2924,7 @@
     for (const label of labels) {
       if (label.chip) {
         rounded(pen, label.x - label.width / 2, label.y - 7, label.width, 14, 4);
-        pen.fillStyle = "#20343f";
+        pen.fillStyle = label.gold ? "#432f20" : "#20343f";
         pen.fill();
         pen.strokeStyle = label.guide ? "#c1e3ff" : label.gold ? "#ffe290" : "#f4dbaebc";
         pen.stroke();

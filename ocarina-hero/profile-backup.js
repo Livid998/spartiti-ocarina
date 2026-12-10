@@ -31,7 +31,7 @@ const OcarinaHeroBackup = (() => {
       if (className) element.className = className;
       return element;
     };
-    const heading = make("h2", "Copia del Diario");
+    const heading = make("h2", "Copia del profilo");
     const detail = make("p", "Porta con te progressi, strumenti e spartiti usando un file.", "meta");
     const actions = make("div", "", "actions diary-backup-actions");
     const exportButton = make("button", "Scarica copia", "button secondary");

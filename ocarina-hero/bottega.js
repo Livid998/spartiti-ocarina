@@ -89,7 +89,8 @@ const OcarinaHeroShop = (() => {
       element("shop-balance-unit").textContent = state.balance === 1 ? "gettone" : "gettoni";
       element("shop-item-title").textContent = look.title;
       element("shop-item-voice").textContent = look.voice;
-      const source = "assets/shop/objects/" + look.id + ".webp";
+      const directory = look.scene ? "assets/kit/variants/" : "assets/shop/objects/";
+      const source = directory + look.id + ".webp";
       if (art.getAttribute("src") !== source) art.src = source;
       element("shop-price-icon").hidden = mode !== "offer";
       element("shop-action-label").textContent = purchasing && mode === "offer" ? "Acquisto in corso…" : {
@@ -105,7 +106,9 @@ const OcarinaHeroShop = (() => {
       const options = looks[family].map((option) => [option, describe(family, option)]);
       element("shop-owned-count").textContent = options.filter(([, entry]) => entry.owned && entry.unlocked).length + " su " + options.length + " in collezione";
       const focus = document.activeElement?.dataset.shopVariant;
+      const scroll = list.scrollLeft;
       list.replaceChildren(...options.map(([option, entry]) => choice(option, entry)));
+      list.scrollLeft = scroll;
       if (focus) list.querySelector('[data-shop-variant="' + focus + '"]')?.focus({ preventScroll: true });
     }
 
@@ -117,7 +120,7 @@ const OcarinaHeroShop = (() => {
         for (const release of releases) release();
       }
       element("shop-audition").setAttribute("aria-pressed", "false");
-      element("shop-audition-label").textContent = "Ascolta la frase";
+      element("shop-audition-label").textContent = "Ascolta";
       element("shop-audition-icon").src = "assets/kit/pictograms/play.webp";
       element("shop-phrase").hidden = true;
       for (const marker of markers) marker.className = "";
@@ -146,11 +149,13 @@ const OcarinaHeroShop = (() => {
     function select(nextFamily, nextLook) {
       clearAudition();
       clearPlaying();
+      const changingFamily = nextFamily !== family;
       family = nextFamily;
       look = nextLook || selections.get(family) || looks[family].find((candidate) => describe(family, candidate).equipped) || looks[family][0];
       selections.set(family, look);
       message();
       refresh();
+      if (changingFamily) list.scrollLeft = 0;
     }
 
     function setKeyboard(open) {
@@ -169,7 +174,7 @@ const OcarinaHeroShop = (() => {
       const current = { timers: [], releases: [] };
       audition = current;
       element("shop-audition").setAttribute("aria-pressed", "true");
-      element("shop-audition-label").textContent = "Ferma la frase";
+      element("shop-audition-label").textContent = "Ferma";
       element("shop-audition-icon").src = "assets/icons/stop.png";
       element("shop-phrase").hidden = false;
       try {

@@ -1,0 +1,152 @@
+/* Keep the picker heading and footer accessible while its collection scrolls. */
+#instrument-gallery {
+  --gallery-top: max(10px, env(safe-area-inset-top));
+  --gallery-right: max(10px, env(safe-area-inset-right));
+  --gallery-bottom: max(10px, env(safe-area-inset-bottom));
+  --gallery-left: max(10px, env(safe-area-inset-left));
+  position: fixed;
+  inset: var(--gallery-top) var(--gallery-right) var(--gallery-bottom) var(--gallery-left);
+  width: min(100% - var(--gallery-left) - var(--gallery-right), 480px);
+  max-width: none;
+  max-height: calc(100dvh - var(--gallery-top) - var(--gallery-bottom));
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+}
+
+#instrument-gallery[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+#instrument-gallery img { flex: none; max-width: 100%; max-height: none; margin: 0; object-fit: contain; image-rendering: auto; }
+.gallery-heading { padding: 7px 12px 6px; border-bottom: 1px solid var(--seam); }
+.gallery-heading h2 { font: 720 clamp(1.6rem, 6vw, 2rem)/1.1 var(--display); }
+.gallery-heading form { margin: 0; }
+.gallery-heading .gallery-close { width: 44px; height: 44px; min-height: 44px; }
+#instrument-gallery .gallery-close img { width: 18px; height: 18px; }
+
+.gallery-body { min-height: 0; padding: 8px 11px 10px; overflow: auto; overscroll-behavior: contain; }
+.gallery-families, .bottega-families { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.gallery-families { margin: 0 0 8px; }
+.gallery-families .button, .bottega-families button {
+  display: grid;
+  grid-template-rows: 25px auto;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 54px;
+  padding: 4px 2px;
+  font-size: clamp(.73rem, 3.2vw, .87rem);
+  line-height: 1.12;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+#instrument-gallery .gallery-families img, .bottega-families img { width: 27px; height: 25px; }
+#gallery-family-status { margin: 8px 3px 4px; padding: 6px 0; line-height: 1.35; }
+.gallery-looks { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 0; }
+.gallery-looks li.gallery-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+#instrument-gallery .gallery-look {
+  grid-template-columns: 48px minmax(0, 1fr);
+  grid-template-rows: auto;
+  justify-items: start;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 3px 7px;
+  text-align: start;
+}
+
+#instrument-gallery .gallery-look img { width: 48px; height: 46px; }
+.gallery-look-copy { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.gallery-look-copy strong { font: 720 1rem/1.1 var(--display); }
+.gallery-equipped { color: #cce5cb; font-size: .73rem; font-weight: 700; }
+.gallery-looks .gallery-preview { width: auto; min-width: 76px; min-height: 44px; padding: 3px 6px; font-size: .76rem; }
+#instrument-gallery .gallery-preview img { width: 13px; height: 13px; }
+
+.gallery-footer { padding: 3px 12px; border-top: 1px solid var(--seam); }
+.gallery-shop-link { display: inline-flex; min-height: 44px; align-items: center; gap: 7px; color: var(--gold); font-size: .85rem; }
+#instrument-gallery .gallery-shop-link img { width: 21px; height: 21px; }
+
+/* Keep the selected instrument visible above the control and variant trays on mobile. */
+.bottega-heading { margin-bottom: 9px; }
+.bottega-heading h1 { margin: 0; }
+.bottega-balance { flex: none; gap: 4px; padding: 3px 8px 3px 5px; background: var(--woven-warm); }
+.bottega-balance img { width: 24px; height: 24px; object-fit: contain; }
+.bottega-families { max-width: 590px; margin-bottom: 9px; }
+.bottega-layout { gap: clamp(12px, 3vw, 24px); }
+.bottega-display { gap: 7px; }
+
+.bottega-showcase {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  gap: 5px;
+  min-height: 0;
+  height: auto;
+  max-height: none;
+  padding: clamp(9px, 2.7vw, 16px);
+  background: radial-gradient(ellipse at 34% 50%, #423e2685, #101b20bb 85%), url("assets/kit/scene/bottega.webp") center / cover, #23322d;
+}
+
+.bottega-showcase::after { inset: 0; background: linear-gradient(90deg, transparent 26%, #0e1a20c7 62%, #0e1a20ed); }
+.bottega-art { position: relative; inset: auto; width: 100%; height: clamp(129px, 40vw, 245px); }
+.bottega-item-copy { min-width: 0; }
+.bottega-item-copy h2 { font: 740 clamp(1.4rem, 4.9vw, 2.5rem)/1.03 var(--display); }
+.bottega-item-copy p { margin-block: 4px 0; font-size: clamp(.78rem, 2.8vw, .95rem); }
+
+.bottega-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.bottega-actions .button { min-width: 0; min-height: 44px; padding: 4px 6px; gap: 5px; font-size: clamp(.78rem, 2.9vw, .91rem); }
+.bottega-actions .button img, .bottega-actions #shop-price-icon { width: 19px; height: 19px; }
+.bottega-actions:has(#shop-course[hidden]) #shop-try { grid-column: auto; }
+.bottega-actions:has(#shop-course[hidden]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.bottega-actions #shop-action span { min-width: 0; overflow-wrap: anywhere; }
+.bottega-actions .button img { flex: none; margin: 0; }
+.bottega-requirement { padding: 5px 8px; border: 1px solid var(--seam); border-radius: 6px; background: #232e2e; }
+#shop-message:empty { display: none; }
+
+.bottega-catalogue-title { gap: 5px; margin-bottom: 5px; padding-bottom: 5px; }
+.bottega-catalogue-title h2 { font-size: clamp(1.35rem, 5vw, 1.8rem); }
+.bottega-list { gap: 6px; }
+.bottega-choice {
+  grid-template-rows: 47px auto auto;
+  align-content: start;
+  min-height: 94px;
+  padding: 4px 4px 6px;
+}
+.bottega-choice > img { width: 52px; height: 47px; }
+.bottega-choice small { overflow-wrap: anywhere; }
+
+@media (min-width: 390px) {
+  .gallery-families .button, .bottega-families button { display: flex; justify-content: center; align-items: center; min-height: 44px; gap: 5px; }
+}
+
+@media (max-width: 599px) {
+  .bottega-list {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: min(106px, 31%);
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-color: #b8935d #203032;
+    scrollbar-width: thin;
+  }
+  .bottega-list li { scroll-snap-align: start; }
+}
+
+@media (min-width: 600px) and (max-width: 790px) {
+  .bottega-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-height: 460px) and (orientation: landscape) {
+  .bottega-art { height: clamp(109px, 38dvh, 166px); }
+}

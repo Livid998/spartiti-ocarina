@@ -363,6 +363,91 @@ body { background: radial-gradient(ellipse at 50% 0, #263c43, #0b151d 70%); }
 
 .diary-stats > div { background: var(--woven-panel); border-radius: 6px; }
 .diary-stats dd { font-size: clamp(1.33rem, 5vw, 1.78rem); }
+
+.profile-screen .diary-rank-card { justify-items: stretch; gap: 12px; }
+.profile-screen .diary-rank h2 { font-size: clamp(1.75rem, 8.5vw, 2.65rem); }
+.profile-screen .diary-name { width: 100%; }
+.profile-experience {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 5px;
+  color: #ffe2aa;
+}
+.profile-experience small { flex: none; font-size: .73rem; font-variant-numeric: tabular-nums; }
+.profile-experience progress {
+  width: min(100%, 220px);
+  min-width: 0;
+  height: 7px;
+  border: 0;
+  border-radius: 5px;
+  appearance: none;
+  background: #281e17;
+  accent-color: var(--gold);
+}
+.profile-experience progress::-webkit-progress-bar { border-radius: 5px; background: #281e17; }
+.profile-experience progress::-webkit-progress-value { border-radius: 5px; background: var(--gold); }
+.profile-experience progress::-moz-progress-bar { border-radius: 5px; background: var(--gold); }
+
+.profile-loadout { display: grid; min-width: 0; gap: 7px; margin-block: 8px; }
+.profile-instrument-picker, .profile-next, .profile-section, .profile-screen .diary-milestones {
+  border: 1px solid var(--seam);
+  border-radius: 7px;
+  background: var(--woven-panel);
+}
+.profile-instrument-picker {
+  display: grid;
+  grid-template-columns: clamp(43px, 16vw, 72px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  padding: 8px;
+  min-height: 65px;
+  color: var(--paper);
+  text-align: start;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+.profile-instrument-picker:focus-visible { outline: 2px solid #ffe2a6; outline-offset: -3px; }
+.profile-instrument-picker img { width: 100%; height: auto; object-fit: contain; }
+.profile-instrument-copy { display: grid; gap: 2px; min-width: 0; }
+.profile-instrument-copy small, .profile-instrument-copy > span { color: var(--muted); font-size: .74rem; }
+.profile-instrument-copy strong { font: 690 1.22rem/1.05 var(--display); overflow-wrap: anywhere; }
+.profile-change { padding: 7px 8px; border: 1px solid #c8a265; border-radius: 4px; color: var(--gold); font-size: .75rem; }
+.profile-next { display: grid; align-content: center; gap: 4px; padding: 10px 12px; }
+.profile-next strong { color: var(--gold); font: 690 1.12rem/1.05 var(--display); }
+.profile-next a { display: inline-flex; align-items: center; justify-self: start; min-height: 38px; color: var(--paper); font-size: .8rem; }
+
+.profile-section, .profile-screen .diary-milestones { margin-bottom: 8px; padding: 10px; }
+.profile-section h2 { margin: 0 0 7px; font: 690 1.45rem/1 var(--display); }
+.profile-collection, .profile-records { padding: 0; margin: 0; list-style: none; }
+.profile-collection { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr)); gap: 5px; }
+.profile-collection li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px;
+  min-width: 0;
+  border: 1px solid var(--seam);
+  border-radius: 4px;
+}
+.profile-collection li[data-equipped] { border-color: #d7b777; background: var(--woven-warm); }
+.profile-collection img { flex: 0 0 36px; width: 36px; height: 36px; object-fit: contain; }
+.profile-collection li > span { display: grid; gap: 1px; min-width: 0; }
+.profile-collection strong { font: 690 1rem/1 var(--display); overflow-wrap: anywhere; }
+.profile-collection small, .profile-records small { color: var(--muted); font-size: .73rem; }
+.profile-records a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  gap: 1px 5px;
+  padding: 6px 0;
+  min-height: 44px;
+  border-top: 1px solid var(--seam);
+  color: var(--paper);
+  text-decoration: none;
+}
+.profile-records strong { color: var(--gold); }
+.profile-records small { grid-column: 1 / -1; }
 .wallet-icon, .button .wallet-icon, .sheet .wallet-icon {
   display: inline-block;
   width: 1.38em;
@@ -491,7 +576,7 @@ body { background: radial-gradient(ellipse at 50% 0, #263c43, #0b151d 70%); }
   border-color: #fff0ba;
 }
 
-:is(.button, .icon-button, .tabs a, .instrument-picker, .gallery-look, .bottega-choice, .bottega-families button):focus-visible {
+:is(.button, .icon-button, .tabs a, .instrument-picker, .gallery-look, .bottega-choice, .bottega-families button, .profile-records a):focus-visible {
   outline: 2px solid #ffe2a6;
   outline-offset: -3px;
 }
@@ -507,6 +592,11 @@ body { background: radial-gradient(ellipse at 50% 0, #263c43, #0b151d 70%); }
 
 @media (max-width: 350px) {
   .library-spotlight { margin-inline: -10px; }
+}
+
+@media (min-width: 470px) {
+  .profile-screen .diary-rank-card, .profile-loadout { grid-template-columns: 1fr 1fr; }
+  .profile-screen .diary-name { align-self: center; }
 }
 
 @media (min-width: 601px), (max-height: 535px) and (orientation: landscape) {

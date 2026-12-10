@@ -5,43 +5,44 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Suona l’ocarina e segui le note a tempo.">
   <meta name="theme-color" content="#101b25">
-  <meta name="ocarina-build" content="19" data-version="arazzo-19">
+  <meta name="ocarina-build" content="20" data-version="palco-20">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Ocarina Hero</title>
-  <link rel="manifest" href="app.webmanifest?v=arazzo-19">
+  <link rel="manifest" href="app.webmanifest?v=palco-20">
   <link rel="apple-touch-icon" href="assets/kit/brand/launcher-180.png">
   <link rel="icon" href="assets/kit/brand/launcher-192.png">
-  <link rel="stylesheet" href="style.css?v=arazzo-19">
-  <link rel="stylesheet" href="music-workshop.css?v=arazzo-19">
-  <link rel="stylesheet" href="gold-phrases.css?v=arazzo-19">
-  <link rel="stylesheet" href="arazzo.css?v=arazzo-19">
-  <link rel="stylesheet" href="arazzo-gioco.css?v=arazzo-19">
-  <script src="../midi.js?v=arazzo-19" defer></script>
-  <script src="base-scores.js?v=arazzo-19" defer></script>
-  <script src="repertoire.js?v=arazzo-19" defer></script>
-  <script src="guest-scores.js?v=arazzo-19" defer></script>
-  <script src="concert-scores.js?v=arazzo-19" defer></script>
-  <script src="music.js?v=arazzo-19" defer></script>
-  <script src="ensemble-scores.js?v=arazzo-19" defer></script>
-  <script src="ensemble-play.js?v=arazzo-19" defer></script>
-  <script src="harmonic-scores.js?v=arazzo-19" defer></script>
-  <script src="accompaniment.js?v=arazzo-19" defer></script>
-  <script src="instrument.js?v=arazzo-19" defer></script>
-  <script src="instrument-looks.js?v=arazzo-19" defer></script>
-  <script src="editor.js?v=arazzo-19" defer></script>
-  <script src="score-link.js?v=arazzo-19" defer></script>
+  <link rel="stylesheet" href="style.css?v=palco-20">
+  <link rel="stylesheet" href="music-workshop.css?v=palco-20">
+  <link rel="stylesheet" href="gold-phrases.css?v=palco-20">
+  <link rel="stylesheet" href="arazzo.css?v=palco-20">
+  <link rel="stylesheet" href="arazzo-bottega.css?v=palco-20">
+  <link rel="stylesheet" href="arazzo-gioco.css?v=palco-20">
+  <script src="../midi.js?v=palco-20" defer></script>
+  <script src="base-scores.js?v=palco-20" defer></script>
+  <script src="repertoire.js?v=palco-20" defer></script>
+  <script src="guest-scores.js?v=palco-20" defer></script>
+  <script src="concert-scores.js?v=palco-20" defer></script>
+  <script src="music.js?v=palco-20" defer></script>
+  <script src="ensemble-scores.js?v=palco-20" defer></script>
+  <script src="ensemble-play.js?v=palco-20" defer></script>
+  <script src="harmonic-scores.js?v=palco-20" defer></script>
+  <script src="accompaniment.js?v=palco-20" defer></script>
+  <script src="instrument.js?v=palco-20" defer></script>
+  <script src="instrument-looks.js?v=palco-20" defer></script>
+  <script src="editor.js?v=palco-20" defer></script>
+  <script src="score-link.js?v=palco-20" defer></script>
   <script src="vendor/qrcode-generator.js?v=2.0.4" defer></script>
   <script src="vendor/jsQR.js?v=1.4.0" defer></script>
-  <script src="score-qr.js?v=arazzo-19" defer></script>
-  <script src="performance-events.js?v=arazzo-19" defer></script>
-  <script src="player-profile.js?v=arazzo-19" defer></script>
-  <script src="profile-backup.js?v=arazzo-19" defer></script>
-  <script src="profile-transfer.js?v=arazzo-19" defer></script>
-  <script src="music-workshop.js?v=arazzo-19" defer></script>
-  <script src="gold-phrases.js?v=arazzo-19" defer></script>
-  <script src="bottega.js?v=arazzo-19" defer></script>
-  <script src="game.js?v=arazzo-19" defer></script>
+  <script src="score-qr.js?v=palco-20" defer></script>
+  <script src="performance-events.js?v=palco-20" defer></script>
+  <script src="player-profile.js?v=palco-20" defer></script>
+  <script src="profile-backup.js?v=palco-20" defer></script>
+  <script src="profile-transfer.js?v=palco-20" defer></script>
+  <script src="music-workshop.js?v=palco-20" defer></script>
+  <script src="gold-phrases.js?v=palco-20" defer></script>
+  <script src="bottega.js?v=palco-20" defer></script>
+  <script src="game.js?v=palco-20" defer></script>
 </head>
 <body data-screen="brani">
   <div class="app-shell">
@@ -167,21 +168,39 @@
         </section>
       </section>
 
-      <section id="diario" class="screen diary-screen" aria-labelledby="diary-title" hidden>
+      <section id="profilo" class="screen diary-screen profile-screen" aria-labelledby="diary-title" hidden>
         <div class="diary-heading">
-          <h1 id="diary-title" tabindex="-1">Diario</h1>
-          <a id="open-bottega" class="button secondary" href="#bottega"><img src="assets/kit/pictograms/shop.webp" alt="" draggable="false"> Bottega</a>
+          <h1 id="diary-title" tabindex="-1">Profilo</h1>
         </div>
         <div class="diary-rank-card">
           <div class="diary-rank">
-            <p class="eyebrow">Grado <span id="profile-level">1</span></p>
+            <p class="eyebrow">Livello <span id="profile-level">1</span></p>
             <h2 id="profile-rank">Apprendista</h2>
-            <p id="profile-next" class="meta">Completa il Bosco per diventare Musicista.</p>
+            <div class="profile-experience">
+              <progress id="profile-xp" value="0" max="250" aria-label="Esperienza verso il prossimo livello"></progress>
+              <small id="profile-xp-label">0 / 250 PE</small>
+            </div>
           </div>
           <label class="diary-name">
-            <span>Nome nel Diario</span>
+            <span>Nome del musicista</span>
             <input id="profile-name" type="text" maxlength="28" autocomplete="nickname" placeholder="Musicista">
           </label>
+        </div>
+        <div class="profile-loadout">
+          <button id="profile-instrument-picker" class="profile-instrument-picker" type="button" data-open-instruments aria-haspopup="dialog" aria-controls="instrument-gallery">
+            <img data-instrument-thumb src="assets/kit/variants/rame.webp" width="72" height="72" alt="" draggable="false">
+            <span class="profile-instrument-copy">
+              <small>Strumento equipaggiato</small>
+              <strong data-instrument-detail>Rame</strong>
+              <span data-instrument-name>Ocarina</span>
+            </span>
+            <span class="profile-change">Cambia</span>
+          </button>
+          <div class="profile-next">
+            <strong>Prossimo traguardo</strong>
+            <p id="profile-next" class="meta">Completa il Bosco per diventare Musicista.</p>
+            <a id="profile-goal" href="#percorso">Apri il Percorso</a>
+          </div>
         </div>
         <dl class="diary-stats">
           <div><dt>Brani completati</dt><dd id="profile-songs">0</dd></div>
@@ -189,6 +208,15 @@
           <div><dt>Scene completate</dt><dd id="profile-scenes">0</dd></div>
           <div><dt><img class="wallet-icon" src="assets/kit/feedback/gettone.webp" width="20" height="20" alt="" draggable="false"> Gettoni</dt><dd id="profile-coins">0</dd><small id="profile-earned">0 guadagnati</small></div>
         </dl>
+        <section class="profile-section" aria-labelledby="profile-collection-title">
+          <h2 id="profile-collection-title">Collezione</h2>
+          <ul id="profile-collection" class="profile-collection"></ul>
+        </section>
+        <section class="profile-section" aria-labelledby="profile-records-title">
+          <h2 id="profile-records-title">Migliori record</h2>
+          <p id="profile-records-empty" class="meta">I tuoi record compariranno dopo la prima partita a punti.</p>
+          <ul id="profile-records" class="profile-records"></ul>
+        </section>
         <section class="diary-milestones" aria-labelledby="diary-milestones-title">
           <h2 id="diary-milestones-title">Traguardi</h2>
           <ul id="profile-milestones"></ul>
@@ -200,7 +228,7 @@
         <div class="bottega-heading">
           <h1 id="bottega-title" tabindex="-1">Bottega</h1>
           <div class="bottega-balance">
-            <img src="assets/kit/feedback/gettone.webp" alt="" width="31" height="31" draggable="false">
+            <img src="assets/kit/feedback/gettone.webp" alt="" width="24" height="24" draggable="false">
             <output id="shop-balance">0</output><span id="shop-balance-unit">gettoni</span>
           </div>
         </div>
@@ -219,11 +247,11 @@
               </div>
             </div>
             <div class="bottega-actions">
-              <button id="shop-audition" class="button secondary" type="button" aria-pressed="false">
-                <img id="shop-audition-icon" class="light-icon" src="assets/kit/pictograms/play.webp" alt="" draggable="false"><span id="shop-audition-label">Ascolta la frase</span>
-              </button>
               <button id="shop-action" class="button primary" type="button">
                 <img id="shop-price-icon" src="assets/kit/feedback/gettone.webp" alt="" draggable="false"><span id="shop-action-label">Equipaggia</span>
+              </button>
+              <button id="shop-audition" class="button secondary" type="button" aria-pressed="false">
+                <img id="shop-audition-icon" class="light-icon" src="assets/kit/pictograms/play.webp" alt="" draggable="false"><span id="shop-audition-label">Ascolta</span>
               </button>
               <button id="shop-try" class="button secondary" type="button" aria-controls="shop-keyboard" aria-expanded="false">
                 <img src="assets/kit/pictograms/notes.webp" alt="" draggable="false"><span>Prova sui tasti</span>
@@ -246,7 +274,7 @@
           </section>
           <section class="bottega-catalogue" aria-labelledby="shop-catalogue-title">
             <div class="bottega-catalogue-title">
-              <h2 id="shop-catalogue-title">Vesti</h2>
+              <h2 id="shop-catalogue-title">Varianti</h2>
               <p id="shop-owned-count"></p>
             </div>
             <ul id="shop-list" class="bottega-list"></ul>
@@ -524,7 +552,6 @@
                 <small data-instrument-detail>Rame</small>
               </span>
             </button>
-            <a id="open-bottega-free" class="button secondary" href="#bottega"><img src="assets/kit/pictograms/shop.webp" alt="" draggable="false"> Bottega</a>
           </div>
         </div>
         <div class="instrument-scene free-art">
@@ -580,7 +607,7 @@
           </div>
           <div class="game-conductor">
             <div class="game-combo-slot" aria-hidden="true">
-              <div id="combo-display" class="combo-display" hidden><span>Serie</span><strong id="combo">×0</strong></div>
+              <div id="combo-display" class="combo-display" hidden><strong id="combo">×0</strong></div>
             </div>
             <div class="game-feedback" aria-hidden="true">
               <div id="judgment" class="judgment" hidden>
@@ -707,6 +734,9 @@
         </div>
         <div class="game-floor">
           <div id="pads" class="pads game-pads" aria-label="Sei tasti, tre per pollice"></div>
+          <div id="game-embroidery" class="game-embroidery" aria-hidden="true">
+            <img src="assets/kit/feedback/gold.webp" width="32" height="32" alt="" draggable="false">
+          </div>
           <div class="game-caption">
             <p id="game-status" class="notice" role="status"></p>
             <p class="rotation">Gira il telefono per allargare le corsie.</p>
@@ -719,7 +749,8 @@
       <a href="#brani" aria-current="page"><img src="assets/kit/pictograms/book.webp" alt="" draggable="false"><span>Brani</span></a>
       <a href="#percorso"><img src="assets/kit/locations/mondo.webp" alt="" draggable="false"><span>Percorso</span></a>
       <a href="#suona"><img src="assets/kit/instruments/ocarina.webp" alt="" draggable="false"><span>Suona</span></a>
-      <a href="#diario"><img src="assets/kit/pictograms/diario.webp" alt="" draggable="false"><span>Diario</span></a>
+      <a href="#bottega"><img src="assets/kit/pictograms/shop.webp" alt="" draggable="false"><span>Bottega</span></a>
+      <a href="#profilo"><img src="assets/kit/feedback/medal.webp" alt="" draggable="false"><span>Profilo</span></a>
     </nav>
   </div>
   <template id="arrangement-options">
@@ -742,20 +773,19 @@
   <dialog id="instrument-gallery" class="sheet instrument-gallery" aria-labelledby="gallery-title">
     <div class="gallery-heading">
       <h2 id="gallery-title">Collezione</h2>
-      <form method="dialog"><button class="button secondary" autofocus>Chiudi</button></form>
+      <form method="dialog"><button class="icon-button secondary gallery-close" aria-label="Chiudi la Collezione" type="submit" autofocus><img src="assets/kit/pictograms/close.webp" alt="" width="18" height="18" draggable="false"></button></form>
     </div>
-    <div class="gallery-mode">
-      <a class="button secondary" href="#bottega"><img src="assets/kit/pictograms/shop.webp" alt="" draggable="false"> Bottega</a>
-      <span class="gallery-wallet"><img class="wallet-icon" src="assets/kit/feedback/gettone.webp" width="20" height="20" alt="" draggable="false"><output id="gallery-balance" data-profile-balance aria-label="Gettoni disponibili">0 gettoni</output></span>
+    <div class="gallery-body">
+      <div class="gallery-families" role="group" aria-label="Famiglia di strumenti">
+        <button class="button secondary" type="button" data-gallery-timbre="ocarina" aria-pressed="true"><img src="assets/kit/instruments/ocarina.webp" alt="" width="25" height="25" draggable="false"><span>Ocarine</span></button>
+        <button class="button secondary" type="button" data-gallery-timbre="arpa" aria-pressed="false"><img src="assets/kit/instruments/arpa.webp" alt="" width="25" height="25" draggable="false"><span>Arpe</span></button>
+        <button class="button secondary" type="button" data-gallery-timbre="fisarmonica" aria-pressed="false"><img src="assets/kit/instruments/fisarmonica.webp" alt="" width="25" height="25" draggable="false"><span>Fisarmoniche</span></button>
+      </div>
+      <p id="gallery-family-status" class="meta" hidden></p>
+      <ul id="gallery-looks" class="gallery-looks"></ul>
     </div>
-    <div class="gallery-families" role="group" aria-label="Famiglia di strumenti">
-      <button class="button secondary" type="button" data-gallery-timbre="ocarina" aria-pressed="true"><img src="assets/kit/instruments/ocarina.webp" alt="" draggable="false"> Ocarine</button>
-      <button class="button secondary" type="button" data-gallery-timbre="arpa" aria-pressed="false"><img src="assets/kit/instruments/arpa.webp" alt="" draggable="false"> Arpe</button>
-      <button class="button secondary" type="button" data-gallery-timbre="fisarmonica" aria-pressed="false"><img src="assets/kit/instruments/fisarmonica.webp" alt="" draggable="false"> Fisarmoniche</button>
-    </div>
-    <p id="gallery-family-status" class="meta" hidden></p>
+    <footer class="gallery-footer"><a class="gallery-shop-link" href="#bottega"><img src="assets/kit/pictograms/shop.webp" alt="" width="22" height="22" draggable="false"> Vai alla Bottega</a></footer>
     <p id="gallery-status" role="status" class="sr-only"></p>
-    <ul id="gallery-looks" class="gallery-looks"></ul>
   </dialog>
   <dialog id="audio-settings" class="sheet audio-sheet" aria-labelledby="audio-heading">
     <h2 id="audio-heading">Audio</h2>
