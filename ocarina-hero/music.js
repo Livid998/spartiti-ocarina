@@ -446,6 +446,12 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
         69, [67, 2], 64, 67, [64, 2], 60, 65, [62, 2], 60, [62, 2], [null, 1],
         ...lantern.slice(0, -1), [60, 3],
       ], "originali"),
+      simpleSong("corde-del-vento", "Le corde del vento", 104, "menta", [
+        [60, .5], [64, .5], [66, .5], [67, .5], 69, 67,
+        [71, .5], [72, .5], [76, 1.5], [74, .5], 67,
+        [65, .5], [67, .5], [69, .5], [67, .5], 66, 64,
+        [60, .5], [64, .5], [66, .5], [64, .5], [60, 2],
+      ], "originali"),
       simpleSong("vento-rovine", "Vento tra le rovine", 110, "lilla", [
         ...ruins, [62, .5], [65, .5], [69, 1.5], [72, .5], 71, 69, 67, [69, 2], [null, 1],
         [65, .5], [69, .5], [74, 1.5], [72, .5], [71, .5], [69, .5], 65, 64, [65, .5], [67, .5], 69, [72, 2],
@@ -556,6 +562,22 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
       return first;
     }
 
+    waitingTarget(lane, time, first) {
+      for (let index = first; index < lane.length && lane[index].windowStart <= time + .000001; index++) {
+        if (lane[index].status === "waiting") return lane[index];
+      }
+      return null;
+    }
+
+    canSlideTo(pad, time) {
+      const lane = this.lanes[pad];
+      const at = time - this.offset;
+      if (!lane || this.pressed.has(pad) || at < -this.mode.hit ||
+          [...this.suspended].some((note) => note.sustainPads.includes(pad))) return false;
+      const target = this.waitingTarget(lane, at, this.touchPosition(lane, at));
+      return target?.pads.length === 1;
+    }
+
     press(pad, time) {
       const lane = this.lanes[pad];
       if (!lane || this.pressed.has(pad)) return null;
@@ -574,13 +596,7 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
       }
 
       const nearest = this.touchPosition(lane, at);
-      let target;
-      for (let index = nearest; index < lane.length && lane[index].windowStart <= at + .000001; index++) {
-        if (lane[index].status === "waiting") {
-          target = lane[index];
-          break;
-        }
-      }
+      const target = this.waitingTarget(lane, at, nearest);
 
       if (!target) {
         if (!this.mode.forgiveExtras) {

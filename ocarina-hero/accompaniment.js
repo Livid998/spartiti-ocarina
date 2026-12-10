@@ -1,6 +1,6 @@
 "use strict";
 
-const OcarinaHeroAccompaniment = (({ tempoTimeline }) => {
+const OcarinaHeroAccompaniment = (({ tempoTimeline }, ensembleScores) => {
   // Riduzioni delle parti di accompagnamento delle edizioni Mutopia
   // di pubblico dominio (108, 931 e 528). Ogni riga indica l'attacco
   // e la durata in tick, seguiti dalle altezze MIDI da pizzicare.
@@ -241,11 +241,86 @@ const OcarinaHeroAccompaniment = (({ tempoTimeline }) => {
   };
   const neutralPulse = { offset: 0, accents: [.37] };
 
+  // Riduzione per la partita del Rondò all’Hyruliana di Paolo Scaglia (CC BY 4.0).
+  // Bassi e cambi di armonia seguono la versione da camera, negli stessi tick del solista.
+  const rondoTheme = ["Dm", "Dm", "Gm Dm", "A7", "Dm", "Bb", "Asus A7", "Dm"];
+  const rondoHarmony = [
+    ...rondoTheme,
+    "F", "C7", "Gm", "F", "Bb", "F", "A7", "A7",
+    ...rondoTheme,
+    "Dm", "A7", "Gm", "Dm", "G", "C", "Bb", "A7",
+    ...rondoTheme,
+    "Dm", "Bb", "A7", "Dm",
+  ];
+  // Fondamentale, basso alternato e accordo degli archi.
+  const rondoVoicings = {
+    Dm: [50, 45, [53, 57, 62]], Gm: [43, 50, [55, 58, 62]],
+    A7: [45, 52, [55, 57, 61]], Asus: [45, 52, [55, 57, 62]],
+    Bb: [46, 53, [53, 58, 62]], F: [41, 48, [53, 57, 60]],
+    C7: [48, 55, [52, 58, 60]], G: [43, 50, [55, 59, 62]], C: [48, 55, [52, 55, 60]],
+  };
+  const ensembleLevels = { B: .84, S: .66, P: .68 };
+
+  function rondoArrangement(beat) {
+    const notes = [];
+    for (const [bar, harmony] of rondoHarmony.entries()) {
+      const chords = harmony.split(" ");
+      const span = 4 / chords.length;
+      const closing = bar === rondoHarmony.length - 1;
+      const quieter = bar >= 24 && bar < 32;
+      const reprise = bar >= 32;
+      const dynamic = quieter ? .75 : reprise ? 1 : .86;
+      for (const [index, chord] of chords.entries()) {
+        const [root, fifth, strings] = rondoVoicings[chord];
+        const start = (4 * bar + index * span) * beat;
+        notes.push([start, (closing ? 4 : 1.62) * beat, "B", dynamic, root]);
+        if (span === 4 && !closing) notes.push([start + 2 * beat, 1.47 * beat, "B", dynamic * .81, fifth]);
+        const sustainAt = quieter || closing ? 0 : .5;
+        notes.push([start + sustainAt * beat, (span - sustainAt - (closing ? 0 : .13)) * beat,
+          "S", dynamic, ...strings]);
+        if (!quieter && !closing) {
+          notes.push([start + beat, .61 * beat, "P", dynamic * .69, strings[0], strings[2]]);
+          if (span === 4) {
+            notes.push([start + (reprise ? 2.5 : 3) * beat, .58 * beat, "P", dynamic * .74, strings[1]]);
+          }
+        }
+      }
+    }
+    return notes;
+  }
+
+  function makeEnsemble(rows, { from, until, speed, secondsAt, dynamic = false }) {
+    const events = new Map();
+    for (const [tick, length, role, ...tones] of rows) {
+      const sourceStart = secondsAt(tick);
+      if (sourceStart >= until - 1e-7) continue;
+      const start = Math.max(from, sourceStart);
+      const end = Math.min(until, secondsAt(tick + length));
+      const voiceDuration = (end - start) / speed;
+      if (voiceDuration < .018 || (role === "P" && sourceStart < from - 1e-7)) continue;
+      const velocity = ensembleLevels[role] * (dynamic ? tones.shift() : 1);
+      const event = events.get(start) ?? { start: (start - from) / speed, duration: 0, voices: [], ensemble: true };
+      event.duration = Math.max(event.duration, voiceDuration);
+      for (const pitch of tones) {
+        const existing = event.voices.find((voice) => voice.pitch === pitch && voice.role === role);
+        if (existing) existing.duration = Math.max(existing.duration, voiceDuration);
+        else event.voices.push({ pitch, duration: voiceDuration, velocity, role, continued: sourceStart < from - 1e-7 });
+      }
+      events.set(start, event);
+    }
+    return [...events.values()].sort((a, b) => a.start - b.start);
+  }
+
   function makeBacking({ songId, trackIndex = 0, ticksPerBeat, tempoChanges, duration, from = 0, speed = 1 }) {
     if (!Number.isFinite(ticksPerBeat) || ticksPerBeat <= 0 || !Number.isFinite(from) ||
         duration <= 0 || !Number.isFinite(duration) || !Number.isFinite(speed) || speed <= 0) return [];
     const { secondsAt, tickAt } = tempoTimeline(ticksPerBeat, tempoChanges);
     const until = from + duration;
+    const ensemble = ensembleScores[songId + ":" + trackIndex];
+    if (ensemble) return makeEnsemble(ensemble, { from, until, speed, secondsAt });
+    if (songId === "rondo-all-hyruliana" && trackIndex === 0) {
+      return makeEnsemble(rondoArrangement(ticksPerBeat), { from, until, speed, secondsAt, dynamic: true });
+    }
     const events = new Map();
 
     function eventAt(tick) {
@@ -302,6 +377,7 @@ const OcarinaHeroAccompaniment = (({ tempoTimeline }) => {
   }
 
   return { makeBacking };
-})(typeof module === "object" ? require("./music.js") : OcarinaHeroMusic);
+})(typeof module === "object" ? require("./music.js") : OcarinaHeroMusic,
+  typeof module === "object" ? require("./ensemble-scores.js") : OcarinaHeroEnsembleScores);
 
 if (typeof module === "object") module.exports = OcarinaHeroAccompaniment;

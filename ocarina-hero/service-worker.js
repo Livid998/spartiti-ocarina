@@ -1,6 +1,6 @@
 "use strict";
 
-const release = "fraseggio";
+const release = "concerto";
 importScripts("guest-scores.js?v=" + release);
 const root = new URL("./", self.location.href);
 const cachePrefix = "ocarina-hero-offline-";
@@ -31,10 +31,12 @@ const assets = new Set([
   "repertoire.js?v=" + release,
   "guest-scores.js?v=" + release,
   "music.js?v=" + release,
+  "ensemble-scores.js?v=" + release,
   "accompaniment.js?v=" + release,
   "instrument.js?v=" + release,
   "editor.js?v=spartiti",
   "assets/ocarina-rame.png",
+  "assets/arpa.webp",
   "assets/instrument-serif.woff2",
   ...images.map((name) => "assets/icons/" + name + ".png"),
   ...covers.map((name) => "assets/covers/" + name + ".jpg"),

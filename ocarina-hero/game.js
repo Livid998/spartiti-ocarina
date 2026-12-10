@@ -7,7 +7,7 @@
   const instrument = OcarinaHeroInstrument;
   const { makeBacking } = OcarinaHeroAccompaniment;
   const $ = (id) => document.getElementById(id);
-  const screens = ["brani", "brano", "editor", "catalogo", "ascolta", "suona", "gioca"];
+  const screens = ["brani", "brano", "editor", "catalogo", "percorso", "ascolta", "suona", "gioca"];
   const release = document.querySelector('meta[name="ocarina-build"]');
   const build = Number(release.content);
   const catalogEntries = new Map(
@@ -21,6 +21,13 @@
   const reducedChartRecordsKey = "ocarinaHero.records.v2";
   const recordsKey = "ocarinaHero.records.v3";
   const audioKey = "ocarinaHero.audio.v1";
+  const scrollRateKey = "ocarinaHero.scrollRate.v1";
+  const scrollRates = [0.8, 1, 1.25, 1.5];
+  const harpPieceId = "corde-del-vento";
+  const timbres = {
+    ocarina: { label: "Ocarina", image: "assets/ocarina-rame.png" },
+    arpa: { label: "Arpa", image: "assets/arpa.webp" },
+  };
   const colors = ["#a6d4c9", "#9aced0", "#b3cfb5", "#efd38b", "#edbc81", "#e4a998", "#c3dca5", "#b6c8df"];
   const thumbColors = ["#98ded4", "#f0ca82"];
   const receiverOffsets = [-1, 0, 1];
@@ -32,9 +39,22 @@
   ];
   const gradeOrder = { tranquillo: 0, medio: 1, impegnativo: 2 };
   const titleOrder = new Intl.Collator("it", { sensitivity: "base", numeric: true });
-  const ratings = { perfect: "✧ Perfetto", good: "Bene", early: "Bene · In anticipo", late: "Bene · In ritardo",
-    "too-early": "Troppo presto", "too-late": "Troppo tardi", hold: "Tieni premuto", pair: "Tocca il tasto illuminato",
-    short: "Rilasciata presto", miss: "Mancata", extra: "Fuori tempo" };
+  const courseStages = [
+    { title: "Primi passi", threshold: 0, targets: [
+      ["martino", "facile"], ["inno", "facile"], ["lanterna-lago", "facile"],
+    ] },
+    { title: "Cambi di ritmo", threshold: 5, targets: [
+      ["sentiero-delle-stelle", "facile"], ["minuetto-sol", "normale"], ["pioggia", "normale"],
+    ] },
+    { title: "Concerto", threshold: 12, targets: [
+      ["primavera-vivaldi", "facile"], ["rondo-all-hyruliana", "normale"], ["danza-dei-korogu", "normale"],
+    ] },
+  ];
+  const ratings = {
+    perfect: ["Perfetto"], good: ["Bene"], early: ["Bene", "In anticipo"], late: ["Bene", "In ritardo"],
+    "too-early": ["Troppo presto"], "too-late": ["Troppo tardi"], hold: ["Tieni premuto"], pair: ["Tocca l’altro tasto"],
+    short: ["Rilascio", "Troppo presto"], miss: ["Mancata"], extra: ["Fuori tempo"],
+  };
   const freeLanes = makeKeyboard([60, 62, 64, 65, 67, 69, 71, 72]);
   const presets = [...builtInSongs(), ...OcarinaHeroGuestScores];
   let storedSongs = readLibrary() ?? [];
@@ -42,10 +62,12 @@
   let legacyRecords = readRecords(legacyRecordsKey);
   let reducedChartRecords = readRecords(reducedChartRecordsKey);
   const audio = readAudio();
+  let scrollRate = readScrollRate();
   const manuallySetSpeed = new Map();
   const sessionSongs = new Map();
   const library = [...presets, ...storedSongs];
   const inputs = new Map();
+  const padTouches = new Map();
   const selectedTracks = new Map();
   const trackCharts = new WeakMap();
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -89,16 +111,30 @@
   }
 
   function readAudio() {
+    const defaults = { ocarina: .85, base: .2, offset: 0, timbre: "ocarina" };
     try {
       const saved = JSON.parse(localStorage.getItem(audioKey) ?? "{}") ?? {};
       return {
-        ocarina: Number.isFinite(saved.ocarina) ? Math.min(1, Math.max(0, saved.ocarina)) : .85,
-        base: Number.isFinite(saved.base) ? Math.min(1, Math.max(0, saved.base)) : .2,
-        offset: Number.isFinite(saved.offset) ? Math.min(.25, Math.max(-.25, saved.offset)) : 0,
+        ocarina: Number.isFinite(saved.ocarina) ? Math.min(1, Math.max(0, saved.ocarina)) : defaults.ocarina,
+        base: Number.isFinite(saved.base) ? Math.min(1, Math.max(0, saved.base)) : defaults.base,
+        offset: Number.isFinite(saved.offset) ? Math.min(.25, Math.max(-.25, saved.offset)) : defaults.offset,
+        timbre: saved.timbre === "arpa" ? saved.timbre : defaults.timbre,
       };
     } catch {
-      return { ocarina: .85, base: .2, offset: 0 };
+      return defaults;
     }
+  }
+
+  function readScrollRate() {
+    try {
+      const saved = Number(localStorage.getItem(scrollRateKey));
+      if (scrollRates.includes(saved)) return saved;
+    } catch {}
+    return 1;
+  }
+
+  function playLead(pitch, when, duration, options) {
+    return instrument.note(pitch, when, duration, { ...options, timbre: audio.timbre });
   }
 
   function readRecords(key = recordsKey) {
@@ -158,29 +194,158 @@
       (entry.score > best.score || (entry.score === best.score && entry.speed > best.speed)));
   }
 
+  function recordCombo(record) {
+    return Number.isSafeInteger(record?.bestCombo) ? Math.max(0, record.bestCombo) : 0;
+  }
+
+  function mergeRecord(entry, previous) {
+    const best = betterRecord(entry, previous) ? entry : previous;
+    const bestCombo = Math.max(recordCombo(entry), recordCombo(previous));
+    return bestCombo > recordCombo(best) ? { ...best, bestCombo } : best;
+  }
+
   function saveRecord(key, entry) {
     const current = readRecords();
+    let updated = false;
     for (const [id, record] of records) {
-      if (betterRecord(record, current.get(id))) current.set(id, record);
+      const previous = current.get(id);
+      const merged = mergeRecord(record, previous);
+      if (merged !== previous) {
+        current.set(id, merged);
+        updated = true;
+      }
     }
-    const improved = betterRecord(entry, current.get(key));
-    if (improved) current.set(key, entry);
+    const before = courseStars(current);
+    const previous = current.get(key);
+    const improved = betterRecord(entry, previous);
+    const merged = mergeRecord(entry, previous);
+    if (merged !== previous) {
+      current.set(key, merged);
+      updated = true;
+    }
     records = current;
     updateRecordDisplay();
     renderLibrary();
     let saved = true;
-    if (improved) {
+    if (updated) {
       try {
         localStorage.setItem(recordsKey, JSON.stringify([...records]));
       } catch {
         saved = false;
       }
     }
-    return improved ? saved ? "Nuovo record" : "Record disponibile per questa sessione"
-      : "Record personale · " + scoreText(current.get(key).score);
+    const after = courseStars(current);
+    const gained = after - before;
+    const opened = courseStages.filter(({ threshold }) => before < threshold && threshold <= after);
+    const summary = saved ? improved ? "Nuovo record" : "Record personale · " + scoreText(merged.score)
+      : "Record disponibile per questa sessione";
+    return [
+      summary,
+      gained > 0 ? "+" + courseStarText(gained) + " nel Percorso" : "",
+      ...opened.map(({ title }) => "Nuova tappa " + title),
+    ].filter(Boolean).join(" · ");
+  }
+
+  function courseStars(source) {
+    const levels = Object.keys(gameModes);
+    let total = 0;
+    for (const item of presets) {
+      const choices = item.parts.map((_, index) => String(index));
+      if (choices.length > 1 && !item.movements) choices.push("arrangement");
+      let best = 0;
+      for (const choice of choices) {
+        for (const level of levels) {
+          best = Math.max(best, source.get(recordKey(item, choice, level))?.stars ?? 0);
+        }
+      }
+      total += best;
+    }
+    return total;
+  }
+
+  function courseStarText(count) {
+    return count + (count === 1 ? " stella" : " stelle");
+  }
+
+  function prepareCourseGame(item, level, format) {
+    $("game-mode").value = level;
+    $("game-format").value = format;
+    selectedTracks.set(item.id, "0");
+    if (song !== item) {
+      selectSong(item);
+    } else if ($("track").value !== "0") {
+      $("track").value = "0";
+      chooseTrack();
+    } else {
+      configureGame();
+    }
+    location.hash = "gioca";
+  }
+
+  function renderCourse() {
+    const total = courseStars(records);
+    const next = courseStages.find(({ threshold }) => threshold > total);
+    write("course-stars", courseStarText(total));
+    write("course-next", next ? "Ancora " + courseStarText(next.threshold - total) + " per " + next.title
+      : "Tutte le tappe sbloccate");
+    const progress = $("course-progress");
+    progress.hidden = !next;
+    if (next) {
+      progress.max = next.threshold;
+      progress.value = total;
+    }
+    const stages = courseStages.map(({ title, threshold, targets }) => {
+      const unlocked = total >= threshold;
+      const stage = document.createElement("section");
+      stage.className = "course-stage";
+      stage.dataset.unlocked = String(unlocked);
+      const heading = document.createElement("div");
+      heading.className = "course-stage-heading";
+      const name = document.createElement("h2");
+      name.textContent = title;
+      const requirement = document.createElement("span");
+      requirement.textContent = unlocked ? "Disponibile" : "Si apre con " + courseStarText(threshold);
+      heading.append(name, requirement);
+      const list = document.createElement("ul");
+      for (const [id, level] of targets) {
+        const item = presets.find((entry) => entry.id === id);
+        if (!item) continue;
+        const row = document.createElement("li");
+        const details = document.createElement("div");
+        const label = document.createElement("strong");
+        label.textContent = item.title;
+        const info = document.createElement("span");
+        const movement = item.movements ? item.parts[0].label + " · " : "";
+        info.textContent = movement + gameModes[level].label;
+        const stars = records.get(recordKey(item, "0", level))?.stars ?? 0;
+        const best = document.createElement("span");
+        best.className = "course-best";
+        best.textContent = starText(stars);
+        best.setAttribute("role", "img");
+        best.setAttribute("aria-label", courseStarText(stars) + " su 3");
+        best.hidden = !unlocked;
+        details.append(label, info, best);
+        const action = document.createElement("button");
+        action.type = "button";
+        action.className = "button " + (unlocked ? "primary" : "secondary");
+        action.dataset.courseSong = item.id;
+        action.textContent = unlocked ? "Gioca" : "Prova frase";
+        action.setAttribute("aria-label", (unlocked ? "Gioca " : "Prova una frase di ") + item.title);
+        action.addEventListener("click", () => prepareCourseGame(item, level, unlocked ? "intero" : "frase"));
+        row.append(details, action);
+        list.append(row);
+      }
+      stage.append(heading, list);
+      return stage;
+    });
+    const course = $("course-stages");
+    const focused = course.contains(document.activeElement) ? document.activeElement.dataset.courseSong : null;
+    course.replaceChildren(...stages);
+    if (focused) course.querySelector('button[data-course-song="' + focused + '"]')?.focus({ preventScroll: true });
   }
 
   function coverPath(item) {
+    if (item.id === harpPieceId) return timbres.arpa.image;
     return presets.includes(item) ? "assets/covers/" + item.id + ".jpg" : null;
   }
 
@@ -582,6 +747,10 @@
     }
     window.scrollTo(0, 0);
     if (screen === "brano") $("feature-title").focus({ preventScroll: true });
+    if (screen === "percorso") {
+      renderCourse();
+      $("course-title").focus({ preventScroll: true });
+    }
     resizeGame();
     resize(listenField);
     refresh();
@@ -592,12 +761,13 @@
     cancelAnimationFrame(frame);
     instrument.stop();
     inputs.clear();
+    padTouches.clear();
     loading = false;
     session = null;
     result = null;
     write("listen-status", "");
-    write("game-status", "Premi quando la nota entra nel tasto.");
-    write("free-status", "Tocca un tasto o usa la tastiera.");
+    write("game-status", "Tocca a tempo o scorri fra i tasti collegati.");
+    write("free-status", "Tocca o scorri sui tasti.");
   }
 
   function refresh() {
@@ -668,7 +838,7 @@
       const guided = guideVolume > 0;
       const beat = Math.min(1.25, Math.max(.22, ((part.beats?.[1] - part.beats?.[0]) || 60 / chart.bpm) / speed));
       const beatsIn = repeat ? 2 : 4;
-      const lead = playing ? Math.max(part.mode.look + .12, beat * beatsIn + .12) : .15;
+      const lead = playing ? Math.max(part.mode.look / scrollRate + .12, beat * beatsIn + .12) : .15;
       const previewFrom = guided ? -lead - round.duration - .42 : 0;
       const from = practice ? part.from ?? 0 : 0;
       const base = makeBacking({
@@ -694,7 +864,7 @@
       instrument.setMix(audio);
       session = {
         mode, round, speed, lead, beat, from, started: instrument.time + (guided ? -previewFrom + .14 : lead), paused: null,
-        cues, nextCue: 0, crossed: 0, voices: new Map(), timing: [], practice, guided, guideVolume, previewFrom, beatsIn,
+        cues, base, nextCue: 0, crossed: 0, voices: new Map(), timing: [], practice, guided, guideVolume, previewFrom, beatsIn,
         loop: practice && $("game-loop").checked, previousCoverage, phraseIndex: Number($("game-phrase").value),
         record: playing ? recordKey(song, $("track").value, level) : null,
       };
@@ -723,6 +893,7 @@
     instrument.stop();
     session.voices.clear();
     inputs.clear();
+    padTouches.clear();
     write(session.mode === "gioca" ? "game-status" : "listen-status", "In pausa");
     refresh();
   }
@@ -744,13 +915,19 @@
       run.started = instrument.time - time;
       run.paused = null;
       run.nextCue = firstAfter(run.cues, time - .025, "start");
+      for (const cue of run.base) {
+        if (cue.start >= time - .025) break;
+        if (cue.ensemble && cue.start + cue.duration > time) {
+          instrument.playBacking(cue, instrument.time, time - cue.start);
+        }
+      }
       if (run.mode === "ascolta" || isPreview(run, time)) {
         const preview = run.mode === "gioca";
         const position = preview ? time - run.previewFrom : time;
         const continuing = run.round.notes[firstAfter(run.round.notes, position, "start") - 1];
         if (continuing && continuing.end > position && continuing.start < position - .025) {
           const mix = preview ? { channel: "guide", volume: run.guideVolume } : undefined;
-          instrument.note(continuing.pitch, instrument.time, continuing.end - position, mix);
+          playLead(continuing.pitch, instrument.time, continuing.end - position, mix);
         }
       }
       loading = false;
@@ -776,11 +953,13 @@
       const when = run.started + Math.max(time, cue.start);
       if (cue.type === "click" && cue.start >= time - .055) {
         instrument.click(when, { accent: cue.accent, volume: .55 });
-      } else if (cue.type === "base" && cue.start >= time - .055) {
-        instrument.playBacking(cue, when);
+      } else if (cue.type === "base") {
+        const late = time - cue.start;
+        if (late <= .055) instrument.playBacking(cue, when);
+        else if (cue.ensemble && late < cue.duration) instrument.playBacking(cue, when, late);
       } else if ((cue.type === "note" || cue.type === "guide") && cue.start + cue.duration > time) {
         const mix = cue.type === "guide" ? { channel: "guide", volume: run.guideVolume } : undefined;
-        instrument.note(cue.pitch, when, cue.duration - Math.max(0, time - cue.start), mix);
+        playLead(cue.pitch, when, cue.duration - Math.max(0, time - cue.start), mix);
       }
     }
     if (listening) {
@@ -806,6 +985,9 @@
         $("results-stars").setAttribute("aria-label", stars + " stelle su 3");
         write("results-summary", `${Math.floor(result.coverage)}% note riuscite · ${Math.floor(result.accuracy ?? 0)}% precisione`);
         write("results-points", scoreText(result.score));
+        const previousCombo = run.practice ? 0 : recordCombo(records.get(run.record));
+        write("results-series", "Serie migliore " + result.bestCombo +
+          (previousCombo > 0 && result.bestCombo > previousCombo ? " · Prima " + previousCombo : ""));
         write("results-record", run.practice ? "" : saveRecord(run.record, {
           stars, score: result.score, speed: run.speed, bestCombo: result.bestCombo,
         }));
@@ -837,23 +1019,31 @@
       const duration = round?.duration ?? playChart.duration / Number($("game-speed").value);
       updateProgress("game", time, duration);
       write("score", (round?.score ?? 0).toLocaleString("it-IT"));
-      write("combo", String(round?.combo ?? 0));
+      write("combo", "×" + (round?.combo ?? 0));
       write("accuracy", round?.accuracy != null ? `${Math.round(round.accuracy)}%` : "—");
       const last = run?.round.last;
       const rating = last?.judgment ?? last?.rating ?? "";
-      const active = last && time - last.time < .52;
-      $("judgment").dataset.rating = active ? rating : "";
-      write("judgment", active ? ratings[rating] ?? "" : "");
       const preview = run && isPreview(run, time);
       const prelude = run && time < 0 && time >= -run.beat * run.beatsIn;
       const count = prelude ? (run.beatsIn + 1 - Math.ceil(-time / run.beat)) : 0;
+      const active = last && time - last.time < .5;
+      const [judgment = "", timing = ""] = active ? ratings[rating] ?? [] : [];
+      $("judgment").dataset.rating = active ? rating : "";
+      $("judgment").hidden = !judgment;
+      write("judgment-label", judgment);
+      write("judgment-timing", timing);
+      $("combo-display").hidden = !run || preview || Boolean(count);
+      if (last !== renderedJudgment && ["perfect", "good"].includes(last?.rating)) {
+        const size = last.combo;
+        if (size === 10 || size === 25 || (size > 0 && size % 50 === 0)) run.milestoneAt = time;
+      }
+      $("combo-display").toggleAttribute("data-milestone",
+        Boolean(run && time - run.milestoneAt < .7 && round.combo > 0));
       $("beat-display").dataset.count = String(count);
       write("beat-display", count ? "● ".repeat(count) + "○ ".repeat(run.beatsIn - count) : "");
       const repeat = run?.previousCoverage != null && time < 0;
       $("guide-badge").hidden = !preview && !repeat;
       write("guide-badge", preview ? "Ascolta la frase" : repeat ? run.previousCoverage + "% note riuscite · Ripeti" : "");
-      write("streak-highlight", active && last.combo > 0 && last.combo % 8 === 0 &&
-        ["perfect", "good"].includes(last.rating) ? last.combo + " di fila" : "");
       const held = run ? [...run.round.held] : [];
       const pending = run ? [...run.round.pending.keys()] : [];
       for (const [lane, pad] of gamePads.entries()) {
@@ -909,7 +1099,6 @@
     navigation.replaceChildren(...buttons);
     navigation.hidden = buttons.length < 2;
     $("retry-phrase").hidden = run.practice || weakest === 100 || suggestedPhrase === undefined;
-    write("results-series", `Serie migliore ${run.round.bestCombo}`);
     const offsets = run.timing.filter(Number.isFinite).sort((a, b) => a - b);
     const median = offsets[Math.floor(offsets.length / 2)];
     const consistent = offsets.length >= 8 && Math.abs(median) > .045 &&
@@ -927,11 +1116,30 @@
 
   function applyAudio() {
     instrument.setMix(audio);
+    applyTimbre();
     for (const [channel, control] of [["ocarina", "ocarina-volume"], ["base", "base-volume"]]) {
       const value = Math.round(audio[channel] * 100);
       $(control).value = String(value);
       write(control + "-value", value + "%");
     }
+  }
+
+  function applyTimbre() {
+    const { label, image } = timbres[audio.timbre];
+    for (const id of ["free-timbre", "audio-timbre"]) $(id).value = audio.timbre;
+    for (const id of ["free-instrument", "listen-instrument"]) {
+      const art = $(id);
+      if (art.getAttribute("src") !== image) art.src = image;
+      art.alt = label;
+    }
+    $("free-pads").setAttribute("aria-label", "Tasti · " + label);
+    $("harp-practice").hidden = audio.timbre !== "arpa";
+  }
+
+  function changeTimbre(value) {
+    audio.timbre = value === "arpa" ? "arpa" : "ocarina";
+    applyTimbre();
+    storeAudio();
   }
 
   function storeAudio() {
@@ -1043,10 +1251,17 @@
         if (event.button !== 0) return;
         event.preventDefault();
         button.setPointerCapture(event.pointerId);
-        press(mode, lane, "p" + event.pointerId, event.pointerType === "touch");
+        const id = "p" + event.pointerId;
+        const touch = event.pointerType === "touch";
+        press(mode, lane, id, touch);
+        if (touch && inputs.has(id)) padTouches.set(event.pointerId, { mode, lane, origin: lane });
       });
       for (const event of ["pointerup", "pointercancel", "lostpointercapture"]) {
-        button.addEventListener(event, (input) => lift("p" + input.pointerId));
+        button.addEventListener(event, (input) => {
+          const wasTouch = padTouches.delete(input.pointerId);
+          lift("p" + input.pointerId);
+          if (wasTouch) paintPads();
+        });
       }
       button.addEventListener("click", (event) => {
         if (event.detail !== 0) return;
@@ -1057,7 +1272,44 @@
       return button;
     });
     element.replaceChildren(...pads);
+    element.addEventListener("pointermove", (event) => {
+      const touch = padTouches.get(event.pointerId);
+      if (mode === screen && touch) movePadTouch(event, mode, element, pads, touch);
+    });
     return pads;
+  }
+
+  function movePadTouch(event, mode, element, pads, touch) {
+    const { pointerId, clientX, clientY } = event;
+    const id = "p" + pointerId;
+    // Capture keeps delivering movement to the first button. Hit-test the actual finger.
+    const button = document.elementFromPoint(clientX, clientY)?.closest(".pad");
+    const lane = pads.indexOf(button);
+    if (lane === -1) {
+      const row = element.getBoundingClientRect();
+      const margin = 10;
+      if (clientY < row.top - margin || clientY > row.bottom + margin ||
+          clientX < row.left - margin || clientX > row.right + margin) {
+        touch.lane = -1;
+        if (mode === "gioca") padTouches.delete(pointerId);
+        lift(id);
+        paintPads();
+      }
+      return;
+    }
+    if (lane === touch.lane) return;
+    const bounds = button.getBoundingClientRect();
+    const inset = Math.min(5, bounds.width * .08);
+    if (clientX < bounds.left + inset || clientX > bounds.right - inset) return;
+
+    const thumb = Math.floor(touch.origin / 3);
+    const adjacent = Math.abs(lane - touch.lane) === 1 &&
+      Math.floor(lane / 3) === thumb && Math.floor(touch.lane / 3) === thumb;
+    touch.lane = lane;
+    const time = session?.mode === "gioca" ? elapsed(session) : undefined;
+    lift(id, time);
+    if (mode === "suona" || adjacent) press(mode, lane, id, true, { slide: true, time });
+    paintPads();
   }
 
   function paintPads() {
@@ -1065,18 +1317,22 @@
     const live = presses.at(-1);
     write("free-pitch", screen === "suona" && live ? OcarinaMidi.noteName(live.pitch) : "");
     const pads = screen === "gioca" ? gamePads : freePads;
-    for (const [index, pad] of pads.entries()) pad.classList.toggle("is-pressed", presses.some(({ lane }) => lane === index));
+    const touched = [...padTouches.values()].filter((touch) => touch.mode === screen);
+    for (const [index, pad] of pads.entries()) {
+      pad.classList.toggle("is-pressed", presses.some(({ lane }) => lane === index) || touched.some(({ lane }) => lane === index));
+    }
   }
 
-  function press(mode, lane, id, touch = false) {
+  function press(mode, lane, id, touch = false, { slide = false, time } = {}) {
     if (mode !== screen || inputs.has(id) || loading || (session && session.paused !== null)) return;
     if (mode === "gioca" && (result || [...inputs.values()].some((input) => input.lane === lane))) return;
     if (session?.mode === "gioca" && isPreview(session, elapsed(session))) return;
+    if (slide && session?.mode === "gioca" && !session.round.canSlideTo(lane, time)) return;
     const input = { lane, pitch: mode === "suona" ? freeLanes[lane].pitch : null };
     inputs.set(id, input);
     paintPads();
     if (session?.mode === "gioca") {
-      const time = elapsed(session);
+      time ??= elapsed(session);
       const round = session.round;
       const resumed = round.suspended.size > 0;
       const note = round.press(lane, time);
@@ -1089,7 +1345,7 @@
       const snap = delay > 0 && delay < .045 ? delay : 0;
       const duration = Math.max(.035, note.hold ? note.end - time : note.end - note.start);
       const start = instrument.time + snap;
-      const release = instrument.note(note.pitch, start, duration);
+      const release = playLead(note.pitch, start, duration);
       if (note.hold) session.voices.set(note, release);
       if (touch) navigator.vibrate?.(round.last?.rating === "perfect" ? 15 : 9);
       render();
@@ -1097,21 +1353,21 @@
       const token = runToken;
       instrument.prepare().then(() => {
         if (token !== runToken || screen !== mode || session) return;
-        if (inputs.get(id) === input) input.release = instrument.note(input.pitch);
-        else if (!inputs.size) instrument.note(input.pitch, instrument.time, .16);
+        if (inputs.get(id) === input) input.release = playLead(input.pitch);
+        else if (!slide && !inputs.size) playLead(input.pitch, instrument.time, .16);
       }).catch(() => {
         if (token === runToken) write(mode === "suona" ? "free-status" : "game-status", "Audio non disponibile.");
       });
     }
   }
 
-  function lift(id) {
+  function lift(id, time) {
     const input = inputs.get(id);
     if (!input) return;
     inputs.delete(id);
     input.release?.();
     if (session?.mode === "gioca" && session.paused === null) {
-      session.round.release(input.lane, elapsed(session));
+      session.round.release(input.lane, time ?? elapsed(session));
       for (const [note, release] of session.voices) {
         if (!note.pads.includes(input.lane)) continue;
         release?.();
@@ -1240,8 +1496,9 @@
     const reference = preview ? notes[firstAfter(notes, position, "start") - 1] : null;
     const guideNote = reference && position < reference.end ? reference : null;
     const line = height;
-    const look = playChart.mode.look;
+    const look = playChart.mode.look / scrollRate;
     const travel = (line - 8) / look;
+    const slideGap = .55 * (run ? 1 : Number($("game-speed").value));
     pen.clearRect(0, 0, width, height);
 
     let imminent;
@@ -1258,6 +1515,7 @@
     for (const [lane, bounds] of padBounds.entries()) {
       const last = run?.round.last;
       const flash = last?.pads.includes(lane) && time - last.time < .23 && ["perfect", "good"].includes(last.rating);
+      const missed = last?.pads.includes(lane) && time - last.time < .36 && ["miss", "short"].includes(last.rating);
       const cue = Boolean(imminent?.pads.includes(lane));
       const guide = Boolean(guideNote?.pads.includes(lane));
       const tint = thumbColors[Math.floor(lane / 3)];
@@ -1274,10 +1532,36 @@
       pen.fillStyle = tint + (cue || flash ? "ff" : "42");
       rounded(pen, receiver - strip / 2, height - 3, strip, 3, 1.5);
       pen.fill();
+      if (missed) {
+        pen.strokeStyle = "#ffb5a7";
+        pen.setLineDash([3, 3]);
+        rounded(pen, bounds.x - bounds.width * .35, height - 14, bounds.width * .7, 11, 3);
+        pen.stroke();
+        pen.setLineDash([]);
+      }
     }
 
     const labels = [];
-    for (let index = firstAfter(notes, preview ? position : position - .28, "end"); index < notes.length; index++) {
+    const first = firstAfter(notes, preview ? position : position - .28, "end");
+    for (let index = Math.max(1, first); index < notes.length; index++) {
+      const from = notes[index - 1];
+      const to = notes[index];
+      if (to.start > position + look) break;
+      if (to.status === "played" || to.status === "missed" || from.hold) continue;
+      if (to.pads.length !== 1 || from.pads.length !== 1) continue;
+      const [left] = from.pads;
+      const [right] = to.pads;
+      const sameThumb = Math.floor(left / 3) === Math.floor(right / 3);
+      if (!sameThumb || Math.abs(left - right) !== 1 || to.start - from.start > slideGap) continue;
+      pen.strokeStyle = thumbColors[Math.floor(left / 3)] + "85";
+      pen.lineWidth = 3;
+      pen.beginPath();
+      pen.moveTo(padBounds[left].x, Math.min(line - 3, line - (from.start - position) * travel - 5));
+      pen.lineTo(padBounds[right].x, line - (to.start - position) * travel - 5);
+      pen.stroke();
+    }
+    pen.lineWidth = 1;
+    for (let index = first; index < notes.length; index++) {
       const note = notes[index];
       if (note.start > position + look + .32) break;
       if (note.status === "played" || note.status === "missed") continue;
@@ -1417,6 +1701,27 @@
   });
   $("game-speed").addEventListener("change", () => {
     manuallySetSpeed.set(recordKey(song, $("track").value, $("game-mode").value), $("game-speed").value);
+    configureGame();
+  });
+  $("game-scroll").value = String(scrollRate);
+  $("game-scroll").addEventListener("change", () => {
+    const value = Number($("game-scroll").value);
+    if (!scrollRates.includes(value)) return;
+    scrollRate = value;
+    try { localStorage.setItem(scrollRateKey, String(value)); } catch {}
+    render();
+  });
+  for (const id of ["free-timbre", "audio-timbre"]) {
+    $(id).addEventListener("change", (event) => {
+      if (screen === "suona") reset();
+      changeTimbre(event.target.value);
+      if (screen === "suona") refresh();
+    });
+  }
+  $("harp-practice").addEventListener("click", () => {
+    selectSong(presets.find(({ id }) => id === harpPieceId));
+    $("game-mode").value = "facile";
+    $("game-format").value = "intero";
     configureGame();
   });
   $("listen-speed").addEventListener("change", () => { reset(); refresh(); });
@@ -1572,6 +1877,7 @@
   });
   window.addEventListener("keyup", (event) => lift("k" + event.code));
   window.addEventListener("blur", () => {
+    padTouches.clear();
     if (session?.mode === "gioca" && session.paused === null) pause();
     else for (const key of inputs.keys()) lift(key);
   });
@@ -1595,6 +1901,7 @@
       reducedChartRecords = readRecords(reducedChartRecordsKey);
       updateRecordDisplay();
       renderLibrary();
+      if (screen === "percorso") renderCourse();
     }
     if (event.key !== libraryKey && event.key !== null) return;
     const saved = readLibrary();

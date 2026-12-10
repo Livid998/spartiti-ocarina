@@ -5,27 +5,28 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Suona l’ocarina e segui le note a tempo.">
   <meta name="theme-color" content="#182734">
-  <meta name="ocarina-build" content="9" data-version="fraseggio">
+  <meta name="ocarina-build" content="10" data-version="concerto">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Ocarina Hero</title>
-  <link rel="manifest" href="app.webmanifest?v=fraseggio">
+  <link rel="manifest" href="app.webmanifest?v=concerto">
   <link rel="apple-touch-icon" href="assets/icons/app-180.png">
   <link rel="icon" href="assets/icons/app-192.png">
-  <link rel="stylesheet" href="style.css?v=fraseggio">
+  <link rel="stylesheet" href="style.css?v=concerto">
   <script src="../midi.js?v=hero" defer></script>
-  <script src="base-scores.js?v=fraseggio" defer></script>
-  <script src="repertoire.js?v=fraseggio" defer></script>
-  <script src="guest-scores.js?v=fraseggio" defer></script>
-  <script src="music.js?v=fraseggio" defer></script>
-  <script src="accompaniment.js?v=fraseggio" defer></script>
-  <script src="instrument.js?v=fraseggio" defer></script>
+  <script src="base-scores.js?v=concerto" defer></script>
+  <script src="repertoire.js?v=concerto" defer></script>
+  <script src="guest-scores.js?v=concerto" defer></script>
+  <script src="music.js?v=concerto" defer></script>
+  <script src="ensemble-scores.js?v=concerto" defer></script>
+  <script src="accompaniment.js?v=concerto" defer></script>
+  <script src="instrument.js?v=concerto" defer></script>
   <script src="editor.js?v=spartiti" defer></script>
   <script src="score-link.js?v=due-pollici" defer></script>
   <script src="vendor/qrcode-generator.js?v=2.0.4" defer></script>
   <script src="vendor/jsQR.js?v=1.4.0" defer></script>
   <script src="score-qr.js?v=qr-offline" defer></script>
-  <script src="game.js?v=fraseggio" defer></script>
+  <script src="game.js?v=concerto" defer></script>
 </head>
 <body data-screen="brani">
   <div class="app-shell">
@@ -87,6 +88,19 @@
           <a class="button secondary" href="#catalogo">Catalogo MIDI</a>
           <small id="offline-ready" class="meta" hidden>Disponibile offline</small>
         </div>
+      </section>
+
+      <section id="percorso" class="screen course-screen" aria-labelledby="course-title" hidden>
+        <div class="course-heading">
+          <h1 id="course-title" tabindex="-1">Percorso</h1>
+          <div class="course-stars"><span aria-hidden="true">★</span> <strong id="course-stars"></strong></div>
+        </div>
+        <div class="course-progress">
+          <p id="course-next" role="status"></p>
+          <progress id="course-progress" aria-label="Stelle per la prossima tappa" max="5" value="0"></progress>
+          <p class="meta">Conta il miglior risultato di ciascun brano del catalogo.</p>
+        </div>
+        <div id="course-stages" class="course-stages"></div>
       </section>
 
       <section id="brano" class="screen detail-screen" aria-labelledby="feature-title" hidden>
@@ -227,7 +241,7 @@
             <p id="listen-author" class="meta"></p>
           </div>
           <div class="instrument-scene listen-scene">
-            <img src="assets/ocarina-rame.png" alt="Ocarina di ceramica verde con decorazioni color rame" draggable="false">
+            <img id="listen-instrument" src="assets/ocarina-rame.png" alt="Ocarina" draggable="false">
             <span id="listen-pitch" class="pitch-indicator" aria-hidden="true"></span>
           </div>
           <div class="listen-controls controls">
@@ -264,12 +278,22 @@
 
       <section id="suona" class="screen free-screen" aria-labelledby="free-title" hidden>
         <div class="free-heading">
-          <h1 id="free-title">Suona</h1>
-          <p id="free-status" class="notice" role="status">Tocca un tasto o usa la tastiera.</p>
+          <div>
+            <h1 id="free-title">Suona</h1>
+            <p id="free-status" class="notice" role="status">Tocca o scorri sui tasti.</p>
+          </div>
+          <label class="select-control">
+            <span class="sr-only">Strumento</span>
+            <select id="free-timbre">
+              <option value="ocarina">Ocarina</option>
+              <option value="arpa">Arpa</option>
+            </select>
+          </label>
         </div>
         <div class="instrument-scene free-art">
-          <img src="assets/ocarina-rame.png" alt="Ocarina di ceramica verde con decorazioni color rame" draggable="false">
+          <img id="free-instrument" src="assets/ocarina-rame.png" alt="Ocarina" draggable="false">
           <output id="free-pitch" class="pitch-indicator" aria-label="Nota suonata"></output>
+          <a id="harp-practice" href="#gioca" class="button secondary" hidden>Prova Le corde del vento</a>
         </div>
         <div id="free-pads" class="pads free-pads" aria-label="Tasti dell’ocarina"></div>
       </section>
@@ -282,7 +306,6 @@
           </div>
           <div class="game-readout">
             <div class="score"><span>Punti</span><strong id="score">0</strong></div>
-            <div class="score combo-score"><span>Serie</span><strong id="combo">0</strong></div>
             <div class="score accuracy-score"><span>Precisione</span><strong id="accuracy">—</strong></div>
           </div>
           <div class="controls game-controls">
@@ -316,7 +339,7 @@
             <select id="game-phrase"></select>
           </label>
           <label class="select-control">
-            <span class="sr-only">Velocità della partita</span>
+            <span class="sr-only">Velocità del brano</span>
             <select id="game-speed">
               <option value="0.5">50%</option>
               <option value="0.55">55%</option>
@@ -327,6 +350,15 @@
               <option value="0.9">90%</option>
               <option value="1">100%</option>
               <option value="1.15">115%</option>
+            </select>
+          </label>
+          <label class="select-control">
+            <span class="sr-only">Velocità di discesa delle note</span>
+            <select id="game-scroll">
+              <option value="0.8">Discesa ×0,8</option>
+              <option value="1" selected>Discesa ×1</option>
+              <option value="1.25">Discesa ×1,25</option>
+              <option value="1.5">Discesa ×1,5</option>
             </select>
           </label>
           <label id="guide-control" class="select-control" hidden>
@@ -375,10 +407,13 @@
         </div>
         <div class="game-floor">
           <div id="pads" class="pads game-pads" aria-label="Sei tasti, tre per pollice"></div>
-          <div class="game-feedback">
-            <output id="judgment" class="judgment" aria-hidden="true"></output>
+          <div class="game-feedback" aria-hidden="true">
+            <div id="combo-display" class="combo-display" hidden><span>Serie</span><strong id="combo">×0</strong></div>
+            <div id="judgment" class="judgment" hidden>
+              <strong id="judgment-label"></strong>
+              <small id="judgment-timing"></small>
+            </div>
             <output id="beat-display" class="beat-display" aria-hidden="true"></output>
-            <output id="streak-highlight" class="streak-highlight" aria-hidden="true"></output>
           </div>
           <div class="game-caption">
             <p id="game-status" class="notice" role="status"></p>
@@ -390,6 +425,7 @@
 
     <nav class="tabs navigation" aria-label="Modalità">
       <a href="#brani" aria-current="page"><img src="assets/icons/library.png" alt="" draggable="false"><span>Brani</span></a>
+      <a href="#percorso"><img src="assets/icons/forest.png" alt="" draggable="false"><span>Percorso</span></a>
       <a href="#ascolta"><img src="assets/icons/headphones.png" alt="" draggable="false"><span>Ascolta</span></a>
       <a href="#suona"><img src="assets/icons/ocarina.png" alt="" draggable="false"><span>Suona</span></a>
       <a href="#gioca"><img src="assets/icons/game.png" alt="" draggable="false"><span>Gioca</span></a>
@@ -398,7 +434,14 @@
   <dialog id="audio-settings" class="sheet audio-sheet" aria-labelledby="audio-heading">
     <h2 id="audio-heading">Audio</h2>
     <label class="audio-setting">
-      <span>Ocarina <output id="ocarina-volume-value" for="ocarina-volume">85%</output></span>
+      <span>Strumento</span>
+      <select id="audio-timbre">
+        <option value="ocarina">Ocarina</option>
+        <option value="arpa">Arpa</option>
+      </select>
+    </label>
+    <label class="audio-setting">
+      <span>Volume strumento <output id="ocarina-volume-value" for="ocarina-volume">85%</output></span>
       <input id="ocarina-volume" type="range" min="0" max="100" step="5" value="85">
     </label>
     <label class="audio-setting">
