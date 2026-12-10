@@ -1,6 +1,6 @@
 "use strict";
 
-const release = "edizioni-26";
+const release = "edizioni-27";
 importScripts("guest-scores.js?v=" + release, "concert-scores.js?v=" + release, "instrument-looks.js?v=" + release);
 const root = new URL("./", self.location.href);
 const cachePrefix = "ocarina-hero-offline-";

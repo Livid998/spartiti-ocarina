@@ -3,6 +3,8 @@
 const OcarinaHeroShop = (() => {
   const pitches = [60, 62, 64, 67, 69, 72];
   const drumPitches = [36, 38, 42, 36, 38, 42];
+  const pitchLabels = ["Do", "Re", "Mi", "Sol", "La", "Do↑"];
+  const drumLabels = ["Pelle", "Bordo", "Dita"];
   const keys = ["KeyA", "KeyS", "KeyD", "KeyJ", "KeyK", "KeyL"];
   const phrase = [
     [0, 0, .24], [1, .30, .24], [2, .60, .24], [4, .90, .60],
@@ -96,7 +98,9 @@ const OcarinaHeroShop = (() => {
       if (look.shopSrc) keyboard.style.removeProperty("--shop-pad-atlas");
       else keyboard.style.setProperty("--shop-pad-atlas", `url("assets/pad-sprites/${look.id}.webp")`);
       for (const [index, pad] of pads.entries()) {
-        pad.setAttribute("aria-label", family === "tamburo" ? ["Pelle", "Bordo", "Dita"][index % 3] : "Tasto " + (index + 1));
+        const label = family === "tamburo" ? drumLabels[index % 3] : pitchLabels[index];
+        pad.querySelector("span").textContent = label;
+        pad.setAttribute("aria-label", label === "Do↑" ? "Do acuto" : label);
       }
       const directory = look.scene ? "assets/kit/variants/" : "assets/shop/objects/";
       const source = look.shopSrc ?? directory + look.id + ".webp";

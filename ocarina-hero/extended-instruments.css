@@ -1,5 +1,18 @@
 /* The instrument faces sit inside the existing hit areas, aligned with the
    same receiver and combo geometry used by every chart. */
+@media (max-width: 620px) {
+  .bottega-families, #instrument-gallery .gallery-families {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-flow: row;
+    overflow: visible;
+  }
+
+  .bottega-families > button, #instrument-gallery .gallery-families > .button {
+    font-size: clamp(.65rem, 2.85vw, .78rem);
+    letter-spacing: -.015em;
+  }
+}
+
 :is(#pads, #free-pads, #shop-keyboard)[data-look="arpa-salice"] {
   --string-wood: #2a4037;
   --string-frame: #455841;
