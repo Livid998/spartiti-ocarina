@@ -1,5 +1,7 @@
 "use strict";
 
+// Il guadagno delle coppie originale/da camera deriva dalla misura di loudness
+// integrato dei due MP3. La versione più forte viene attenuata all'ascolto.
 const OcarinaHeroGuestScores = [
   {
     id: "rondo-all-hyruliana",
@@ -80,7 +82,10 @@ const OcarinaHeroGuestScores = [
     category: "originali",
     ticksPerBeat: 480,
     tempoChanges: [{"tick":0,"microseconds":350877},{"tick":11520,"microseconds":333333},{"tick":23040,"microseconds":350877},{"tick":34560,"microseconds":416667},{"tick":46080,"microseconds":388350},{"tick":57600,"microseconds":322581},{"tick":69120,"microseconds":303030}],
-    recordings: [{"label":"Versione originale","src":"assets/audio/danza-dei-korogu.mp3"},{"label":"Da camera","src":"assets/audio/danza-dei-korogu-da-camera.mp3"}],
+    recordings: [
+      { label: "Versione originale", src: "assets/audio/danza-dei-korogu.mp3", gain: .839 },
+      { label: "Da camera", src: "assets/audio/danza-dei-korogu-da-camera.mp3" },
+    ],
     parts: [
       {
         label: "Melodia",
@@ -204,7 +209,10 @@ const OcarinaHeroGuestScores = [
     category: "originali",
     ticksPerBeat: 480,
     tempoChanges: [{"tick":0,"microseconds":555556},{"tick":15360,"microseconds":555556},{"tick":30720,"microseconds":555556},{"tick":38400,"microseconds":600000},{"tick":53760,"microseconds":535714},{"tick":69120,"microseconds":566038}],
-    recordings: [{"label":"Versione originale","src":"assets/audio/primavera-korogu.mp3"},{"label":"Da camera","src":"assets/audio/primavera-korogu-da-camera.mp3"}],
+    recordings: [
+      { label: "Versione originale", src: "assets/audio/primavera-korogu.mp3", gain: .768 },
+      { label: "Da camera", src: "assets/audio/primavera-korogu-da-camera.mp3" },
+    ],
     parts: [
       {
         label: "Melodia",
@@ -257,7 +265,10 @@ const OcarinaHeroGuestScores = [
     category: "originali",
     ticksPerBeat: 480,
     tempoChanges: [{"tick":0,"microseconds":769231},{"tick":7680,"microseconds":576923},{"tick":23040,"microseconds":576923},{"tick":38400,"microseconds":625000},{"tick":55680,"microseconds":555556},{"tick":71040,"microseconds":526316},{"tick":86400,"microseconds":681818}],
-    recordings: [{"label":"Versione originale","src":"assets/audio/estate-gerudo.mp3"},{"label":"Da camera","src":"assets/audio/estate-gerudo-da-camera.mp3"}],
+    recordings: [
+      { label: "Versione originale", src: "assets/audio/estate-gerudo.mp3", gain: .643 },
+      { label: "Da camera", src: "assets/audio/estate-gerudo-da-camera.mp3" },
+    ],
     parts: [
       {
         label: "Melodia",
@@ -319,7 +330,10 @@ const OcarinaHeroGuestScores = [
     category: "originali",
     ticksPerBeat: 480,
     tempoChanges: [{"tick":0,"microseconds":483871},{"tick":7680,"microseconds":483871},{"tick":38400,"microseconds":483871},{"tick":53760,"microseconds":468750},{"tick":69120,"microseconds":476190},{"tick":89280,"microseconds":454545},{"tick":104640,"microseconds":468750},{"tick":127680,"microseconds":500000}],
-    recordings: [{"label":"Versione originale","src":"assets/audio/sangue-dei-gerudo.mp3"},{"label":"Da camera","src":"assets/audio/sangue-dei-gerudo-da-camera.mp3"}],
+    recordings: [
+      { label: "Versione originale", src: "assets/audio/sangue-dei-gerudo.mp3", gain: .434 },
+      { label: "Da camera", src: "assets/audio/sangue-dei-gerudo-da-camera.mp3" },
+    ],
     parts: [
       {
         label: "Melodia",

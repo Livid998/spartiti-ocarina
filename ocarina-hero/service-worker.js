@@ -1,6 +1,6 @@
 "use strict";
 
-const release = "intarsi-cc";
+const release = "fraseggio";
 importScripts("guest-scores.js?v=" + release);
 const root = new URL("./", self.location.href);
 const cachePrefix = "ocarina-hero-offline-";

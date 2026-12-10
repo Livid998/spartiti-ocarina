@@ -174,7 +174,7 @@ img { display: block; -webkit-user-drag: none; }
 }
 .genre-chips button[aria-pressed="true"] { border-color: #af9367; background: #39434a; color: var(--gold); }
 .genre-chips button:focus-visible { outline-offset: -3px; }
-.library-filters { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 7px; margin-bottom: 6px; }
+.library-filters { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 7px; margin-bottom: 12px; }
 .library-filters .select-control select { min-height: 42px; }
 #library-count { white-space: nowrap; font-size: .8rem; }
 #library-empty { padding-block: 18px; }
@@ -182,6 +182,17 @@ img { display: block; -webkit-user-drag: none; }
 .library-tools { padding-block: 12px 0; flex-wrap: wrap; }
 .library-tools .button { min-height: 44px; padding-inline: 10px; font-size: .8rem; }
 #offline-ready { margin-inline-start: auto; font-size: .75rem; }
+.library-sections { display: grid; gap: 20px; }
+.library-section { min-width: 0; }
+.library-section-title {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin: 0 0 5px;
+  color: var(--gold);
+  font: 400 1.65rem/1.1 "Instrument Serif", Georgia, serif;
+}
+.library-section-title::after { content: ""; flex: 1; height: 1px; background: #d3b7804a; }
 .detail-back {
   display: inline-flex;
   min-height: 44px;
@@ -292,6 +303,8 @@ img { display: block; -webkit-user-drag: none; }
 .song-description strong { font-size: 1rem; font-weight: 670; }
 .song-description small { color: var(--muted); margin-top: 2px; font-size: .76rem; }
 .song-description .song-meta { color: #ded0ae; font-size: .74rem; }
+.song-card[data-grade="tranquillo"] .song-meta { color: #b6dacc; }
+.song-card[data-grade="impegnativo"] .song-meta { color: #ecc3ae; }
 
 .sheet {
   box-sizing: border-box;
@@ -454,8 +467,8 @@ body[data-round="live"] .game-screen { padding-block: max(8px, env(safe-area-ins
 .combo-score strong { color: #ffe4a8; }
 .game-controls { justify-content: flex-end; flex-wrap: wrap; }
 .game-settings { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; }
-.game-settings :is(.button, select, .ornament-control) { min-height: 43px; }
-.ornament-control {
+.game-settings :is(.button, select, .practice-loop) { min-height: 43px; }
+.practice-loop {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -466,7 +479,7 @@ body[data-round="live"] .game-screen { padding-block: max(8px, env(safe-area-ins
   font-size: .79rem;
   white-space: nowrap;
 }
-.ornament-control input { margin: 0; accent-color: var(--gold); }
+.practice-loop input { margin: 0; accent-color: var(--gold); }
 body[data-round="live"] .ready-setting, body[data-round="paused"] .ready-setting, body[data-round="result"] .ready-setting { display: none; }
 .game-strip { display: none; height: 15px; }
 body[data-round="paused"] .game-screen { grid-template-rows: auto auto minmax(0, 1fr) auto; }
@@ -502,6 +515,24 @@ body[data-round="paused"] .game-strip { display: grid; }
   pointer-events: none;
 }
 #lanes { touch-action: none; }
+.guide-badge {
+  position: absolute;
+  z-index: 1;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 24px);
+  margin: 0;
+  padding: 5px 9px;
+  border: 1px solid #c1e3ff96;
+  border-radius: 6px;
+  background: #193449f5;
+  color: #e2f1ff;
+  text-align: center;
+  font-size: .79rem;
+  pointer-events: none;
+}
 .game-floor {
   --pad-gap: clamp(3px, .75vw, 8px);
   --pad-middle: clamp(70px, 22vw, 200px);
@@ -568,6 +599,15 @@ body[data-round="paused"] .game-strip { display: grid; }
 .game-pads .pad[data-cued] .pad-receiver {
   opacity: 1;
   box-shadow: 0 0 9px color-mix(in srgb, var(--lane) 62%, transparent);
+}
+.game-pads .pad[data-guide] {
+  border-color: #c1e3ff;
+  background: linear-gradient(155deg, #446383, #1d344c);
+  box-shadow: inset 0 0 0 2px #c1e3ff80, 0 0 14px #b1dbfc60;
+}
+.game-pads .pad[data-guide] .pad-receiver {
+  background: #dcedff;
+  opacity: 1;
 }
 @media (hover: hover) { .game-pads .pad:hover { border-color: var(--lane); } }
 .game-pads .pad:active, .game-pads .pad.is-pressed {
@@ -698,7 +738,7 @@ body[data-round="paused"] .game-strip { display: grid; }
   .game-song { grid-column: 1 / -1; }
   .game-readout { gap: 9px; }
   .score { justify-items: start; }
-  .game-controls .icon-button, .game-settings :is(.button, select, .ornament-control) { min-height: 40px; }
+  .game-controls .icon-button, .game-settings :is(.button, select, .practice-loop) { min-height: 40px; }
   .game-floor .pad { flex-direction: column; gap: 2px; }
 }
 
@@ -742,7 +782,7 @@ body[data-round="paused"] .game-strip { display: grid; }
   .game-song h1 { font-size: 1.46rem; }
   .score span, .small-time { font-size: .69rem; }
   .score strong { font-size: 1.08rem; }
-  .game-controls .icon-button, .game-settings :is(.button, select, .ornament-control) { min-height: 36px; }
+  .game-controls .icon-button, .game-settings :is(.button, select, .practice-loop) { min-height: 36px; }
   .game-floor .pad { flex-direction: row; }
   body[data-round="live"] :is(.game-floor .pad, .game-feedback) { min-height: clamp(55px, 17dvh, 80px); }
   .game-caption { margin-top: 3px; }

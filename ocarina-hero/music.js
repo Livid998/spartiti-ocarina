@@ -123,24 +123,46 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
     return pitch;
   }
 
-  function estimateDifficulty({ notes }) {
-    if (notes.length < 2) return "tranquillo";
+  function gestureDensity(notes, window) {
     let first = 0;
-    const density = [];
-    let pairs = 0;
-    let rapidPairs = 0;
+    const counts = [0];
     for (const [index, note] of notes.entries()) {
-      while (notes[first].start < note.start - 2) first++;
-      density.push((index - first + 1) / 2);
-      if (fingerings[foldPitch(note.pitch) - 60].length === 2) {
-        pairs++;
-        if (index && note.start - notes[index - 1].start < .35) rapidPairs++;
+      while (note.start - notes[first].start > window + .000001) first++;
+      const density = index - first + 1;
+      counts[density] = (counts[density] ?? 0) + 1;
+    }
+
+    let seen = 0;
+    let usual;
+    let burst;
+    const usualIndex = Math.floor((notes.length - 1) * .9);
+    const burstIndex = Math.floor((notes.length - 1) * .97);
+    for (const [density, count] of counts.entries()) {
+      seen += count ?? 0;
+      if (seen > usualIndex && usual === undefined) usual = density;
+      if (seen > burstIndex) {
+        burst = density;
+        break;
       }
     }
-    density.sort((a, b) => a - b);
-    const busy = density[Math.floor((density.length - 1) * .85)];
-    const score = busy + 1.3 * pairs / notes.length + 2.2 * rapidPairs / notes.length;
-    return score >= 5 ? "impegnativo" : score >= 3.1 ? "medio" : "tranquillo";
+    return { usual: usual ?? 0, burst: burst ?? 0, peak: counts.length - 1 };
+  }
+
+  function evaluateDifficulty({ notes }) {
+    const { usual, burst, peak } = gestureDensity(notes, 1);
+    const rapid = notes.reduce((count, note, index) =>
+      count + Number(index > 0 && note.start - notes[index - 1].start < .15), 0);
+    const effort = Math.round(61 * usual + 27 * burst + 12 * peak + 40 * rapid / Math.max(1, notes.length - 1)) / 100;
+    const grade = effort >= 6 ? "impegnativo" : effort >= 3.5 ? "medio" : "tranquillo";
+    const suggestedSpeed = [.7, .65, .6, .55, .5].find((speed) => {
+      const expected = gestureDensity(notes, speed);
+      return expected.usual <= 5 && expected.burst <= 6;
+    }) ?? .5;
+    return { grade, effort, suggestedSpeed };
+  }
+
+  function estimateDifficulty(chart) {
+    return evaluateDifficulty(chart).grade;
   }
 
   function firstNoteAt(notes, time) {
@@ -159,7 +181,7 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
     if (!notes.length) return [];
     const final = Math.min(duration, notes.at(-1).end + 1);
     const limit = 192;
-    const span = Math.max(21, (final - notes[0].start) / limit);
+    const span = Math.max(8, (final - notes[0].start) / limit);
     const phrases = [];
     let index = 0;
     while (index < notes.length) {
@@ -193,7 +215,7 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
     return phrases;
   }
 
-  function makePlayChart(chart, level = "esperto", { ornaments = level === "facile", speed } = {}) {
+  function makePlayChart(chart, level = "esperto", { ornaments = false, speed } = {}) {
     const mode = gameModes[level] ?? gameModes.esperto;
     const playSpeed = Number.isFinite(speed) && speed > 0 ? speed : mode.speed;
     const phrases = phraseWindows(chart);
@@ -211,21 +233,43 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
         (mode === gameModes.esperto || note.accent || note.hold) &&
         note.start - lastPair >= mode.pairGap && Math.min(fromPrevious, toNext) >= mode.adjacentGap;
 
-      let pad = singlePads[note.pitch % 12];
-      // Quick ornaments alternate thumbs, while separated notes use the same positions throughout the song.
-      if (!usePair && previous?.pads.length === 1 && previous.phrase === phrase && fromPrevious / mode.speed < .23 &&
-        Math.floor(pad / 3) === Math.floor(previous.pads[0] / 3)) {
-        pad = (pad + 3) % 6;
-      }
       if (usePair) lastPair = note.start;
-      notes.push({ ...note, pads: usePair ? fingering : [pad], phrase,
+      notes.push({ ...note, pads: usePair ? fingering : [singlePads[note.pitch % 12]], phrase,
         hold: note.hold && note.end - note.start >= mode.hold, spacing: Infinity });
     }
 
+    alternateFastRuns(notes, .26 * mode.speed);
     addLaneSpacing(notes);
     const groupOrnaments = Boolean(ornaments && mode === gameModes.facile);
     return { ...chart, notes, targets: groupOrnaments ? ornamentTargets(notes, playSpeed) : notes, mode, phrases,
       ornaments: groupOrnaments, playSpeed, guide: [] };
+  }
+
+  function alternateFastRuns(notes, gap) {
+    let start = 0;
+    while (start < notes.length) {
+      let end = start + 1;
+      if (notes[start].pads.length === 1) {
+        while (notes[end]?.pads.length === 1 && notes[end].start - notes[end - 1].start < gap) end++;
+      }
+      if (end > start + 1) {
+        // The entire run chooses a starting thumb from its pitches. Identical runs
+        // use the same motion wherever they recur.
+        let preference = 0;
+        for (let index = start; index < end; index++) {
+          const onLeft = notes[index].pads[0] < 3;
+          const leftIfStartedLeft = (index - start) % 2 === 0;
+          preference += onLeft === leftIfStartedLeft ? 1 : -1;
+        }
+        const startsLeft = preference === 0 ? notes[start].pads[0] < 3 : preference > 0;
+        for (let index = start; index < end; index++) {
+          const pad = notes[index].pads[0];
+          const shouldBeOnLeft = (index - start) % 2 === 0 ? startsLeft : !startsLeft;
+          if ((pad < 3) !== shouldBeOnLeft) notes[index].pads = [5 - pad];
+        }
+      }
+      start = end;
+    }
   }
 
   function addLaneSpacing(notes) {
@@ -269,7 +313,7 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
       const previous = targets.at(-1);
       if (previous?.phrase === target.phrase && target.start - previous.start < (.29 * speed) &&
         Math.floor(target.pads[0] / 3) === Math.floor(previous.pads[0] / 3)) {
-        target.pads = [(target.pads[0] + 3) % 6];
+        target.pads = [5 - target.pads[0]];
       }
       targets.push(target);
       index = end;
@@ -283,7 +327,7 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
     const first = firstNoteAt(chart.notes, preferredStart);
     const pivot = chart.notes[first] ?? chart.notes[0];
     const from = pivot.start;
-    const until = Math.min(chart.duration, preferredEnd > from ? preferredEnd : from + 26);
+    const until = Math.min(chart.duration, preferredEnd > from ? preferredEnd : from + 8);
     const notes = chart.notes.slice(first === chart.notes.length ? 0 : first, firstNoteAt(chart.notes, until)).map((note) => ({
       ...note,
       hold: note.hold && Math.min(note.end, until) - note.start >= .4,
@@ -610,7 +654,7 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
   }
 
   return { tempoTimeline, makeChart, monophonicTrack, arrangeTrack, makeKeyboard, makePlayChart, practicePhrase, phraseWindows,
-    estimateDifficulty, gradeLabels, gameModes, gameKeys, starsFor, makeTrack, validScore, builtInSongs, RhythmRound, formatTime };
+    evaluateDifficulty, estimateDifficulty, gradeLabels, gameModes, gameKeys, starsFor, makeTrack, validScore, builtInSongs, RhythmRound, formatTime };
 })(
   typeof module === "object" ? require("../midi.js") : OcarinaMidi,
   typeof module === "object" ? require("./base-scores.js") : OcarinaHeroBaseScores,
