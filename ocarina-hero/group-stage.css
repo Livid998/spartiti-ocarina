@@ -1,0 +1,230 @@
+.group-panel, .group-concert, .group-stage-cue, .group-result-actions, .group-diary {
+  --group-edge: #c19a638f;
+  --group-gold: #f3d396;
+  --group-mint: #c4e6d3;
+  --group-panel: var(--weave), linear-gradient(145deg, #30483f, #152b36 68%);
+  --group-row: var(--weave), linear-gradient(122deg, #294347, #1a2e36);
+  --group-selected: var(--weave), linear-gradient(126deg, #514731, #2d3630);
+}
+
+.group-panel, .group-concert {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  padding: clamp(8px, 2.4vw, 14px);
+  border: 1px solid var(--group-edge);
+  border-radius: 8px;
+  background: var(--group-panel);
+  box-shadow: inset 0 0 0 3px #ab885234;
+}
+
+.group-panel { grid-column: 1 / -1; }
+.group-panel-heading { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.group-panel-heading img { width: 26px; height: 24px; flex: none; object-fit: contain; }
+.group-panel-heading h2, .group-concert-heading h2 {
+  margin: 0;
+  color: var(--group-gold);
+  font: 745 clamp(1.3rem, 5.2vw, 1.8rem)/1.01 var(--display);
+  overflow-wrap: anywhere;
+}
+
+.group-role-fieldset { display: block; min-width: 0; margin: 0; padding: 0; border: 0; }
+.group-role-list, .group-concert-songs, .group-diary-list { margin: 0; padding: 0; list-style: none; }
+.group-role-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr)); gap: 5px; }
+.group-role-list li { min-width: 0; }
+.group-role-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 39px minmax(0, 1fr) 12px;
+  align-content: center;
+  align-items: center;
+  gap: 2px 6px;
+  width: 100%;
+  min-width: 0;
+  min-height: 53px;
+  padding: 4px 7px 4px 4px;
+  border: 1px solid var(--group-edge);
+  border-radius: 6px;
+  color: var(--paper);
+  background: var(--group-row);
+  text-align: start;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+.group-role-card input[type="radio"] { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+.group-role-card::after {
+  content: "";
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  width: 12px;
+  height: 12px;
+  border: 1px solid #e6cd9caf;
+  border-radius: 50%;
+}
+
+.group-role-card:is(:has(:checked), [aria-pressed="true"], [aria-checked="true"]) {
+  border-color: var(--group-gold);
+  background: var(--group-selected);
+  box-shadow: inset 0 0 0 2px #c1975a46;
+}
+
+.group-role-card:is(:has(:checked), [aria-pressed="true"], [aria-checked="true"])::after {
+  border-color: var(--group-gold);
+  background: radial-gradient(circle, var(--group-gold) 46%, transparent 52%);
+}
+
+.group-role-card:is(:disabled, :has(:disabled)) { opacity: .73; cursor: default; }
+.group-role-card:is(:focus-visible, :has(input:focus-visible)) { outline: 2px solid #ffe6aa; outline-offset: -3px; }
+.group-role-card img { grid-column: 1; grid-row: 1 / span 2; width: 39px; height: 35px; object-fit: contain; }
+.group-role-copy { display: grid; grid-column: 2; min-width: 0; gap: 2px; }
+.group-role-card strong { display: block; font: 775 1.04rem/1.03 var(--display); overflow-wrap: anywhere; }
+.group-role-card small { color: #d8ddce; font-size: .73rem; line-height: 1.15; overflow-wrap: anywhere; }
+.group-role-state { grid-column: 2; min-width: 0; color: var(--group-gold); font-size: .72rem; overflow-wrap: anywhere; }
+.group-role-state:empty { display: none; }
+.group-role-status { color: #dedac7; font-size: .79rem; }
+
+.group-role-status:empty, #group-concert-status:empty, #group-stage-entry:empty, #group-result-status:empty { display: none; }
+.group-play, .group-concert-actions .button {
+  justify-self: stretch;
+  min-height: 45px;
+  min-width: 0;
+  padding: 4px 10px;
+  white-space: normal;
+  text-align: center;
+}
+.group-play img, .group-concert-start img { width: 25px; height: 25px; flex: none; object-fit: contain; }
+
+.group-concert {
+  margin: 0 0 10px;
+  background: var(--weave), radial-gradient(ellipse at 8% 12%, #70593865, transparent 64%), linear-gradient(145deg, #34453e, #182d34);
+}
+
+.group-concert-heading { display: grid; grid-template-columns: 50px minmax(0, 1fr); align-items: center; gap: 7px; }
+.group-concert-crest { width: 50px; height: 48px; object-fit: contain; filter: drop-shadow(0 3px 4px #0f191ccc); }
+.group-concert-heading .meta { margin-top: 3px; color: #e0ddca; font-size: .79rem; line-height: 1.18; }
+.group-concert-songs { display: grid; gap: 4px; counter-reset: group-setlist; }
+.group-concert-songs > li {
+  display: grid;
+  grid-template-columns: 17px minmax(0, 1fr) minmax(90px, .75fr);
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 49px;
+  padding: 3px 5px;
+  border: 1px solid #b0915d5c;
+  border-radius: 5px;
+  background: #10232bd9;
+  counter-increment: group-setlist;
+}
+
+.group-concert-songs > li::before {
+  content: counter(group-setlist);
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 20px;
+  border: 1px solid #b0915d66;
+  border-radius: 3px;
+  color: var(--group-gold);
+  font: 735 .83rem/1 var(--display);
+}
+
+.group-concert-songs > li:is([aria-current="step"], [data-current="true"]) { border-color: #e3c285a3; }
+.group-concert-song, .group-diary-copy { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.group-concert-songs strong, .group-diary-copy strong { font: 720 .99rem/1.08 var(--display); }
+.group-concert-songs small, .group-diary-copy small { color: #d6dac7; font-size: .72rem; line-height: 1.15; }
+.group-concert-songs li > label { min-width: 0; }
+.group-concert-songs select, #group-stage-take {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 3px 4px 5px;
+  border: 1px solid #c1a06e90;
+  border-radius: 5px;
+  color: var(--paper);
+  background: #243941;
+  font: 690 clamp(.7rem, 3vw, .82rem)/1.1 var(--ui-font);
+}
+
+.group-concert-songs select:focus-visible, .group-stage-take-control select:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: -3px;
+}
+
+.group-concert-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+.group-concert-actions .button { flex: 1 1 max-content; }
+
+.group-stage-take-control {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid var(--seam);
+  border-radius: 6px;
+  color: var(--gold);
+  background: var(--woven-panel);
+  font-size: .78rem;
+  font-weight: 690;
+}
+.group-stage-take-control select { flex: 1 1 145px; }
+
+.group-stage-cue {
+  --cue-color: #d7ddc9;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: 24px minmax(0, .9fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: 5px;
+  min-height: 29px;
+  min-width: 0;
+  padding: 2px 6px 2px 3px;
+  border: 1px solid #afaa747f;
+  border-radius: 5px;
+  color: var(--cue-color);
+  background: var(--weave), #192d31;
+}
+
+.group-stage-cue[data-phase="entry"] { --cue-color: var(--group-gold); border-color: #f1c97dc4; background: var(--weave), #423829; }
+.group-stage-cue[data-phase="playing"] { --cue-color: var(--group-mint); border-color: #90bca899; background: var(--weave), #1f3a34; }
+.group-stage-cue img { width: 24px; height: 23px; object-fit: contain; }
+#group-stage-role, #group-stage-entry { min-width: 0; color: inherit; overflow-wrap: anywhere; }
+#group-stage-role { font: 750 .96rem/1 var(--display); }
+#group-stage-entry { justify-self: end; padding-inline-start: 5px; font-size: .75rem; font-weight: 755; line-height: 1.12; text-align: end; }
+
+.group-result-actions {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 5px;
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid var(--group-edge);
+  border-radius: 6px;
+  color: var(--group-gold);
+  background: var(--group-panel);
+}
+
+.group-result-actions #group-result-status { color: #f4dbae; font-size: .8rem; overflow-wrap: anywhere; }
+.group-actions, .group-diary-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+.group-actions .button, .group-diary-actions .button {
+  flex: 1 1 max-content;
+  min-height: 44px;
+  min-width: 0;
+  padding: 4px 7px;
+  white-space: normal;
+  font-size: .77rem;
+  text-align: center;
+}
+
+.group-diary-list { display: grid; gap: 5px; margin-top: 6px; }
+.group-diary-list > li { display: grid; min-width: 0; gap: 5px; padding: 6px; border: 1px solid var(--group-edge); border-radius: 6px; background: var(--group-row); }
+
+@media (min-width: 560px) {
+  .group-play { justify-self: start; }
+  .group-concert-actions { justify-content: flex-start; }
+  .group-concert-actions .button { flex-grow: 0; }
+  .group-diary-list > li { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+}

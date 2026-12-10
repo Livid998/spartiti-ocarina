@@ -10,6 +10,11 @@
     legacyMixedId, legacyAccordionId, trials, authoredEditions } = OcarinaHeroEnsemblePlay;
   const performanceEvents = OcarinaHeroPerformanceEvents;
   const { concert: lanternConcert, chamberConcert, concerts, concertEditions } = performanceEvents;
+  const groupProgram = "gruppo-lanterne";
+  const groupSet = ["lanterna-lago", "danza-dei-korogu", "rondo-all-hyruliana"];
+  const groupProgress = OcarinaHeroGroupProgress.create();
+  const groupChoices = new Map();
+  const groupArrangements = new WeakMap();
   const $ = (id) => document.getElementById(id);
   const screens = ["brani", "brano", "editor", "catalogo", "percorso", "profilo", "ascolta", "suona", "bottega", "gioca"];
   const release = document.querySelector('meta[name="ocarina-build"]');
@@ -193,6 +198,10 @@
   let equippedLooks;
   let concertRun;
   let concertSelection = lanternConcert.id;
+  let groupRun;
+  let groupConcert;
+  let groupTakeId;
+  let groupResult;
   let incomingChallenge;
   let resultChallenge;
   let phraseGoal;
@@ -478,9 +487,50 @@
         pulse: voice.pulse,
         volume: volume * (voice.pulse ? .82 : 1),
       });
+      captureGroupVoice(run, voice, when + delay - run.started, voice.end - voice.start);
       if (release.ringDuration) ring = Math.max(ring, delay + release.ringDuration);
     }
     return ring || undefined;
+  }
+
+  function captureGroupVoice(run, note, start, duration) {
+    if (!run.takeEvents || start + duration <= 0 || start >= run.round.duration) return null;
+    if (run.takeEvents.length >= 12000) {
+      run.takeOverflow = true;
+      return null;
+    }
+    const event = { pitch: note.pitch, start: Math.max(0, start), end: Math.min(start + duration, run.round.duration),
+      family: note.family ?? run.family, pulse: Boolean(note.pulse) };
+    if (event.end - event.start < .001) return null;
+    run.takeEvents.push(event);
+    return event;
+  }
+
+  function groupBacking(role, counterpart, take, from, duration, speed) {
+    const events = role.backing({ from, duration, speed, includePartner: !take });
+    const backing = [];
+    const partner = [];
+    for (const event of events) {
+      const voices = [];
+      for (const voice of event.voices) {
+        if (voice.counterpart && voice.family) {
+          partner.push({ ...voice, start: event.start, type: "group-voice" });
+        } else voices.push(voice);
+      }
+      if (voices.length || event.accent) backing.push({ ...event, voices, type: "base" });
+    }
+    if (take) {
+      for (const event of take.events) partner.push({ ...event, family: event.family ?? counterpart.family,
+        timbre: event.timbre ?? take.timbre, duration: event.end - event.start, velocity: .92, type: "group-voice" });
+    }
+    return { backing, partner };
+  }
+
+  function playGroupVoice(run, cue, when, since = 0) {
+    const length = cue.duration - since;
+    if (length <= 0) return;
+    playLead(cue.pitch, when, length, { channel: cue, backing: true, pulse: cue.pulse,
+      timbre: cue.timbre ?? run.voiceFor(cue.family), volume: .69 * (cue.velocity ?? 1) });
   }
 
   function overlappingNotes(notes) {
@@ -906,6 +956,7 @@
   }
 
   function renderConcert(progress) {
+    renderGroupConcert();
     const card = $("concert-card");
     const stage = $("course-stage");
     const saved = performanceEvents.loadConcertProgress();
@@ -941,6 +992,259 @@
       if (index === next) row.setAttribute("aria-current", "step");
       return row;
     }));
+  }
+
+  function groupArrangement(item, choice = "0") {
+    if (!presets.includes(item)) return null;
+    let tracks = groupArrangements.get(item);
+    if (!tracks) groupArrangements.set(item, tracks = new Map());
+    if (tracks.has(choice)) return tracks.get(choice);
+    const { track } = trackChart(item, choice);
+    const base = editions.get(item.id)?.[0];
+    const family = ensembleFamilies(base)[0] ?? "ocarina";
+    const arranged = OcarinaHeroGroupScores.arrange({ song: item, track, trackIndex: Number(choice) || 0, family });
+    const key = item.id + (choice === "0" ? "" : "-movimento-" + choice);
+    const group = arranged && { ...arranged, key, item, choice, roles: arranged.roles.map((role) => ({
+      ...role, score: { ...item, id: key + "-gruppo-" + role.id, parts: [role.track] },
+    })) };
+    tracks.set(choice, group);
+    return group;
+  }
+
+  function groupRoleLabel(role) {
+    return timbres[role.family].label;
+  }
+
+  function renderGroupRoles() {
+    const group = groupArrangement(song, $("track").value);
+    $("group-roles").hidden = !group;
+    if (!group) return;
+    const selected = groupChoices.get(group.key) ?? group.roles[0].id;
+    const list = $("group-role-list");
+    list.replaceChildren(...group.roles.map((role) => {
+      const row = document.createElement("li");
+      const card = document.createElement("label");
+      card.className = "group-role-card";
+      const input = document.createElement("input");
+      input.type = "radio";
+      input.name = "group-role";
+      input.value = role.id;
+      input.checked = role.id === selected;
+      const icon = document.createElement("img");
+      icon.className = "group-role-art";
+      icon.src = familyIcon(role.family);
+      icon.alt = "";
+      const copy = document.createElement("span");
+      copy.className = "group-role-copy";
+      const name = document.createElement("strong");
+      name.textContent = groupRoleLabel(role);
+      const title = document.createElement("small");
+      title.textContent = role.title + " · " + gradeLabels[trackChart(role.score, "0").grade];
+      copy.append(name, title);
+      const record = groupProgress.record(group.key, role.id, { version: group.version });
+      const state = document.createElement("span");
+      state.className = "group-role-state";
+      state.textContent = record ? courseStarText(record.stars) + " · " + scoreText(record.score) : "";
+      state.hidden = !record;
+      card.append(input, icon, copy, state);
+      row.append(card);
+      return row;
+    }));
+  }
+
+  function renderGroupConcert() {
+    const saved = groupProgress.concert();
+    const best = groupProgress.bestConcert(groupProgram);
+    $("group-concert").hidden = false;
+    write("group-concert-status", saved ? `${saved.results.length} / ${groupSet.length} brani completati`
+      : best ? `${best.label} · ${scoreText(best.score)}` : "Scegli una parte per ciascun brano.");
+    write("group-concert-action-label", saved ? "Riprendi il concerto" : "Inizia il concerto");
+    $("group-concert-discard").hidden = !saved;
+    $("group-concert-songs").replaceChildren(...groupSet.map((id, index) => {
+      const item = presets.find((entry) => entry.id === id);
+      const group = groupArrangement(item);
+      const row = document.createElement("li");
+      const copy = document.createElement("span");
+      copy.className = "group-concert-song";
+      const title = document.createElement("strong");
+      title.textContent = item.title;
+      copy.append(title);
+      if (saved?.results[index]) {
+        const status = document.createElement("small");
+        status.textContent = courseStarText(saved.results[index].stars);
+        copy.append(status);
+      }
+      const select = document.createElement("select");
+      select.dataset.groupLeg = id;
+      select.setAttribute("aria-label", "Parte per " + item.title);
+      for (const role of group.roles) select.add(new Option(groupRoleLabel(role), role.id));
+      select.value = saved?.legs[index]?.role ?? groupChoices.get(group.key) ?? group.roles[index ? 1 : 0].id;
+      select.disabled = Boolean(saved);
+      if (saved?.results.length === index) row.setAttribute("aria-current", "step");
+      row.append(copy, select);
+      return row;
+    }));
+  }
+
+  function openGroupRole(group, roleId, { take, leg } = {}) {
+    const role = group?.roles.find(({ id }) => id === roleId);
+    if (!role) return;
+    groupChoices.set(group.key, roleId);
+    groupRun = { group, role, leg };
+    if (!leg) groupConcert = null;
+    groupTakeId = take?.id;
+    incomingChallenge = null;
+    concertRun = null;
+    listeningEdition = null;
+    const level = take?.level ?? leg?.level ?? $("game-mode").value;
+    if (take) manuallySetSpeed.set(recordKey(role.score, "0", level), String(take.speed));
+    prepareCourseGame(group.item, group.choice, level, "intero");
+    if (screen === "gioca") $("game-toggle").focus({ preventScroll: true });
+  }
+
+  function startGroupConcert() {
+    let progress = groupProgress.concert();
+    if (!progress) {
+      const legs = [...$("group-concert-songs").querySelectorAll("select")].map((select) => {
+        const group = groupArrangement(presets.find(({ id }) => id === select.dataset.groupLeg));
+        const role = group.roles.find(({ id }) => id === select.value);
+        const level = "facile";
+        return { song: group.key, role: role.id, version: group.version, level, speed: recommendedSpeed(role.score, "0", level) };
+      });
+      const created = groupProgress.startConcert({ id: localId("gruppo"), program: groupProgram, legs });
+      progress = created.progress ?? groupProgress.concert();
+    }
+    if (progress) openGroupLeg(progress);
+  }
+
+  function openGroupLeg(progress) {
+    const leg = progress.legs[progress.results.length];
+    if (!leg) return;
+    const group = groupArrangement(presets.find(({ id }) => id === leg.song));
+    if (!group || leg.version !== group.version) {
+      write("group-concert-status", "Questa scaletta usa un arrangiamento precedente.");
+      return;
+    }
+    groupConcert = { id: progress.id, index: progress.results.length };
+    openGroupRole(group, leg.role, { leg });
+  }
+
+  function groupTakes(level, speed) {
+    if (!groupRun || groupRun.leg) return [];
+    const { group, role } = groupRun;
+    return groupProgress.compatibleTakes({ song: group.key, version: group.version, role: role.id, level, speed });
+  }
+
+  function renderGroupTakeOptions(level, speed) {
+    const takes = groupTakes(level, speed);
+    const select = $("group-stage-take");
+    if (!takes.some(({ id }) => id === groupTakeId)) groupTakeId = undefined;
+    select.replaceChildren(new Option("Compagni del gioco", ""), ...takes.map((take) =>
+      new Option(take.name, take.id)));
+    select.value = groupTakeId ?? "";
+    $("group-stage-take-control").hidden = !takes.length;
+  }
+
+  function groupFromKey(key) {
+    const [id, choice = "0"] = key.split("-movimento-");
+    return groupArrangement(presets.find((item) => item.id === id), choice);
+  }
+
+  function renderGroupDiary() {
+    $("group-diary").hidden = false;
+    const list = $("group-diary-list");
+    const rows = groupProgress.takes().map((take) => {
+      const group = groupFromKey(take.song);
+      const role = group?.roles.find(({ id }) => id === take.role);
+      const next = group?.roles.find(({ id }) => id !== take.role);
+      const row = document.createElement("li");
+      const copy = document.createElement("span");
+      copy.className = "group-diary-copy";
+      const title = document.createElement("strong");
+      title.textContent = group?.item.title ?? take.name;
+      const meta = document.createElement("small");
+      meta.textContent = [role && groupRoleLabel(role), gameModes[take.level]?.label, tempoPercent(take.speed)].filter(Boolean).join(" · ");
+      copy.append(title, meta);
+      const actions = document.createElement("span");
+      actions.className = "group-diary-actions";
+      const play = document.createElement("button");
+      play.type = "button";
+      play.className = "button secondary";
+      play.disabled = !next || group.version !== take.version;
+      play.textContent = next ? "Suona " + groupRoleLabel(next) : "Suona insieme";
+      play.addEventListener("click", () => openGroupRole(group, next.id, { take }));
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "button secondary";
+      remove.textContent = "Elimina";
+      remove.setAttribute("aria-label", "Elimina " + take.name);
+      remove.addEventListener("click", () => {
+        if (confirm("Eliminare la registrazione «" + take.name + "»?")) {
+          groupProgress.deleteTake(take.id);
+          renderGroupDiary();
+        }
+      });
+      actions.append(play, remove);
+      row.append(copy, actions);
+      return row;
+    });
+    if (!rows.length) {
+      const empty = document.createElement("li");
+      empty.textContent = "Salva una parte dopo aver suonato in gruppo.";
+      rows.push(empty);
+    }
+    list.replaceChildren(...rows);
+  }
+
+  function finishGroupRound(run, entry) {
+    const { group, role, leg } = run.group;
+    const record = groupProgress.saveRecord(group.key, role.id, { ...entry, level: run.level, version: group.version });
+    const concert = leg && groupConcert ? groupConcert.finish ?? groupProgress.finishLeg(groupConcert.id, groupConcert.index, entry) : null;
+    if (concert?.ok) groupConcert.finish = concert;
+    const name = group.item.title + " · " + groupRoleLabel(role);
+    const events = run.takeEvents.filter(({ start, end }) => end - start >= .001);
+    const take = events.length && !run.takeOverflow ? {
+      name, song: group.key, role: role.id, version: group.version, level: run.level, speed: run.speed,
+      duration: run.round.duration, timbre: run.voiceFor(role.family), events,
+    } : null;
+    groupResult = { take, concert, status: concert && !concert.ok ? "La scaletta è cambiata. Riaprila dal Percorso."
+      : concert?.summary ? `${concert.summary.label} · ${scoreText(concert.summary.score)} nel concerto`
+      : concert?.ok ? `${concert.progress.results.length} / ${groupSet.length} brani completati` : groupRoleLabel(role) };
+    if (record.ok && !record.saved || concert?.ok && !concert.saved) groupResult.status += " · Disponibile in questa sessione";
+    return record.improved ? "Nuovo record per questa parte" : "";
+  }
+
+  function renderGroupResult() {
+    $("group-result-actions").hidden = !groupResult;
+    $("group-save-take").hidden = !groupResult?.take;
+    $("group-change-role").hidden = !groupResult || Boolean(groupConcert);
+    const next = groupResult?.concert;
+    $("group-next-song").hidden = !next?.ok;
+    write("group-result-status", groupResult?.status ?? "");
+    write("group-next-song", next?.summary ? "Torna al Percorso" : "Prossimo brano");
+  }
+
+  function renderGroupCue(run, time) {
+    const cue = $("group-stage-cue");
+    cue.toggleAttribute("hidden", !groupRun);
+    if (!groupRun) return;
+    const { role, group, leg } = groupRun;
+    const partner = group.roles.find(({ id }) => id !== role.id);
+    const position = Math.max(0, time);
+    const notes = run?.round.notes;
+    const next = notes && firstAfter(notes, position, "start");
+    const gap = notes?.[next]?.start - position;
+    const previous = notes?.[next - 1];
+    const resting = run && gap > .28 && (time < 0 || !previous || previous.end + .14 < position);
+    const leadIn = resting && gap <= run.beat * 2.03;
+    const phase = leadIn ? "entry" : resting ? "waiting" : "playing";
+    if (cue.dataset.phase !== phase) cue.dataset.phase = phase;
+    const icon = familyIcon(resting && !leadIn ? partner.family : role.family);
+    if ($("group-stage-icon").getAttribute("src") !== icon) $("group-stage-icon").src = icon;
+    write("group-stage-role", "Tu · " + groupRoleLabel(role));
+    write("group-stage-entry", leadIn ? (gap > run.beat * 1.03 ? "Entri fra 2 battiti" : "Entri al prossimo battito")
+      : resting ? "Ascolta " + groupRoleLabel(partner) : leg && groupConcert ? `Brano ${groupConcert.index + 1} / ${groupSet.length}`
+        : run?.take ? "Con la tua registrazione" : "Con " + groupRoleLabel(partner));
   }
 
   function concertLineup(program) {
@@ -1284,7 +1588,7 @@
     const concertLeg = currentConcertLeg();
     const pinned = concertLeg ? (concertLeg.edition ? scoreById.get(concertLeg.edition)
       : concertLeg.arrangement === "ensemble" ? ensembles.get(song.id) : song) : null;
-    performanceItem = ensemblePreview?.score ?? scoreById.get(incomingChallenge?.songId) ?? pinned ?? listeningEdition ?? preferredEdition(song);
+    performanceItem = groupRun?.role.score ?? ensemblePreview?.score ?? scoreById.get(incomingChallenge?.songId) ?? pinned ?? listeningEdition ?? preferredEdition(song);
     ensembleChoice = editionFamilies(performanceItem).length > 1;
     const { track, notation, grade } = trackChart(performanceItem, performanceChoice());
     performanceTrack = track;
@@ -1325,6 +1629,7 @@
     updateArrangementControls();
     applyTimbre();
     updateRecordDisplay();
+    if (!groupRun) renderGroupRoles();
     renderLibrary();
   }
 
@@ -1478,7 +1783,7 @@
     const trial = editorTrial?.item === song ? editorTrial : null;
     const practice = Boolean(trial || ensemblePreview) || song === harpWarmup || $("game-format").value === "frase";
     const suggestedSpeed = recommendedSpeed(performanceItem, performanceChoice(), level);
-    const speed = String(incomingChallenge?.speed ?? currentConcertLeg()?.speed ??
+    const speed = String(groupRun?.leg?.speed ?? incomingChallenge?.speed ?? currentConcertLeg()?.speed ??
       manuallySetSpeed.get(recordKey(performanceItem, performanceChoice(), level)) ?? suggestedSpeed);
     $("game-speed").value = speed;
     const optimizeThumbs = incomingChallenge?.optimizeThumbs ?? adaptiveFingering;
@@ -1494,7 +1799,7 @@
     write("game-challenge", incomingChallenge ? "Sfida · Stesso spartito, livello e velocità."
       : concertRun ? concerts.find(({ id }) => id === (concertRun.checkpoint.program ?? lanternConcert.id)).title +
         " · " + (concertRun.index + 1) + " / " + concertRun.checkpoint.legs.length : "");
-    $("game-format").closest("label").hidden = Boolean(trial || instrumentTrial || ensemblePreview) || song === harpWarmup;
+    $("game-format").closest("label").hidden = Boolean(trial || instrumentTrial || ensemblePreview || groupRun?.leg) || song === harpWarmup;
     $("editor-trial-back").hidden = !trial;
     $("editor-trial-result-back").hidden = !trial;
     $("instrument-trial-result-back").hidden = !instrumentTrial;
@@ -1511,11 +1816,12 @@
     if (slower) hints.push("Passaggio stretto. Prova il tempo al " + tempoPercent(Number(slower.value)) + ".");
     $("game-fingering-hint").hidden = hints.length === 0;
     write("game-fingering-hint", hints.join(" "));
-    const edition = editionLabel(performanceItem, performanceTrack);
+    const edition = groupRun ? "In gruppo · " + groupRoleLabel(groupRun.role) : editionLabel(performanceItem, performanceTrack);
     $("game-format").options[0].textContent = edition.startsWith("Estratto") ? "Estratto intero" : "Edizione intera";
     write("game-meta", gameModes[level].label + " · Tempo " + tempo);
     write("game-edition", (ensemblePreview && ensembleChoice ? "Prova del cambio" : practice ? "Frase di prova" : edition)
       + " · " + formatTime(playChart.duration / Number(speed)));
+    renderGroupTakeOptions(level, Number(speed));
     reset();
     refresh();
   }
@@ -1913,6 +2219,12 @@
       selectSong(trialReturnSong);
       trialReturnSong = null;
     }
+    if (next !== "gioca" && groupRun) {
+      groupRun = null;
+      groupConcert = null;
+      groupTakeId = undefined;
+      chooseTrack();
+    }
     if (next !== "gioca" && (incomingChallenge || concertRun)) {
       const previous = concertRun?.returnSong;
       incomingChallenge = null;
@@ -1927,7 +2239,7 @@
     reset();
     screen = next;
     document.body.dataset.screen = screen;
-    const tab = screen === "gioca" && concertRun ? "percorso"
+    const tab = screen === "gioca" && (concertRun || groupConcert) ? "percorso"
       : ["catalogo", "editor", "brano", "ascolta", "gioca"].includes(screen) ? "brani"
         : screen;
     $("import-button").hidden = screen !== "brani" && screen !== "catalogo";
@@ -1949,6 +2261,7 @@
     if (screen === "profilo") {
       updateProfile();
       renderProfile();
+      renderGroupDiary();
       $("diary-title").focus({ preventScroll: true });
     }
     if (screen === "suona") applyTimbre();
@@ -1975,6 +2288,7 @@
     if ($("practice-checkpoint").open) $("practice-checkpoint").close("reset");
     result = null;
     resultChallenge = null;
+    groupResult = null;
     write("practice-message", "");
     write("listen-status", "");
     write("game-status", "Tocca a tempo o scorri fra i tasti collegati.");
@@ -2004,9 +2318,10 @@
     $("game-stop").title = stopLabel;
     $("replay").disabled = loading;
     $("results").hidden = !result;
+    renderGroupResult();
     for (const control of $("gioca").querySelectorAll(".game-settings select, .game-settings input")) {
       control.disabled = Boolean(playRun) || loading ||
-        Boolean((concertRun || incomingChallenge || ensemblePreview) && ["game-mode", "game-speed", "game-format"].includes(control.id));
+        Boolean((concertRun || groupConcert || incomingChallenge || ensemblePreview) && ["game-mode", "game-speed", "game-format"].includes(control.id));
     }
     $("listen-speed").disabled = Boolean(listenRun) || loading;
     $("game-instrument-picker").disabled = Boolean(playRun) || loading || Boolean(instrumentTrial);
@@ -2156,7 +2471,11 @@
       const looksAtStart = equippedLooks;
       const voiceFor = (voiceFamily) => looksAtStart[voiceFamily ?? family].timbre;
       const sections = part.sections?.map((section) => ({ ...section, start: section.start / speed })) ?? [];
-      const backing = makeBacking({
+      const playingGroup = playing ? groupRun : null;
+      const counterpart = playingGroup?.group.roles.find(({ id }) => id !== playingGroup.role.id);
+      const take = playingGroup && !practice && groupTakes(level, speed).find(({ id }) => id === groupTakeId);
+      const companions = playingGroup ? groupBacking(playingGroup.role, counterpart, take, from, part.duration, speed) : null;
+      const backing = companions?.backing ?? makeBacking({
         songId: performanceItem.id, trackIndex: Number(performanceChoice()), track: performanceTrack,
         ticksPerBeat: performanceTrack.ticksPerBeat ?? performanceItem.ticksPerBeat,
         tempoChanges: performanceTrack.tempoChanges ?? performanceItem.tempoChanges,
@@ -2169,7 +2488,8 @@
           if (accent && cue.start - (backingAccents.at(-1)?.start ?? -Infinity) >= .28) backingAccents.push(cue);
         }
       }
-      const base = guided ? [...backing.map((cue) => ({ ...cue, start: previewFrom + cue.start })), ...backing] : backing;
+      const band = companions ? [...backing, ...companions.partner].sort((a, b) => a.start - b.start) : backing;
+      const base = guided ? [...band.map((cue) => ({ ...cue, start: previewFrom + cue.start })), ...band] : band;
       const cues = [...base];
       if (!playing || guided) {
         const onset = guided ? previewFrom : 0;
@@ -2191,6 +2511,8 @@
         overlaps: playing ? overlappingNotes(round.notes) : null,
         family, voiceFor, sections, beats: sections.length ? part.beats.map((start) => start / speed) : [],
         goal: practice ? null : phraseGoal, challenge: incomingChallenge, chart: part,
+        group: playingGroup, counterpart, take, takeEvents: playingGroup && !practice ? [] : null,
+        takeHolds: playingGroup && !practice ? new Map() : null,
         gold: playing && !practice && isCatalogEdition()
           ? OcarinaHeroGoldPhrases.create(performanceItem.id, part, round, speed, { backing, notation: chart }) : null,
         item: performanceItem, choice: performanceChoice(), level,
@@ -2198,7 +2520,7 @@
         cues, base, backingAccents, nextCue: 0, crossed: 0, voices: new Map(), timing: [], practice, changeTrial, guided, guideVolume, previewFrom, beatsIn,
         passagePractice, loop: practice && !passagePractice && $("game-loop").checked, previousCoverage,
         phraseIndex: passagePractice?.index ?? Number($("game-phrase").value),
-        record: playing && !practice && (!incomingChallenge || canPlayEdition(song, performanceItem)) ?
+        record: playing && !playingGroup && !practice && (!incomingChallenge || canPlayEdition(song, performanceItem)) ?
           performanceRecordKey(level) : null,
       };
       loading = false;
@@ -2234,6 +2556,8 @@
     const time = elapsed(session);
     session.paused = time;
     if (session.mode === "gioca") session.round.suspend(time);
+    for (const event of session.takeHolds?.values() ?? []) event.end = Math.min(event.end, time);
+    session.takeHolds?.clear();
     cancelAnimationFrame(frame);
     instrument.stop();
     session.voices.clear();
@@ -2264,7 +2588,9 @@
       run.nextCue = firstAfter(run.cues, time - .025, "start");
       for (const cue of run.base) {
         if (cue.start >= time - .025) break;
-        if (cue.ensemble && cue.start + cue.duration > time) {
+        if (cue.type === "group-voice" && cue.start + cue.duration > time) {
+          playGroupVoice(run, cue, instrument.time, time - cue.start);
+        } else if (cue.ensemble && cue.start + cue.duration > time) {
           instrument.playBacking(cue, instrument.time, time - cue.start);
         }
       }
@@ -2310,6 +2636,8 @@
         const late = time - cue.start;
         if (late <= .055) instrument.playBacking(cue, when);
         else if (cue.ensemble && late < cue.duration) instrument.playBacking(cue, when, late);
+      } else if (cue.type === "group-voice") {
+        playGroupVoice(run, cue, when, Math.max(0, time - cue.start));
       } else if ((cue.type === "note" || cue.type === "guide") && cue.start + cue.duration > time) {
         const mix = cue.type === "guide" ? { channel: "guide", volume: run.guideVolume } : {};
         playLead(cue.pitch, when, cue.duration - Math.max(0, time - cue.start), { ...mix, timbre: cue.timbre,
@@ -2355,7 +2683,7 @@
           star.toggleAttribute("data-earned", index < stars);
         }
         const resultCover = $("results-cover");
-        resultCover.src = coverPath(run.item) ?? "assets/kit/locations/concerto.webp";
+        resultCover.src = coverPath(run.group?.group.item ?? run.item) ?? "assets/kit/locations/concerto.webp";
         resultCover.hidden = false;
         const completedLabel = result.notes.some((note) => note.compound) ? "gesti riusciti" : "note riuscite";
         write("results-summary", `${Math.floor(result.coverage)}% ${completedLabel} · ${Math.floor(result.accuracy ?? 0)}% precisione`);
@@ -2369,7 +2697,7 @@
         };
         const improved = run.record && betterRecord(entry, records.get(run.record));
         const comparison = finishPerformance(run, entry, improved);
-        const record = run.record ? saveRecord(run.record, entry) : "";
+        const record = run.group && !run.practice ? finishGroupRound(run, entry) : run.record ? saveRecord(run.record, entry) : "";
         write("results-record", record);
         $("results-record").toggleAttribute("data-tokens", /\bgetton[ei]\b/u.test(record));
         showPhrases(run, comparison?.deltas);
@@ -2447,6 +2775,7 @@
       const round = run?.round ?? result;
       const duration = round?.duration ?? playChart.duration / Number($("game-speed").value);
       renderInstrumentCue(run, time);
+      renderGroupCue(run, time);
       renderPhraseGoal(run, time, renderGold(run, time));
       updateProgress("game", time, duration);
       const score = round?.score ?? 0;
@@ -3396,6 +3725,8 @@
         const release = playLead(note.pitch, instrument.time, duration, { live: true, timbre: session.voiceFor(note.family),
           articulation, channel, duck: !note.pulse, pulse: note.pulse, volume: note.pulse ? .82 : 1 });
         ring = release.ringDuration;
+        const event = captureGroupVoice(session, note, instrument.time - session.started, duration);
+        if (event && note.hold) session.takeHolds.set(note, event);
         if (note.hold && family !== "arpa") session.voices.set(note, release);
       }
       if (family === "arpa") {
@@ -3438,10 +3769,14 @@
       delete $("free-pads").dataset.bellows;
     }
     if (session?.mode === "gioca" && session.paused === null) {
-      session.round.release(input.lane, time ?? elapsed(session), id);
+      const releaseTime = time ?? elapsed(session);
+      session.round.release(input.lane, releaseTime, id);
       for (const [note, release] of session.voices) {
         if (!note.pads.includes(input.lane)) continue;
         release?.({ natural: note.status === "played" });
+        const event = session.takeHolds?.get(note);
+        if (event && note.status !== "played") event.end = Math.min(event.end, releaseTime);
+        session.takeHolds?.delete(note);
         session.voices.delete(note);
       }
     }
@@ -4024,6 +4359,46 @@
     });
   }
   $("track").addEventListener("change", chooseTrack);
+  $("group-role-list").addEventListener("change", (event) => {
+    if (event.target.name !== "group-role") return;
+    const group = groupArrangement(song, $("track").value);
+    if (group) groupChoices.set(group.key, event.target.value);
+  });
+  $("group-play").addEventListener("click", () => {
+    const group = groupArrangement(song, $("track").value);
+    if (group) openGroupRole(group, groupChoices.get(group.key) ?? group.roles[0].id);
+  });
+  $("group-concert-songs").addEventListener("change", (event) => {
+    if (event.target.dataset.groupLeg) groupChoices.set(event.target.dataset.groupLeg, event.target.value);
+  });
+  $("group-concert-start").addEventListener("click", startGroupConcert);
+  $("group-concert-discard").addEventListener("click", () => {
+    const progress = groupProgress.concert();
+    if (!progress || !confirm("Abbandonare il concerto in corso?")) return;
+    groupProgress.discardConcert(progress.id);
+    renderGroupConcert();
+  });
+  $("group-stage-take").addEventListener("change", (event) => { groupTakeId = event.target.value || undefined; });
+  $("group-change-role").addEventListener("click", () => { location.hash = "brano"; });
+  $("group-next-song").addEventListener("click", () => {
+    if (groupResult?.concert?.summary) location.hash = "percorso";
+    else {
+      const progress = groupProgress.concert();
+      if (progress?.id === groupConcert?.id) openGroupLeg(progress);
+      else location.hash = "percorso";
+    }
+  });
+  $("group-save-take").addEventListener("click", () => {
+    const take = groupResult?.take;
+    if (!take) return;
+    const saved = groupProgress.saveTake({ ...take, id: localId("parte") });
+    if (saved.ok) {
+      groupResult.take = null;
+      groupResult.status = saved.saved ? "Parte salvata nel Diario" : "Parte disponibile in questa sessione";
+    } else groupResult.status = saved.reason === "limit" ? "Diario pieno. Elimina una registrazione per fare spazio."
+      : "Impossibile salvare questa parte.";
+    renderGroupResult();
+  });
   $("library-search").addEventListener("input", renderLibrary);
   for (const chip of $("brani").querySelectorAll("[data-genre]")) {
     chip.addEventListener("click", () => {
@@ -4322,6 +4697,10 @@
   touchLandscape.addEventListener("change", renderPracticeOrientation);
   window.addEventListener("pageshow", checkVersion);
   window.addEventListener("storage", (event) => {
+    const groupKeys = OcarinaHeroGroupProgress.keys;
+    if (screen === "percorso" && (event.key === groupKeys.concerts || event.key === null)) renderGroupConcert();
+    if (screen === "profilo" && (event.key === groupKeys.takes || event.key === null)) renderGroupDiary();
+    if (screen === "brano" && (event.key === groupKeys.records || event.key === null)) renderGroupRoles();
     if (event.key === performanceEvents.concertKey) {
       updateProfile();
       if (screen === "percorso") renderConcert(courseProgress());

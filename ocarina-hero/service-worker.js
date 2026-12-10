@@ -1,6 +1,6 @@
 "use strict";
 
-const release = "gesti-28";
+const release = "gruppo-29";
 importScripts("guest-scores.js?v=" + release, "concert-scores.js?v=" + release, "instrument-looks.js?v=" + release);
 const root = new URL("./", self.location.href);
 const cachePrefix = "ocarina-hero-offline-";
@@ -47,6 +47,7 @@ const assets = new Set([
   "instrument-pads.css?v=" + release,
   "pad-sprites.css?v=" + release,
   "extended-instruments.css?v=" + release,
+  "group-stage.css?v=" + release,
   "score-link.js?v=" + release,
   "score-qr.js?v=" + release,
   "game.js?v=" + release,
@@ -62,6 +63,8 @@ const assets = new Set([
   "ensemble-play.js?v=" + release,
   "harmonic-scores.js?v=" + release,
   "accompaniment.js?v=" + release,
+  "group-scores.js?v=" + release,
+  "group-progress.js?v=" + release,
   "instrument.js?v=" + release,
   "instrument-looks.js?v=" + release,
   "editor.js?v=" + release,
