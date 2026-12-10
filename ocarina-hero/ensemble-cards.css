@@ -16,16 +16,32 @@
 }
 
 .ensemble-card-badge::before {
-  width: 7px;
-  height: 7px;
+  width: 14px;
+  height: 14px;
   flex: none;
-  margin-inline: 1px 3px;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-  box-shadow: 3px -2px 0 -1px #261d1d, 3px -2px 0 0 currentColor;
   content: "";
+  background: url("assets/kit/pictograms/badge-ensemble.webp") center / contain no-repeat;
 }
 
+.arrangement-version[data-arrangement] strong::before,
+.arrangement-actions > [data-arrangement-unlock]::before {
+  display: inline-block;
+  width: 1.15em;
+  height: 1.15em;
+  margin-inline-end: .25em;
+  vertical-align: -.2em;
+  background: center / contain no-repeat;
+  content: "";
+}
+.arrangement-version[data-arrangement="solo"] strong::before {
+  background-image: url("assets/kit/pictograms/badge-base.webp");
+}
+.arrangement-version[data-arrangement="ensemble"] strong::before {
+  background-image: url("assets/kit/pictograms/badge-ensemble.webp");
+}
+.arrangement-actions > [data-arrangement-unlock]::before {
+  background-image: url("assets/kit/pictograms/edition-lock.webp");
+}
 .song-meta:has(> .ensemble-card-badge),
 .course-stage li div > span:has(> .ensemble-card-badge) {
   display: flex;

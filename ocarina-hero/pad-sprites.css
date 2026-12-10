@@ -1,0 +1,100 @@
+/* Atlas cells are decorative. The button and arrival marker keep their original bounds. */
+#free-pads .pad-face { display: none; }
+
+:is(#pads, #free-pads)[data-family][data-pad-atlas] > .pad > .pad-face {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  opacity: 1;
+  background: var(--pad-atlas) var(--pad-frame-x, 0%) var(--pad-frame-y, 0%) / 200% 200% no-repeat;
+  filter: none;
+  transform: none;
+  transition: none;
+  pointer-events: none;
+}
+
+:is(#pads, #free-pads)[data-family][data-pad-atlas] > .pad::before { content: none; }
+
+#free-pads[data-family][data-pad-atlas] > .pad {
+  align-items: flex-end;
+  padding-block-end: 6px;
+}
+
+#free-pads[data-family][data-pad-atlas] > .pad > .pad-face {
+  width: auto;
+  max-width: 100%;
+  height: 100%;
+  margin: auto;
+  aspect-ratio: 3 / 5;
+}
+
+#free-pads[data-family][data-pad-atlas] > .pad > :is(.pad-pitch, kbd) {
+  position: relative;
+  z-index: 1;
+  padding-inline: 3px;
+  border-radius: 4px;
+  background: #102127ed;
+  color: #fff3d4;
+  text-shadow: none;
+}
+
+:is(#pads, #free-pads)[data-pad-atlas][data-family="ocarina"] > .pad.is-pressed { --pad-frame-x: 100%; }
+#pads[data-pad-atlas][data-family="ocarina"] > .pad:is([data-gold-target]:not(.is-pressed), .is-pressed[data-feedback="hold"]) {
+  --pad-frame-x: 100%;
+  --pad-frame-y: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(#pads, #free-pads)[data-pad-atlas]:is([data-family="ocarina"], [data-family="fisarmonica"]) > .pad > .pad-face {
+    transition: transform 65ms ease-out;
+  }
+  :is(#pads, #free-pads)[data-pad-atlas]:is([data-family="ocarina"], [data-family="fisarmonica"]) > .pad.is-pressed > .pad-face {
+    transform: translateY(2px) scale(.98);
+  }
+  #free-pads[data-pad-atlas][data-family="ocarina"] > .pad.is-pressed > .pad-face {
+    animation: pad-sprite-held 165ms steps(1, end) both;
+  }
+}
+
+@keyframes pad-sprite-held {
+  from { background-position: 100% 0%; }
+  to { background-position: 100% 100%; }
+}
+
+:is(#pads, #free-pads)[data-pad-atlas][data-family="arpa"] > .pad.is-ringing {
+  --pad-frame-x: 100%;
+  --pad-frame-y: 100%;
+}
+
+:is(#pads, #free-pads)[data-pad-atlas][data-family="fisarmonica"] > .pad {
+  --pad-frame-y: 100%;
+}
+
+:is(#pads, #free-pads)[data-pad-atlas][data-family="fisarmonica"][data-split] > .pad:nth-child(-n + 3) {
+  --pad-frame-y: 0%;
+}
+
+:is(#pads, #free-pads)[data-pad-atlas][data-family="fisarmonica"] > .pad.is-pressed {
+  --pad-frame-x: 100%;
+}
+
+:is(#pads, #free-pads)[data-pad-atlas][data-family="fisarmonica"][data-bellows="opening"] > .pad.is-pressed > .pad-face {
+  filter: brightness(1.1);
+}
+
+:is(#pads, #free-pads)[data-pad-atlas][data-family="fisarmonica"][data-bellows="closing"] > .pad.is-pressed > .pad-face {
+  filter: brightness(.94);
+}
+
+#pads[data-family][data-pad-atlas] > .pad:is([data-gold-target], [data-feedback="perfect"], [data-feedback="pair"]) {
+  border-color: #f0c977;
+  box-shadow: inset 0 0 0 1px #ffdfa080, 0 0 9px #f5cd6970;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(#pads, #free-pads)[data-family][data-pad-atlas] > .pad > .pad-face {
+    background-position: var(--pad-frame-x, 0%) var(--pad-frame-y, 0%) !important;
+    transform: none !important;
+  }
+}

@@ -1,6 +1,6 @@
 "use strict";
 
-const release = "arpeggi-24";
+const release = "sprite-25";
 importScripts("guest-scores.js?v=" + release, "concert-scores.js?v=" + release, "instrument-looks.js?v=" + release);
 const root = new URL("./", self.location.href);
 const cachePrefix = "ocarina-hero-offline-";
@@ -23,7 +23,7 @@ const kitImages = {
   keys: ["left", "right"].flatMap((side) => ["gold", "idle", "press"].map((state) => side + "-" + state)),
   locations: ["bosco", "concerto", "festa", "lago", "mondo", "notturno", "orchestra", "salotto"],
   pictograms: [
-    "back", "battery", "book", "check", "chevron-left", "chevron-right", "close", "diamond", "diario", "external",
+    "back", "badge-base", "badge-ensemble", "battery", "book", "check", "chevron-left", "chevron-right", "close", "diamond", "diario", "edition-lock", "external",
     "game", "gear", "headphones", "import", "info", "landscape", "lock", "map", "minus", "notes", "pause", "play",
     "plus", "portrait", "qr", "redo", "restart", "search", "share", "shop", "star", "trophy", "undo", "wifi",
   ],
@@ -45,6 +45,7 @@ const assets = new Set([
   "ensemble-hud.css?v=" + release,
   "ensemble-cards.css?v=" + release,
   "instrument-pads.css?v=" + release,
+  "pad-sprites.css?v=" + release,
   "score-link.js?v=" + release,
   "score-qr.js?v=" + release,
   "game.js?v=" + release,
@@ -82,6 +83,7 @@ const assets = new Set([
   "assets/kit/brand/launcher-180.png",
   "assets/kit/brand/launcher-192.png",
   ...Object.entries(kitImages).flatMap(([folder, names]) => names.map((name) => "assets/kit/" + folder + "/" + name + ".webp")),
+  ...kitImages.variants.map((id) => "assets/pad-sprites/" + id + ".webp"),
   ...images.map((name) => "assets/icons/" + name + ".png"),
   ...covers.map((name) => "assets/covers/" + name + ".jpg"),
   ...OcarinaHeroConcert.songs.map(({ id }) => "assets/covers/" + id + ".webp"),

@@ -125,6 +125,20 @@
   const inputs = new Map();
   const padTouches = new Map();
   const ringingPads = new Map();
+  const padAtlases = new Map();
+  const padFrameAnimations = new Map();
+  const harpPluckFrames = [
+    { offset: 0, backgroundPosition: "100% 0%", easing: "steps(1, end)" },
+    { offset: .16, backgroundPosition: "0% 100%", easing: "steps(1, end)" },
+    { offset: .34, backgroundPosition: "100% 0%", easing: "steps(1, end)" },
+    { offset: .58, backgroundPosition: "0% 100%", easing: "steps(1, end)" },
+    { offset: .84, backgroundPosition: "100% 100%" },
+    { offset: 1, backgroundPosition: "100% 100%" },
+  ];
+  const padReturnFrames = [
+    { backgroundPosition: "0% 100%", transform: "translateY(-1px)" },
+    { backgroundPosition: "0% 100%", transform: "translateY(0)" },
+  ];
   const selectedTracks = new Map();
   const selectedArrangements = readArrangements();
   const trackCharts = new WeakMap();
@@ -2234,6 +2248,9 @@
     equippedLooks = Object.fromEntries(Object.keys(timbres).map((family) => [family, activeLook(family, rewards)]));
     const freeFamily = audio.timbre;
     const family = chart?.sections?.[0]?.family ?? freeFamily;
+    for (const section of chart?.sections ?? []) {
+      if (equippedLooks[section.family]) loadPadAtlas(equippedLooks[section.family].id);
+    }
     for (const id of ["free-timbre", "audio-timbre"]) $(id).value = audio.timbre;
     paintInstrumentArt("free-instrument", freeFamily);
     paintInstrumentArt("listen-instrument", family);
@@ -2300,22 +2317,66 @@
         }
       }
     }
-    if (element.dataset.look !== look.id) element.dataset.look = look.id;
+    if (element.dataset.look !== look.id) {
+      clearPadMotion(element);
+      element.dataset.look = look.id;
+      element.removeAttribute("data-pad-atlas");
+      loadPadAtlas(look.id).then((source) => {
+        if (!source || element.dataset.look !== look.id) return;
+        element.style.setProperty("--pad-atlas", `url("${source}")`);
+        element.setAttribute("data-pad-atlas", "");
+      });
+    }
   }
 
-  function clearPadMotion() {
+  function loadPadAtlas(look) {
+    if (!padAtlases.has(look)) {
+      const source = "assets/pad-sprites/" + look + ".webp";
+      const image = new Image();
+      image.src = source;
+      padAtlases.set(look, image.decode().then(() =>
+        image.naturalWidth === 240 && image.naturalHeight === 400 ? source : null).catch(() => null));
+    }
+    return padAtlases.get(look);
+  }
+
+  function cancelPadFrame(pad) {
+    padFrameAnimations.get(pad)?.cancel();
+    padFrameAnimations.delete(pad);
+  }
+
+  function animatePadFace(pad, frames, duration) {
+    cancelPadFrame(pad);
+    if (reducedMotion.matches) return;
+    const animation = pad.querySelector(".pad-face").animate(frames, { duration });
+    padFrameAnimations.set(pad, animation);
+    animation.onfinish = () => {
+      if (padFrameAnimations.get(pad) === animation) padFrameAnimations.delete(pad);
+    };
+  }
+
+  function clearPadMotion(keyboard) {
     for (const [pad, timer] of ringingPads) {
+      if (keyboard && pad.parentElement !== keyboard) continue;
       clearTimeout(timer);
       pad.classList.remove("is-ringing");
+      ringingPads.delete(pad);
     }
-    ringingPads.clear();
-    for (const id of ["pads", "free-pads"]) delete $(id).dataset.bellows;
+    for (const [pad] of padFrameAnimations) {
+      if (!keyboard || pad.parentElement === keyboard) cancelPadFrame(pad);
+    }
+    const keyboards = keyboard ? [keyboard] : [$("pads"), $("free-pads")];
+    for (const element of keyboards) delete element.dataset.bellows;
   }
 
   function ringPad(pad, duration) {
     clearTimeout(ringingPads.get(pad));
     pad.style.setProperty("--ring-seconds", duration + "s");
-    if (pad.classList.contains("is-ringing")) {
+    const keyboard = pad.parentElement;
+    const atlas = keyboard.hasAttribute("data-pad-atlas") && keyboard.dataset.family === "arpa";
+    if (atlas) {
+      animatePadFace(pad, harpPluckFrames, Math.min(280, duration * 440));
+    } else if (pad.classList.contains("is-ringing") && !reducedMotion.matches) {
       pad.classList.remove("is-ringing");
       // Start a fresh string animation if the previous pluck is still ringing.
       void pad.offsetWidth;
@@ -2611,20 +2672,21 @@
       button.type = "button";
       button.className = "pad";
       button.style.setProperty("--lane", mode === "gioca" ? thumbColors[Math.floor(lane / 3)] : colors[lane]);
+      const face = document.createElement("span");
+      face.className = "pad-face";
+      face.setAttribute("aria-hidden", "true");
+      button.append(face);
       if (mode === "gioca") {
         const hand = lane < 3 ? "sinistro" : "destro";
         button.setAttribute("aria-label", `Tasto ${lane + 1}, pollice ${hand}, scorciatoia ${key}`);
         button.style.setProperty("--receiver-offset", receiverOffsets[lane % 3]);
-        const face = document.createElement("span");
-        face.className = "pad-face";
-        face.setAttribute("aria-hidden", "true");
         const receiver = document.createElement("span");
         receiver.className = "pad-receiver";
         receiver.setAttribute("aria-hidden", "true");
         const shortcut = document.createElement("kbd");
         shortcut.setAttribute("aria-hidden", "true");
         shortcut.textContent = key;
-        button.append(face, receiver, shortcut);
+        button.append(receiver, shortcut);
         button.addEventListener("contextmenu", (event) => event.preventDefault());
       } else {
         const label = OcarinaMidi.noteName(pitch);
@@ -2884,8 +2946,15 @@
     write("free-pitch", screen === "suona" && live ? OcarinaMidi.noteName(live.pitch) : "");
     const pads = screen === "gioca" ? gamePads : freePads;
     const touched = [...padTouches.values()].filter((touch) => touch.mode === screen);
+    const keyboard = screen === "gioca" ? $("pads") : $("free-pads");
+    const hasRebound = keyboard.dataset.family === "ocarina" && keyboard.hasAttribute("data-pad-atlas");
     for (const [index, pad] of pads.entries()) {
-      pad.classList.toggle("is-pressed", presses.some(({ lane }) => lane === index) || touched.some(({ lane }) => lane === index));
+      const pressed = presses.some(({ lane }) => lane === index) || touched.some(({ lane }) => lane === index);
+      if (pad.classList.contains("is-pressed") !== pressed) {
+        pad.classList.toggle("is-pressed", pressed);
+        if (hasRebound && !pressed) animatePadFace(pad, padReturnFrames, 82);
+        if (hasRebound && pressed) cancelPadFrame(pad);
+      }
       pad.toggleAttribute("data-armed", touched.some(({ lane, buffer }) => lane === index && buffer));
     }
   }

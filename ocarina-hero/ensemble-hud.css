@@ -71,6 +71,16 @@
 .ensemble-hud-copy strong { font-size: .8rem; font-weight: 750; line-height: 1.05; }
 .ensemble-hud-copy span { font-size: .66rem; line-height: 1.04; }
 
+.ensemble-hud:is([data-phase="entrance"], [data-phase="next"], [data-phase="change"]) .ensemble-hud-copy strong::before {
+  display: inline-block;
+  width: 1.2em;
+  height: 1em;
+  margin-inline-end: .22em;
+  vertical-align: -.08em;
+  background: url("assets/kit/pictograms/badge-ensemble.webp") center / contain no-repeat;
+  content: "";
+}
+
 .ensemble-hud:is([data-phase="entrance"], [data-phase="change"]) .ensemble-hud-badge {
   animation: ensemble-glint .65s ease-out both;
 }

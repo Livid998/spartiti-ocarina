@@ -113,6 +113,84 @@
 .bottega-requirement { padding: 5px 8px; border: 1px solid var(--seam); border-radius: 6px; background: #232e2e; }
 #shop-message:empty { display: none; }
 
+/* Sample the matching 120 × 200 cell without resizing the touch target. */
+#shop-keyboard[data-family] button {
+  position: relative;
+  isolation: isolate;
+  align-content: end;
+}
+
+#shop-keyboard[data-family] button::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 auto 0 50%;
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+  aspect-ratio: 3 / 5;
+  border: 0;
+  border-radius: 0;
+  transform: translateX(-50%);
+  background: var(--shop-pad-atlas) var(--shop-pad-frame, 0 0) / 200% 200% no-repeat;
+  box-shadow: none;
+  animation: none;
+  pointer-events: none;
+}
+
+#shop-keyboard[data-family] button > :is(span, kbd) {
+  padding-inline: 3px;
+  border-radius: 3px;
+  background: #101d24ef;
+  color: #fff3d4;
+  line-height: 1.15;
+}
+
+#shop-keyboard[data-family="ocarina"] button:is(.is-playing, .is-previewed),
+#shop-keyboard[data-family="arpa"] button:nth-child(-n + 3):is(.is-playing, .is-previewed),
+#shop-keyboard[data-family="fisarmonica"] button:is(.is-playing, .is-previewed) {
+  --shop-pad-frame: 100% 0;
+}
+
+#shop-keyboard[data-family="arpa"] button:nth-child(n + 4):is(.is-playing, .is-previewed),
+#shop-keyboard[data-family="fisarmonica"] button:nth-child(n + 4) {
+  --shop-pad-frame: 0 100%;
+}
+
+#shop-keyboard[data-family="arpa"] button.is-ringing:not(.is-playing, .is-previewed),
+#shop-keyboard[data-family="fisarmonica"] button:nth-child(n + 4):is(.is-playing, .is-previewed) {
+  --shop-pad-frame: 100% 100%;
+}
+
+@keyframes shop-ocarina-held {
+  from { background-position: 100% 0; }
+  to { background-position: 100% 100%; }
+}
+
+@keyframes shop-ocarina-return {
+  from { background-position: 0 100%; }
+  to { background-position: 0 0; }
+}
+
+@keyframes shop-arpa-decay {
+  from { background-position: 100% 100%; }
+  to { background-position: 0 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #shop-keyboard[data-family="ocarina"] button:is(.is-playing, .is-previewed)::before {
+    animation: shop-ocarina-held .12s steps(1, end) forwards;
+  }
+
+  #shop-keyboard[data-family="ocarina"] button.is-released::before {
+    animation: shop-ocarina-return .09s steps(1, end);
+  }
+
+  #shop-keyboard[data-family="arpa"] button.is-released:not(.is-ringing)::before {
+    animation: shop-arpa-decay .18s steps(1, end);
+  }
+}
+
 .bottega-catalogue-title { gap: 5px; margin-bottom: 5px; padding-bottom: 5px; }
 .bottega-catalogue-title h2 { font-size: clamp(1.35rem, 5vw, 1.8rem); }
 .bottega-list { gap: 6px; }
@@ -125,7 +203,7 @@
 .bottega-choice > img { width: 52px; height: 47px; }
 .bottega-choice small { overflow-wrap: anywhere; }
 
-@media (min-width: 390px) {
+@media (min-width: 440px) {
   .gallery-families .button, .bottega-families button { display: flex; justify-content: center; align-items: center; min-height: 44px; gap: 5px; }
 }
 

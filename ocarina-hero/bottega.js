@@ -91,6 +91,8 @@ const OcarinaHeroShop = (() => {
       element("shop-item-voice").textContent = look.voice;
       keyboard.dataset.family = family;
       keyboard.dataset.look = look.id;
+      keyboard.setAttribute("aria-label", "Tasti di prova · " + look.title);
+      keyboard.style.setProperty("--shop-pad-atlas", `url("assets/pad-sprites/${look.id}.webp")`);
       const directory = look.scene ? "assets/kit/variants/" : "assets/shop/objects/";
       const source = directory + look.id + ".webp";
       if (art.getAttribute("src") !== source) art.src = source;
@@ -129,13 +131,19 @@ const OcarinaHeroShop = (() => {
       for (const pad of pads) pad.classList.remove("is-previewed");
     }
 
+    function paintKey(index, className, down) {
+      const pad = pads[index];
+      pad.classList.toggle(className, down);
+      pad.classList.toggle("is-released", !down && !pad.matches(".is-playing, .is-previewed"));
+    }
+
     function releaseKey(id) {
       const take = pressed.get(id);
       if (!take) return;
       take.held = false;
       pressed.delete(id);
       take.release?.();
-      if (![...pressed.values()].some((value) => value.index === take.index)) pads[take.index].classList.remove("is-playing");
+      if (![...pressed.values()].some((value) => value.index === take.index)) paintKey(take.index, "is-playing", false);
     }
 
     function clearPlaying() {
@@ -146,7 +154,7 @@ const OcarinaHeroShop = (() => {
         voice.release();
       }
       trailingVoices.clear();
-      for (const pad of pads) pad.classList.remove("is-ringing");
+      for (const pad of pads) pad.classList.remove("is-ringing", "is-released");
     }
 
     function select(nextFamily, nextLook) {
@@ -191,11 +199,11 @@ const OcarinaHeroShop = (() => {
           }));
           later(offset, () => {
             markers[step].classList.add("is-heard", "is-current");
-            pads[index].classList.add("is-previewed");
+            paintKey(index, "is-previewed", true);
           });
           later(offset + length, () => {
             markers[step].classList.remove("is-current");
-            pads[index].classList.remove("is-previewed");
+            paintKey(index, "is-previewed", false);
           });
         }
         later(phrase.at(-1)[1] + phrase.at(-1)[2] + .4, clearAudition);
@@ -212,7 +220,7 @@ const OcarinaHeroShop = (() => {
       const take = { index, held: true };
       const begun = version;
       pressed.set(id, take);
-      pads[index].classList.add("is-playing");
+      paintKey(index, "is-playing", true);
       try {
         await instrument.prepare();
         if (begun !== version) return;
