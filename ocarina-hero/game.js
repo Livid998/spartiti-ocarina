@@ -125,6 +125,7 @@
   const selectedArrangements = readArrangements();
   const trackCharts = new WeakMap();
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const touchLandscape = window.matchMedia("(orientation: landscape) and (hover: none) and (pointer: coarse)");
   const gameField = makeSurface("lanes");
   const listenField = makeSurface("listen-roll");
   const goldSteps = [...$("gold-steps").children];
@@ -150,6 +151,8 @@
   let calibration;
   let padBounds = [];
   let session;
+  let preparingPassagePractice;
+  let rotationPause;
   let result;
   let loading = false;
   let checkingVersion = false;
@@ -1564,13 +1567,17 @@
   function reset() {
     runToken++;
     cancelAnimationFrame(frame);
+    cancelRotationResume();
     instrument.stop();
     inputs.clear();
     padTouches.clear();
     loading = false;
     session = null;
+    preparingPassagePractice = null;
+    if ($("practice-checkpoint").open) $("practice-checkpoint").close("reset");
     result = null;
     resultChallenge = null;
+    write("practice-message", "");
     write("listen-status", "");
     write("game-status", "Tocca a tempo o scorri fra i tasti collegati.");
     write("free-status", "Tocca o scorri sui tasti.");
@@ -1581,15 +1588,22 @@
     const listenRun = session?.mode === "ascolta" ? session : null;
     const playing = playRun?.paused === null;
     const listening = listenRun?.paused === null;
+    const practice = playRun?.passagePractice ?? preparingPassagePractice;
     document.body.dataset.round = playing ? "live" : playRun ? "paused" : result ? "result" : "ready";
+    $("gioca").toggleAttribute("data-passage-practice", Boolean(practice));
+    $("practice-progress").hidden = !practice;
+    if (practice) write("practice-progress", "Passaggio " + (practice.index + 1) + " · " +
+      tempoPercent(practice.speed) + " · " + practice.cleanPasses + "/2 giri puliti");
     write("game-label", playing ? "Pausa" : playRun ? "Riprendi" : result ? "Rigioca" : "Inizia");
     write("listen-label", listening ? "Pausa" : listenRun ? "Riprendi" : "Riproduci");
     $("game-icon").src = playing ? "assets/kit/pictograms/pause.webp" : "assets/kit/pictograms/play.webp";
     $("listen-icon").src = "assets/kit/pictograms/" + (listening ? "pause" : "play") + ".webp";
-    $("game-toggle").disabled = loading || !playChart.notes.length;
     $("listen-toggle").disabled = loading || !chart.notes.length;
     $("listen-restart").disabled = loading || !listenRun;
-    $("game-stop").hidden = !playRun;
+    $("game-stop").hidden = !playRun && !preparingPassagePractice;
+    const stopLabel = practice ? "Esci dall’allenamento" : "Ferma";
+    $("game-stop").setAttribute("aria-label", stopLabel);
+    $("game-stop").title = stopLabel;
     $("replay").disabled = loading;
     $("results").hidden = !result;
     for (const control of $("gioca").querySelectorAll(".game-settings select, .game-settings input")) {
@@ -1600,6 +1614,7 @@
     $("game-instrument-picker").disabled = Boolean(playRun) || loading || Boolean(instrumentTrial);
     $("open-loop").disabled = !hasInstrument("arpa");
     $("workshop-lock").hidden = !$("open-loop").disabled;
+    renderGameOrientation();
     paintPads();
     render();
   }
@@ -1608,8 +1623,75 @@
     return run.paused ?? instrument.time - run.started;
   }
 
+  function renderGameOrientation() {
+    const landscape = screen === "gioca" && touchLandscape.matches;
+    const countdown = screen === "gioca" && !landscape && Boolean(rotationPause?.timer || rotationPause?.resuming);
+    const game = $("gioca");
+    const panel = $("game-orientation");
+    $("game-toggle").disabled = loading || !playChart.notes.length || landscape || countdown;
+    panel.hidden = !landscape && !countdown;
+    if (panel.hidden) {
+      delete game.dataset.gameOrientation;
+      return;
+    }
+    game.dataset.gameOrientation = landscape ? "rotate" : "countdown";
+    write("game-orientation-title", landscape ? "Raddrizza il dispositivo" : "Si riparte");
+    const orientationHelp = session?.mode === "gioca" ? "La partita è in pausa." : "Tieni il dispositivo in verticale per giocare.";
+    write("game-orientation-detail", landscape ? orientationHelp : "Tre battiti e riprendi da dove eri.");
+    $("game-orientation-count").hidden = landscape;
+    $("game-orientation-cancel").hidden = landscape;
+  }
+
+  function stopRotationCountdown() {
+    if (!rotationPause?.timer) return;
+    clearTimeout(rotationPause.timer);
+    rotationPause.timer = 0;
+    instrument.stop();
+  }
+
+  function cancelRotationResume() {
+    if (!rotationPause) return;
+    stopRotationCountdown();
+    if (rotationPause.resuming) loading = false;
+    rotationPause = null;
+  }
+
+  function countInAfterRotation(state) {
+    let remaining = 3;
+    function beat() {
+      state.timer = 0;
+      if (state !== rotationPause || state.run !== session || document.hidden || touchLandscape.matches) return;
+      if (remaining === 0) {
+        state.resuming = true;
+        resume(state);
+        return;
+      }
+      write("game-orientation-count", String(remaining));
+      instrument.click(instrument.time + .018, { accent: remaining === 3, volume: .55 });
+      remaining--;
+      state.timer = setTimeout(beat, 350);
+      renderGameOrientation();
+    }
+    beat();
+  }
+
+  function syncGameOrientation() {
+    if (screen !== "gioca") return;
+    if (touchLandscape.matches) {
+      stopRotationCountdown();
+      if (session?.mode === "gioca" && session.paused === null) {
+        rotationPause = { run: session, timer: 0 };
+        pause("In pausa · dispositivo ruotato");
+        return;
+      }
+    } else if (rotationPause && !rotationPause.timer && !loading && !document.hidden) {
+      countInAfterRotation(rotationPause);
+    }
+    renderGameOrientation();
+  }
+
   async function toggle(mode) {
-    if (loading) return;
+    if (loading || (mode === "gioca" && touchLandscape.matches)) return;
     if (session?.mode === mode) {
       if (session.paused === null) pause();
       else await resume();
@@ -1631,15 +1713,16 @@
     return rests;
   }
 
-  async function start(mode, { previousCoverage = null } = {}) {
-    if (mode !== screen) return;
+  async function start(mode, { previousCoverage = null, passagePractice = null } = {}) {
+    if (mode !== screen || (mode === "gioca" && touchLandscape.matches && !passagePractice)) return;
     reset();
-    const part = mode === "gioca" ? playChart : chart;
+    const part = mode === "gioca" ? passagePractice?.part ?? playChart : chart;
     if (!part?.notes.length) {
       refresh();
       return;
     }
     loading = true;
+    preparingPassagePractice = passagePractice;
     refresh();
     const token = runToken;
     const status = mode === "gioca" ? "game-status" : "listen-status";
@@ -1648,20 +1731,25 @@
       await instrument.prepare();
       if (token !== runToken) return;
       const playing = mode === "gioca";
-      const speed = Number($(playing ? "game-speed" : "listen-speed").value);
+      if (playing && touchLandscape.matches && !passagePractice) {
+        loading = false;
+        refresh();
+        return;
+      }
+      const speed = passagePractice?.speed ?? Number($(playing ? "game-speed" : "listen-speed").value);
       const round = playing ? new RhythmRound(part, speed, { offset: audio.offset }) : {
         duration: part.duration / speed,
         notes: part.notes.map((note) => ({ ...note, start: note.start / speed, end: note.end / speed })),
       };
       const level = $("game-mode").value;
       const changeTrial = playing && Boolean(ensemblePreview);
-      const practice = playing && (changeTrial || $("game-format").value === "frase" || editorTrial?.item === song);
+      const practice = playing && (Boolean(passagePractice) || changeTrial || $("game-format").value === "frase" || editorTrial?.item === song);
       const repeat = previousCoverage !== null;
-      const guide = practice && !repeat ? $("game-guide").value : "0";
+      const guide = practice && !repeat && !passagePractice ? $("game-guide").value : "0";
       const guideVolume = guide === "1" ? .75 : guide === "2" ? .44 : 0;
       const guided = guideVolume > 0;
       const beat = Math.min(1.25, Math.max(.22, ((part.beats?.[1] - part.beats?.[0]) || part.beatDuration) / speed));
-      const beatsIn = repeat ? 2 : Math.max(1, Math.min(8, part.beatsPerMeasure || 4));
+      const beatsIn = repeat || passagePractice ? 2 : Math.max(1, Math.min(8, part.beatsPerMeasure || 4));
       const lead = playing ? Math.max(part.mode.look / scrollRate + .12, beat * beatsIn + .12) : .15;
       const previewFrom = guided ? -lead - round.duration - .42 : 0;
       const from = practice ? part.from ?? 0 : 0;
@@ -1675,6 +1763,13 @@
         tempoChanges: performanceTrack.tempoChanges ?? performanceItem.tempoChanges,
         duration: part.duration, from, speed,
       }).map((event) => ({ ...event, type: "base" }));
+      const backingAccents = [];
+      if (playing) {
+        for (const cue of backing) {
+          const accent = cue.accent > 0 || cue.voices.some(({ role, continued }) => role === "B" && !continued);
+          if (accent && cue.start - (backingAccents.at(-1)?.start ?? -Infinity) >= .28) backingAccents.push(cue);
+        }
+      }
       const base = guided ? [...backing.map((cue) => ({ ...cue, start: previewFrom + cue.start })), ...backing] : backing;
       const cues = [...base];
       if (!playing || guided) {
@@ -1700,17 +1795,25 @@
           ? OcarinaHeroGoldPhrases.create(performanceItem.id, part, round, speed, { backing, notation: chart }) : null,
         item: performanceItem, choice: performanceChoice(), level,
         rests: playing && !practice && isCatalogEdition() ? musicalRests(round.notes, beat) : [],
-        cues, base, nextCue: 0, crossed: 0, voices: new Map(), timing: [], practice, changeTrial, guided, guideVolume, previewFrom, beatsIn,
-        loop: practice && $("game-loop").checked, previousCoverage, phraseIndex: Number($("game-phrase").value),
+        cues, base, backingAccents, nextCue: 0, crossed: 0, voices: new Map(), timing: [], practice, changeTrial, guided, guideVolume, previewFrom, beatsIn,
+        passagePractice, loop: practice && !passagePractice && $("game-loop").checked, previousCoverage,
+        phraseIndex: passagePractice?.index ?? Number($("game-phrase").value),
         record: playing && !practice ? recordKey(performanceItem, performanceChoice(), level) : null,
       };
       loading = false;
+      preparingPassagePractice = null;
       write(status, mode === "gioca" ? "Preparati" : "Ascolto in corso");
       refresh();
-      tick();
+      if (playing && touchLandscape.matches) syncGameOrientation();
+      else tick();
     } catch (error) {
       if (token !== runToken) return;
       loading = false;
+      if (passagePractice) {
+        returnFromPassagePractice(passagePractice);
+        write("practice-message", error.message || "Riproduzione audio non disponibile.");
+        return;
+      }
       write(status, error.message || "Riproduzione audio non disponibile.");
       refresh();
     }
@@ -1734,15 +1837,16 @@
     refresh();
   }
 
-  async function resume() {
+  async function resume(rotation = null) {
     const run = session;
-    if (!run || run.paused === null) return;
+    if (!run || run.paused === null || (run.mode === "gioca" && (touchLandscape.matches || rotationPause?.timer))) return;
     loading = true;
     refresh();
     try {
       await instrument.prepare();
-      if (run !== session) return;
-      if (document.hidden) {
+      if (run !== session || (rotation && rotation !== rotationPause)) return;
+      if (document.hidden || (run.mode === "gioca" && touchLandscape.matches)) {
+        if (rotation) rotation.resuming = false;
         loading = false;
         refresh();
         return;
@@ -1768,12 +1872,14 @@
             ...(note.pulse ? { channel: preview ? "guide-bass" : "accordion-bass" } : {}) });
         }
       }
+      cancelRotationResume();
       loading = false;
       write(run.mode === "gioca" ? "game-status" : "listen-status", run.mode === "gioca" ? "" : "Ascolto in corso");
       refresh();
       tick();
     } catch (error) {
-      if (run !== session) return;
+      if (run !== session || (rotation && rotation !== rotationPause)) return;
+      cancelRotationResume();
       loading = false;
       write(run.mode === "gioca" ? "game-status" : "listen-status", error.message || "Errore audio.");
       refresh();
@@ -1820,6 +1926,10 @@
     }
 
     if (time > (listening ? run.round.duration : run.round.completeAt) + .25) {
+      if (run.passagePractice) {
+        repeatPassagePractice(run);
+        return;
+      }
       if (run.loop) {
         start("gioca", { previousCoverage: Math.floor(run.round.coverage) });
         return;
@@ -1893,6 +2003,10 @@
 
     embroidery.toggleAttribute("data-left", Boolean(run && time - run.leftStitchAt < .16));
     embroidery.toggleAttribute("data-right", Boolean(run && time - run.rightStitchAt < .16));
+    const accents = run?.backingAccents;
+    const accent = accents?.[firstAfter(accents, time, "start") - 1];
+    embroidery.toggleAttribute("data-accent",
+      Boolean(accent && run.paused === null && time - accent.start < .15 && !reducedMotion.matches));
     const combo = $("combo-display");
     combo.hidden = !run?.round.combo || preview || Boolean(count);
     combo.toggleAttribute("data-milestone", !combo.hidden && time - run.milestoneAt < .7);
@@ -1986,7 +2100,7 @@
       thumbnail.disabled = Boolean(concertRun || incomingChallenge);
       thumbnail.setAttribute("aria-label", (thumbnail.disabled ? "Frase " : "Riprova frase ") +
         `${index + 1}, da ${formatTime(phrases[index].start)}, ${percent}% di note riuscite` + comparison);
-      thumbnail.addEventListener("click", () => retryPhrase(index));
+      thumbnail.addEventListener("click", () => retryPhrase(index, thumbnail));
       return thumbnail;
     });
     navigation.replaceChildren(...buttons);
@@ -1999,12 +2113,70 @@
     write("results-timing", consistent ? median > 0 ? "Tocchi spesso in ritardo" : "Tocchi spesso in anticipo" : "");
   }
 
-  function retryPhrase(index) {
-    if (!phrases[index] || concertRun || incomingChallenge) return;
-    $("game-format").value = "frase";
-    $("game-phrase").value = String(index);
-    configureGame();
-    start("gioca");
+  function tempoPercent(speed) {
+    return Math.round(speed * 100) + "%";
+  }
+
+  function fasterPracticeSpeed(speed) {
+    const options = $("game-speed").options;
+    const maximum = Number(options[options.length - 1].value);
+    return Math.min(maximum, (Math.round(speed * 100) + 5) / 100);
+  }
+
+  function repeatPassagePractice(run) {
+    const practice = run.passagePractice;
+    const { coverage, accuracy } = run.round;
+    practice.cleanPasses = coverage === 100 && starsFor(accuracy ?? 0, coverage) === 3 ? practice.cleanPasses + 1 : 0;
+    if (practice.cleanPasses < 2) {
+      start("gioca", { previousCoverage: Math.floor(coverage), passagePractice: practice });
+      return;
+    }
+
+    pause("Due giri puliti");
+    const faster = fasterPracticeSpeed(practice.speed);
+    $("practice-faster").hidden = faster === practice.speed;
+    write("practice-faster", "Prova al " + tempoPercent(faster));
+    write("practice-stay", "Resta al " + tempoPercent(practice.speed));
+    write("practice-summary", "Hai suonato tutte le note con almeno il 92% di precisione al " + tempoPercent(practice.speed) + ".");
+    openPracticeCheckpoint();
+  }
+
+  function renderPracticeOrientation() {
+    if (!$("practice-checkpoint").open) return;
+    const rotated = touchLandscape.matches;
+    $("practice-faster").disabled = rotated;
+    $("practice-stay").disabled = rotated;
+    $("practice-orientation").hidden = !rotated;
+    if (rotated && document.activeElement?.disabled) $("practice-exit").focus({ preventScroll: true });
+  }
+
+  function openPracticeCheckpoint() {
+    const dialog = $("practice-checkpoint");
+    dialog.returnValue = "";
+    dialog.showModal();
+    renderPracticeOrientation();
+    $(touchLandscape.matches ? "practice-exit" : "practice-stay").focus({ preventScroll: true });
+  }
+
+  function returnFromPassagePractice(practice) {
+    reset();
+    result = practice.result;
+    resultChallenge = practice.challenge;
+    refresh();
+    practice.button.focus({ preventScroll: true });
+  }
+
+  function retryPhrase(index, button) {
+    const phrase = phrases[index];
+    if (!result || !phrase || loading || concertRun || incomingChallenge) return;
+    const speed = Number($("game-speed").value);
+    const minimum = Number($("game-speed").options[0].value);
+    const passagePractice = {
+      index, part: practicePhrase(playChart, phrase.start, phrase.end),
+      speed: Math.max(minimum, (Math.round(speed * 100) - 5) / 100), cleanPasses: 0,
+      result, challenge: resultChallenge, button,
+    };
+    start("gioca", { passagePractice });
   }
 
   function applyAudio() {
@@ -2426,7 +2598,8 @@
         const known = padTouches.delete(event.pointerId) || inputs.has(id);
         if (!known) return;
         if (type !== "pointerup" && mode === "gioca" && session?.paused === null) {
-          pause("Tocco interrotto · Riprendi quando sei pronto");
+          if (touchLandscape.matches) syncGameOrientation();
+          else pause("Tocco interrotto · Riprendi quando sei pronto");
           return;
         }
         lift(id);
@@ -2552,7 +2725,7 @@
 
   function press(mode, lane, id, touch = false, { slide = false, time } = {}) {
     if (mode !== screen || inputs.has(id) || loading || (session && session.paused !== null)) return;
-    if (mode === "gioca" && (result || [...inputs.values()].some((input) => input.lane === lane))) return;
+    if (mode === "gioca" && (touchLandscape.matches || result || [...inputs.values()].some((input) => input.lane === lane))) return;
     if (session?.mode === "gioca" && isPreview(session, elapsed(session))) return;
     if (slide && session?.mode === "gioca" && !session.round.canSlideTo(lane, time)) return;
     const pitch = mode === "suona" ? freePitch(lane) : null;
@@ -3135,7 +3308,21 @@
     refresh();
   });
   $("game-toggle").addEventListener("click", () => toggle("gioca"));
-  $("game-stop").addEventListener("click", () => { reset(); refresh(); });
+  $("game-orientation-cancel").addEventListener("click", () => {
+    cancelRotationResume();
+    write("game-status", "In pausa");
+    refresh();
+    $("game-toggle").focus({ preventScroll: true });
+  });
+  $("game-stop").addEventListener("click", () => {
+    const practice = session?.passagePractice ?? preparingPassagePractice;
+    if (practice) {
+      returnFromPassagePractice(practice);
+      return;
+    }
+    reset();
+    refresh();
+  });
   // iOS can start a browser gesture before delivering a pointer move.
   const preventPlaySurfaceGesture = (event) => {
     if (event.cancelable && session?.mode === "gioca" && session.paused === null) event.preventDefault();
@@ -3150,7 +3337,23 @@
     $("game-mode").focus();
   });
   $("replay").addEventListener("click", () => start("gioca"));
-  $("retry-phrase").addEventListener("click", () => retryPhrase(suggestedPhrase));
+  $("retry-phrase").addEventListener("click", (event) => retryPhrase(suggestedPhrase, event.currentTarget));
+  $("practice-checkpoint").addEventListener("close", (event) => {
+    const choice = event.currentTarget.returnValue;
+    const practice = session?.passagePractice;
+    if (!practice || screen !== "gioca" || choice === "reset") return;
+    if (choice !== "faster" && choice !== "stay") {
+      returnFromPassagePractice(practice);
+      return;
+    }
+    if (touchLandscape.matches) {
+      openPracticeCheckpoint();
+      return;
+    }
+    if (choice === "faster") practice.speed = fasterPracticeSpeed(practice.speed);
+    practice.cleanPasses = 0;
+    start("gioca", { passagePractice: practice });
+  });
   for (const button of document.querySelectorAll("[data-open-audio]")) {
     button.addEventListener("click", () => {
       if (loading) return;
@@ -3290,12 +3493,26 @@
   });
   window.addEventListener("keyup", (event) => lift("k" + event.code));
   window.addEventListener("blur", () => {
+    if (screen === "gioca" && touchLandscape.matches) {
+      syncGameOrientation();
+      return;
+    }
+    if (rotationPause) {
+      cancelRotationResume();
+      write("game-status", "In pausa");
+      refresh();
+    }
     padTouches.clear();
     if (session?.mode === "gioca" && session.paused === null) pause();
     else for (const key of inputs.keys()) lift(key);
   });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && screen === "editor") editor.stop();
+    if (document.hidden && rotationPause) {
+      cancelRotationResume();
+      write("game-status", "In pausa");
+      refresh();
+    }
     if (document.hidden && calibration) {
       stopCalibration();
       write("calibration-status", calibrationResult());
@@ -3307,6 +3524,8 @@
       refresh();
     }
   });
+  touchLandscape.addEventListener("change", syncGameOrientation);
+  touchLandscape.addEventListener("change", renderPracticeOrientation);
   window.addEventListener("pageshow", checkVersion);
   window.addEventListener("storage", (event) => {
     if (event.key === performanceEvents.concertKey) {
