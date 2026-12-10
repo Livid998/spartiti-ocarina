@@ -322,8 +322,8 @@ const OcarinaHeroInstrument = (() => {
     };
   }
 
-  function duckEnsemble(start, volume, channel) {
-    if (channel !== "player" || volume <= 0 || mix.ocarina <= 0) return;
+  function duckEnsemble(start, volume, enabled) {
+    if (!enabled || volume <= 0 || mix.ocarina <= 0) return;
     const gain = ensembleBus.gain;
     gain.cancelScheduledValues(start);
     gain.setTargetAtTime(.90, start, .019);
@@ -582,20 +582,22 @@ const OcarinaHeroInstrument = (() => {
     return release;
   }
 
-  function playNote(pitch, when, duration, { volume = 1, channel = "player", timbre, live = false, strike, legato } = {}) {
+  function playNote(pitch, when, duration, {
+    volume = 1, channel = "player", duck = channel === "player", timbre, live = false, pulse = false, strike, legato,
+  } = {}) {
     let start = audioStart(when);
     if (timbre === "arpa") timbre = "arpa-noce";
     if (timbre === "fisarmonica") timbre = "fisarmonica-noce";
     if (Object.hasOwn(harps, timbre)) {
-      duckEnsemble(start, volume, channel);
+      duckEnsemble(start, volume, duck);
       return harpNote(pitch, start, duration, volume, timbre);
     }
     if (Object.hasOwn(keyboards, timbre)) {
-      duckEnsemble(start, volume, channel);
+      duckEnsemble(start, volume, duck);
       return keyboardNote(pitch, start, duration, volume, timbre, live);
     }
     if (timbre === "tamburo" || timbre === "tamburo-cornice") {
-      duckEnsemble(start, volume, channel);
+      duckEnsemble(start, volume, duck);
       return drumNote(pitch, start, volume, { strike, live });
     }
     const previous = latest.get(channel);
@@ -611,13 +613,13 @@ const OcarinaHeroInstrument = (() => {
     } else {
       previous?.endAt(start);
     }
-    duckEnsemble(start, volume, channel);
+    duckEnsemble(start, volume, duck);
     const length = duration === undefined ? Infinity : Math.max(live ? .035 : .016, duration);
     if (timbre === "violoncello") {
       return celloNote(pitch, start, length, volume, channel, live, legato ?? connectedBow);
     }
     if (Object.hasOwn(reeds, timbre)) {
-      const expressive = live && channel !== "accordion-bass";
+      const expressive = live && !pulse && channel !== "accordion-bass";
       // The bass, treble and a brief handoff of the previous reed can coincide.
       const reedVolume = live ? volume * .89 : volume;
       const lead = reed(pitch, length, reedVolume, start, channel, timbre, { expressive, live });

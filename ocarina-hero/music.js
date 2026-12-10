@@ -63,24 +63,28 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
   function makeChart(track, ticksPerBeat, tempoChanges, meter = track.meter) {
     const { secondsAt, bpm, variable } = tempoTimeline(ticksPerBeat, tempoChanges);
     const [numerator, denominator] = validMeter(meter) ? meter : [4, 4];
-    const compound = denominator >= 8 && numerator >= 6 && numerator % 3 === 0;
-    const beatLength = ticksPerBeat * 4 / denominator * (compound ? 3 : 1);
-    const beatsPerMeasure = compound ? numerator / 3 : numerator;
+    const compoundMeter = denominator >= 8 && numerator >= 6 && numerator % 3 === 0;
+    const beatLength = ticksPerBeat * 4 / denominator * (compoundMeter ? 3 : 1);
+    const beatsPerMeasure = compoundMeter ? numerator / 3 : numerator;
     const sections = track.sections?.map(({ fromTick, family }) => ({ start: secondsAt(fromTick), family }));
     const { intervals, polyphonic } = sections?.length
       ? { intervals: track.notes.map((note) => ({ note, start: note.start, end: note.end })), polyphonic: Boolean(track.polyphonic) }
       : midi.melodyIntervals(track.notes);
-    let activeSection = 0;
-    const notes = intervals.flatMap(({ note, start, end }) => {
-      if (!note) return [];
+    function timedNote(note, start, end) {
       const onset = secondsAt(start);
       const finish = secondsAt(end);
       const beat = Math.round(start / beatLength);
       const accent = Math.abs(start - beat * beatLength) < beatLength * .08;
-      const target = { pitch: note.pitch, start: onset, end: finish, accent, downbeat: accent && beat % beatsPerMeasure === 0,
+      return { pitch: note.pitch, start: onset, end: finish, accent, downbeat: accent && beat % beatsPerMeasure === 0,
         hold: end - start >= ticksPerBeat * 1.5 && finish - onset >= .4 };
+    }
+
+    let activeSection = 0;
+    const notes = intervals.flatMap(({ note, start, end }) => {
+      if (!note) return [];
+      const target = timedNote(note, start, end);
       if (sections?.length) {
-        while (sections[activeSection + 1]?.start <= onset) activeSection++;
+        while (sections[activeSection + 1]?.start <= target.start) activeSection++;
         target.family = sections[activeSection].family;
         if (Number.isInteger(note.fixedPad)) target.fixedPad = note.fixedPad;
         if (note.pulse) target.pulse = true;
@@ -95,7 +99,17 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
     const duration = secondsAt(lastTick);
     const beats = Array.from({ length: Math.min(32768, Math.ceil(lastTick / beatLength)) }, (_, beat) => secondsAt(beat * beatLength));
     const beatDuration = secondsAt(beatLength);
-    return { notes, duration, beats, beatsPerMeasure, beatDuration, low, high, bpm, variable, polyphonic,
+    // Keep the monophonic projection for the listener and existing challenges.
+    // Adaptive charts can use the original attacks of a selected MIDI track.
+    const attacks = track.performanceNotes ?? (polyphonic || track.notes.some((note) => Number.isInteger(note.fixedPad))
+      ? track.notes : null);
+    const performanceNotes = !sections?.length && attacks
+      ? attacks.map((note) => ({
+        ...timedNote(note, note.start, note.end),
+        ...(Number.isInteger(note.fixedPad) ? { fixedPad: note.fixedPad } : {}),
+      })).sort((left, right) => left.start - right.start) : null;
+    return { notes, duration, beats, beatsPerMeasure, beatDuration, low, high, bpm, variable, polyphonic, compoundMeter,
+      ...(performanceNotes ? { performanceNotes } : {}),
       ...(sections?.length ? { sections } : {}) };
   }
 
@@ -106,10 +120,12 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
   }
 
   function arrangeTrack(parts, primaryIndex, ticksPerBeat) {
-    const primary = monophonicTrack(parts[primaryIndex]);
+    const lead = parts[primaryIndex];
+    const primary = monophonicTrack(lead);
     const backing = monophonicTrack({ notes: parts.flatMap((part, index) => index === primaryIndex ? [] : part.notes) });
     const endTick = parts.reduce((end, part) => Math.max(end, part.endTick ?? 0), Math.max(primary.endTick, backing.endTick ?? 0));
     const notes = [];
+    const performanceNotes = [...lead.notes];
     let cursor = 0;
     let previousEnd = 0;
 
@@ -119,7 +135,9 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
       while (backing.notes[cursor]?.end <= start) cursor++;
       for (let index = cursor; backing.notes[index]?.start < end; index++) {
         const note = backing.notes[index];
-        notes.push({ pitch: note.pitch, start: Math.max(start, note.start), end: Math.min(end, note.end) });
+        const reply = { pitch: note.pitch, start: Math.max(start, note.start), end: Math.min(end, note.end) };
+        notes.push(reply);
+        performanceNotes.push(reply);
       }
     }
 
@@ -129,7 +147,7 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
       previousEnd = note.end;
     }
     fillRest(previousEnd, endTick);
-    return { label: "Melodia da più tracce", notes, endTick };
+    return { label: "Melodia da più tracce", notes, endTick, performanceNotes };
   }
 
   function makeKeyboard(pitches) {
@@ -238,6 +256,7 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
     const mode = gameModes[level] ?? gameModes.esperto;
     const playSpeed = Number.isFinite(speed) && speed > 0 ? speed : mode.speed;
     const phrases = phraseWindows(chart);
+    if (optimizeThumbs === "adaptive") return makeAdaptivePlayChart(chart, mode, playSpeed, phrases);
     const notes = chart.notes.map((note) => ({ ...note }));
     if (!chart.sections) spaceGraceNotes(notes, chart.beats ?? [], phrases, playSpeed);
     let phrase = 0;
@@ -257,6 +276,333 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
     const groupOrnaments = Boolean(ornaments && mode === gameModes.facile && !chart.sections);
     return { ...chart, notes, targets: groupOrnaments ? ornamentTargets(notes, playSpeed) : notes, mode, phrases,
       ornaments: groupOrnaments, playSpeed, guide: [] };
+  }
+
+  function makeAdaptivePlayChart(chart, mode, speed, phrases) {
+    let phrase = 0;
+    const notes = (chart.performanceNotes ?? chart.notes).map((note, attackId) => {
+      while (phrases[phrase + 1]?.start <= note.start) phrase++;
+      return { ...note, attackId, phrase, hold: note.hold && note.end - note.start >= mode.hold };
+    });
+    const targets = adaptiveTargets(notes, chart, speed);
+    assignAdaptivePads(targets, mode, speed);
+    const needsSlowerTempo = connectAdaptiveSlides(targets, mode, speed);
+    markAdaptiveArticulations(targets, speed);
+    addLaneSpacing(targets);
+    return { ...chart, notes, targets, mode, phrases, ornaments: false, playSpeed: speed,
+      adaptive: true, needsSlowerTempo, guide: [] };
+  }
+
+  function isFixed(note) {
+    return Number.isInteger(note.fixedPad) && note.fixedPad >= 0 && note.fixedPad < gameKeys.length;
+  }
+
+  function compatibleMembers(members) {
+    const first = members[0];
+    return members.every((note) => !isFixed(note) && note.family === first.family &&
+      note.pulse === first.pulse && note.phrase === first.phrase);
+  }
+
+  function compoundTarget(kind, members) {
+    const [first] = members;
+    return {
+      ...first, hold: false, end: members.reduce((latest, { end }) => Math.max(latest, end), first.end),
+      compound: {
+        kind,
+        notes: members.map(({ pitch, start, end, family, pulse }) => ({
+          pitch, start, end, ...(family ? { family } : {}), ...(pulse ? { pulse } : {}),
+        })),
+      },
+    };
+  }
+
+  function simultaneousTargets(onset) {
+    if (!onset.some(isFixed)) {
+      // Simultaneous unisons are one attack, even if the MIDI has several copies.
+      const distinct = new Map();
+      for (const note of onset) {
+        const key = note.pitch + "|" + (note.family ?? "") + "|" + Boolean(note.pulse);
+        const previous = distinct.get(key);
+        if (!previous || note.end > previous.end) distinct.set(key, note);
+      }
+      const voices = [...distinct.values()];
+      return voices.length >= 3 ? [compoundTarget("chord", voices)] : voices.map((note) => ({ ...note }));
+    }
+
+    // Keep an authored pad on each occupied hand. Only a genuine collision
+    // within that hand is bundled, leaving the other hand independently playable.
+    const hands = [[], []];
+    const free = [];
+    for (const note of onset) {
+      if (isFixed(note)) hands[thumbOf(note.fixedPad)].push(note);
+      else free.push(note);
+    }
+    const groups = hands.filter((hand) => hand.length > 0);
+    if (groups.length === 1 && free.length) groups.push(free);
+    else {
+      for (const note of free) {
+        const leftDistance = Math.abs(note.pitch - hands[0][0].pitch);
+        const rightDistance = Math.abs(note.pitch - hands[1][0].pitch);
+        hands[leftDistance <= rightDistance ? 0 : 1].push(note);
+      }
+    }
+    return groups.map((notes) => notes.length > 1 ? compoundTarget("chord", notes) : { ...notes[0] })
+      .sort((left, right) => left.attackId - right.attackId);
+  }
+
+  function adaptiveTargets(notes, chart, speed) {
+    const targets = [];
+    const beats = chart.beats ?? [];
+    let beat = 0;
+    for (let index = 0; index < notes.length;) {
+      const first = notes[index];
+      let end = index + 1;
+      while (notes[end]?.start === first.start) end++;
+      const onset = notes.slice(index, end);
+
+      if (onset.length > 1) {
+        targets.push(...simultaneousTargets(onset));
+        index = end;
+        continue;
+      }
+
+      while (beats[beat + 1] <= first.start + .000001) beat++;
+      const three = notes.slice(index, index + 3);
+      if (isTightTriplet(three, notes[index - 1], notes[index + 3], beats[beat] ?? 0,
+          (beats[beat + 1] - beats[beat]) || chart.beatDuration, speed, chart.compoundMeter)) {
+        targets.push(compoundTarget("triplet", three));
+        index += 3;
+        continue;
+      }
+
+      const ornament = tightOrnament(notes, index, speed);
+      if (ornament) {
+        targets.push(compoundTarget("ornament", ornament));
+        index += ornament.length;
+      } else {
+        targets.push({ ...first });
+        index++;
+      }
+    }
+    return targets;
+  }
+
+  function adjacentTravel(family) {
+    return family === "arpa" ? .082 : .10;
+  }
+
+  function isTightTriplet(members, previous, next, beatStart, beatDuration, speed, compoundMeter) {
+    if (compoundMeter || members.length !== 3 || !compatibleMembers(members) || members.some((note) => note.hold)) return false;
+    const [first, middle, last] = members;
+    if (middle.start <= first.start || last.start <= middle.start ||
+        (last.start - first.start) / speed >= adjacentTravel(first.family) - .000001) return false;
+    return [beatDuration, beatDuration / 2].some((section) => {
+      const tolerance = section * .057;
+      const start = beatStart + Math.round((first.start - beatStart) / section) * section;
+      return Math.abs(first.start - start) <= tolerance &&
+        Math.abs(middle.start - start - section / 3) <= tolerance &&
+        Math.abs(last.start - start - section * 2 / 3) <= tolerance &&
+        (!previous || previous.start < start - tolerance) &&
+        (!next || next.start >= start + section - tolerance);
+    });
+  }
+
+  function tightOrnament(notes, index, speed) {
+    for (const count of [3, 2]) {
+      const members = notes.slice(index, index + count);
+      if (members.length !== count || !compatibleMembers(members) ||
+          new Set(members.map(({ pitch }) => pitch)).size !== count) continue;
+      const anchor = members.at(-1);
+      const body = members.slice(0, -1);
+      if (notes[index + count]?.start === anchor.start) continue;
+      const isGrace = body.every((note, position) => {
+        const gap = (members[position + 1].start - note.start) / speed;
+        return !note.hold && gap > .000001 && gap < .046 &&
+          (note.end - note.start) / speed <= .042 &&
+          note.end - members[position + 1].start <= .008 * speed;
+      });
+      if (isGrace && (anchor.accent || (anchor.end - anchor.start) / speed >= .072)) return members;
+    }
+    return null;
+  }
+
+  function earliestRelease(note, mode, speed) {
+    return note.end - Math.min(mode.release * speed, (note.end - note.start) * mode.releaseRatio);
+  }
+
+  function travelShortfall(previous, note, pad, mode, speed) {
+    if (previous.note.start === note.start) return 1;
+    const distance = Math.abs(previous.pad - pad);
+    const glide = distance === 1 && !previous.note.compound && !note.compound &&
+      previous.note.family === note.family;
+    const needed = previous.hold ? thumbReleaseTime + distance * .02
+      : glide ? adjacentTravel(note.family) : distance === 0 ? .14 : .15;
+    const from = previous.hold ? earliestRelease(previous.note, mode, speed) : previous.note.start;
+    return Math.max(0, needed - (note.start - from) / speed - .000001);
+  }
+
+  function adaptiveMotifs(targets) {
+    return targets.map((note, index) => {
+      const following = targets[index + 1];
+      if (!following || following.phrase !== note.phrase || following.start - note.start > .65) return null;
+      const last = targets[index + 2];
+      const detail = ({ pitch, start, compound }) => pitch + "/" + Math.round((start - note.start) * 80) +
+        (compound ? "/" + compound.kind : "");
+      const continuation = last?.phrase === note.phrase && last.start - following.start < .65 ? "|" + detail(last) : "";
+      return (note.family ?? "") + "|" + detail(note) + "|" + detail(following) + continuation;
+    });
+  }
+
+  function adaptiveReservations(targets) {
+    const reservations = [];
+    const fixedByHand = [null, null];
+    let bothHandsAt = Infinity;
+    for (let index = targets.length - 1; index >= 0; index--) {
+      const note = targets[index];
+      const after = reservations[index + 1];
+      reservations[index] = {
+        bothHandsAt: bothHandsAt > note.start ? bothHandsAt : after?.bothHandsAt ?? Infinity,
+        fixed: fixedByHand.map((fixed, hand) => fixed?.start > note.start ? fixed : after?.fixed[hand]),
+      };
+      if (isFixed(note)) fixedByHand[thumbOf(note.fixedPad)] = note;
+      if (targets[index + 1]?.start === note.start) bothHandsAt = note.start;
+    }
+    return reservations;
+  }
+
+  function assignAdaptivePads(targets, mode, speed) {
+    const motifs = adaptiveMotifs(targets);
+    const reservations = adaptiveReservations(targets);
+    const remembered = new Map();
+    const allPads = gameKeys.map((_, pad) => pad);
+    const compare = (a, b) => a.collisions - b.collisions || a.bottlenecks - b.bottlenecks || a.cost - b.cost;
+    const beamWidth = 12;
+
+    function assign(first, last, recent) {
+      let paths = [{ recent, collisions: 0, bottlenecks: 0, cost: 0 }];
+      for (let index = first; index < last; index++) {
+        const note = targets[index];
+        const key = motifs[index];
+        const repeat = remembered.get(key);
+        const preferred = singlePads[note.pitch % 12];
+        const choices = isFixed(note) ? [note.fixedPad] : allPads;
+        const releaseAt = note.hold ? earliestRelease(note, mode, speed) : note.start;
+        const reservation = reservations[index];
+        // Preserve the sustained sound even if another onset makes the held
+        // gesture impractical. Changing the gesture never changes note.end.
+        const releasesEarly = note.hold && targets[index + 1]?.start <
+          releaseAt + .17 * speed;
+        const nextPaths = new Map();
+        for (const path of paths) {
+          for (const pad of choices) {
+            const thumb = thumbOf(pad);
+            const fixed = reservation.fixed[thumb];
+            const sustainedCollision = note.hold && (reservation.bothHandsAt < releaseAt + thumbReleaseTime * speed ||
+              fixed && fixed.start < releaseAt + (thumbReleaseTime + Math.abs(pad - fixed.fixedPad) * .02) * speed);
+            const holds = sustainedCollision ? [false] : releasesEarly ? [true, false] : [Boolean(note.hold)];
+            const prior = path.recent[thumb];
+            const collision = prior?.note.start === note.start;
+            const shortfall = prior ? travelShortfall(prior, note, pad, mode, speed) : 0;
+            const distance = prior ? Math.abs(prior.pad - pad) : 0;
+            const preference = pad === preferred ? 0 : pad === 5 - preferred ? .52 : .8;
+            for (const hold of holds) {
+              const after = path.recent.slice();
+              after[thumb] = { note, pad, hold };
+              const candidate = {
+                recent: after, previous: path, pad, hold,
+                collisions: path.collisions + Number(collision),
+                bottlenecks: path.bottlenecks + Number(shortfall > 0),
+                cost: path.cost + preference + (repeat !== undefined && repeat !== pad ? 1.1 : 0) +
+                  (note.hold && !hold ? 3.2 : 0) + distance * .09 + shortfall * 18,
+              };
+              const state = after.map((contact) => contact ?
+                contact.note.attackId + ":" + contact.pad + ":" + Number(contact.hold) : "").join("|");
+              if (!nextPaths.has(state) || compare(candidate, nextPaths.get(state)) < 0) nextPaths.set(state, candidate);
+            }
+          }
+        }
+        paths = [...nextPaths.values()].sort(compare).slice(0, beamWidth);
+      }
+
+      let path = paths[0];
+      const latest = path.recent;
+      for (let index = last - 1; index >= first; index--) {
+        targets[index].pads = [path.pad];
+        targets[index].hold = path.hold;
+        path = path.previous;
+      }
+      for (let index = first; index < last; index++) {
+        const key = motifs[index];
+        if (key !== null && !remembered.has(key)) remembered.set(key, targets[index].pads[0]);
+      }
+      return latest;
+    }
+
+    let first = 0;
+    let recent = [null, null];
+    let readyAgain = -Infinity;
+    for (const [index, note] of targets.entries()) {
+      if (index > first && (note.phrase !== targets[first].phrase || note.start - readyAgain > .35 * speed)) {
+        recent = assign(first, index, recent);
+        first = index;
+      }
+      readyAgain = Math.max(readyAgain, note.hold ? earliestRelease(note, mode, speed) : note.start);
+    }
+    if (first < targets.length) assign(first, targets.length, recent);
+  }
+
+  function connectAdaptiveSlides(targets, mode, speed) {
+    const recent = [null, null];
+    let previous;
+    let needsSlowerTempo = false;
+    for (const target of targets) {
+      const [pad] = target.pads;
+      const thumb = thumbOf(pad);
+      const prior = recent[thumb];
+      const blocking = prior && travelShortfall(prior, target, pad, mode, speed) > 0;
+      if (blocking && prior.note.start < target.start) needsSlowerTempo = true;
+
+      const harp = target.family === "arpa";
+      const source = harp && previous && Math.abs(previous.pad - pad) === 1 ? previous : prior;
+      if (source && !blocking && !source.hold && !target.compound && !source.note.compound &&
+          source.note.phrase === target.phrase && source.note.family === target.family &&
+          (harp || thumbOf(source.pad) === thumb) && Math.abs(source.pad - pad) === 1) {
+        const gap = (target.start - source.note.start) / speed;
+        if (gap >= adjacentTravel(target.family) - .000001 && gap <= (harp ? .42 : .29)) {
+          target.slideFrom = source.note.attackId;
+        }
+      }
+      previous = { note: target, pad, hold: target.hold };
+      recent[thumb] = previous;
+    }
+    return needsSlowerTempo;
+  }
+
+  function markAdaptiveArticulations(targets, speed) {
+    for (const note of targets) {
+      delete note.graceGroup;
+      delete note.graceBody;
+    }
+    let first = 0;
+    while (first < targets.length) {
+      let last = first;
+      while (last - first < 7 && targets[last + 1]) {
+        const before = targets[last];
+        const after = targets[last + 1];
+        const gap = (after.start - before.start) / speed;
+        if (before.compound || after.compound || before.hold || after.hold ||
+            before.phrase !== after.phrase || before.family !== after.family ||
+            gap <= .000001 || gap > .125 || (before.end - before.start) / speed > .058) break;
+        last++;
+      }
+      if (last > first) {
+        for (let index = first; index <= last; index++) {
+          targets[index].graceGroup = targets[first].attackId;
+          if (index < last) targets[index].graceBody = true;
+        }
+      }
+      first = last + 1;
+    }
   }
 
   function spaceGraceNotes(notes, beats, phrases, speed) {
@@ -606,6 +952,36 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
     return targets;
   }
 
+  function adaptiveExcerpt(chart, from, until) {
+    const targets = [];
+    for (const note of chart.targets) {
+      if (note.start >= until) break;
+      if (!note.compound && note.start < from) continue;
+      const members = note.compound?.notes.filter(({ start }) => start >= from && start < until)
+        .map((member) => ({ ...member, start: member.start - from, end: Math.min(member.end, until) - from }));
+      if (members?.length === 0) continue;
+
+      const start = note.start - from;
+      const end = Math.min(note.end, until) - from;
+      const target = { ...note, start, end, hold: note.hold && end - start >= .4 };
+      delete target.slideFrom;
+      if (members) {
+        target.pitch = members[0].pitch;
+        target.start = members[0].start;
+        target.end = members.reduce((latest, member) => Math.max(latest, member.end), members[0].end);
+        if (members.length === 1) delete target.compound;
+        else target.compound = { kind: note.compound.kind, notes: members };
+      }
+      targets.push(target);
+    }
+
+    targets.sort((left, right) => left.start - right.start);
+    const needsSlowerTempo = connectAdaptiveSlides(targets, chart.mode, chart.playSpeed);
+    markAdaptiveArticulations(targets, chart.playSpeed);
+    addLaneSpacing(targets);
+    return { targets, needsSlowerTempo };
+  }
+
   function practicePhrase(chart, preferredStart = 0, preferredEnd) {
     if (!chart.notes.length) return chart;
     const first = firstNoteAt(chart.notes, preferredStart);
@@ -626,7 +1002,9 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
       else if (section.start < until) result.push({ ...section, start: section.start - from });
       return result;
     }, []);
-    return { ...chart, duration: until - from, notes, targets: chart.ornaments ? ornamentTargets(notes, chart.playSpeed) : notes,
+    const excerpt = chart.adaptive ? adaptiveExcerpt(chart, from, until) :
+      { targets: chart.ornaments ? ornamentTargets(notes, chart.playSpeed) : notes };
+    return { ...chart, duration: until - from, notes, ...excerpt,
       beats, from: origin + from, until: origin + until, ...(sections ? { sections } : {}) };
   }
 
@@ -763,15 +1141,22 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
       this.offset = Number.isFinite(offset) ? offset : 0;
       this.notes = (chart.targets ?? chart.notes).map((note) => ({
         ...note, start: note.start / speed, end: note.end / speed, status: "waiting",
+        hold: !note.compound && note.hold,
+        ...(note.compound ? { compound: {
+          ...note.compound, notes: note.compound.notes.map((part) => ({
+            ...part, start: part.start / speed, end: part.end / speed,
+          })),
+        } } : {}),
         ornament: note.ornament?.map(({ pitch, start, end }) => ({ pitch, start: start / speed, end: end / speed })),
         windowStart: note.start / speed - this.mode.hit, windowEnd: note.start / speed + this.mode.hit,
       }));
       this.duration = chart.duration / speed;
       this.lanes = gameKeys.map(() => []);
+      this.windowsByNote = new Map();
       this.rapidAttacks = new Map();
       let graceGroup;
       for (const [index, note] of this.notes.entries()) {
-        if (note.graceGroup !== undefined && !note.ornament && !note.hold && note.pads?.length === 1) {
+        if (note.graceGroup !== undefined && !note.compound && !note.ornament && !note.hold && note.pads?.length === 1) {
           const previous = this.notes[index - 1];
           const next = this.notes[index + 1];
           const preceding = previous?.graceGroup === note.graceGroup && this.rapidAttacks.has(previous) ? previous : null;
@@ -779,17 +1164,26 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
           const space = note.graceBody && next ? next.start - note.start : 0;
           this.rapidAttacks.set(note, { group: graceGroup, order: index, preceding, space });
         }
+        const windows = [];
         for (const pad of note.pads ?? []) {
           const lane = this.lanes[pad];
           const last = lane.at(-1);
+          const window = { note, pad, windowStart: note.windowStart, windowEnd: note.windowEnd };
           if (last) {
-            // Stop the broad windows from competing for successive taps on the same lane.
-            const midpoint = (last.start + note.start) / 2;
+            // A neighbouring attack narrows this lane only, even when either attack uses two pads.
+            const midpoint = (last.note.start + note.start) / 2;
             last.windowEnd = Math.min(last.windowEnd, midpoint);
-            note.windowStart = Math.max(note.windowStart, midpoint);
+            window.windowStart = Math.max(window.windowStart, midpoint);
           }
-          lane.push(note);
+          lane.push(window);
+          windows.push(window);
         }
+        this.windowsByNote.set(note, windows);
+      }
+      for (const [note, windows] of this.windowsByNote) {
+        if (!windows.length) continue;
+        note.windowStart = Math.min(...windows.map((entry) => entry.windowStart));
+        note.windowEnd = Math.max(...windows.map((entry) => entry.windowEnd));
       }
       this.deadlines = this.notes.slice().sort((a, b) => a.windowEnd - b.windowEnd);
       this.completeAt = Math.max(this.duration, this.deadlines.at(-1)?.windowEnd ?? 0) + Math.max(0, this.offset);
@@ -798,14 +1192,15 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
       this.held = new Set();
       this.suspended = new Set();
       this.grace = 0;
-      this.pressed = new Set();
+      this.pressed = new Map();
       this.score = 0;
       this.combo = 0;
       this.bestCombo = 0;
       this.hits = 0;
-      this.noteCount = this.notes.reduce((count, note) => count + (note.ornament?.length ?? 1), 0);
+      this.noteCount = this.notes.reduce((count, note) => count + (note.compound ? 1 : note.ornament?.length ?? 1), 0);
       this.extra = 0;
       this.last = null;
+      this.lastByPad = gameKeys.map(() => null);
     }
 
     articulation(note) {
@@ -829,11 +1224,12 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
 
     signal(rating, time, pads, note, judgment = rating, offset = note?.timing ?? null) {
       this.last = { rating, judgment, time, pads, note, offset, combo: this.combo };
+      for (const pad of pads) this.lastByPad[pad] = this.last;
     }
 
     judge(note, rating, time) {
       const points = rating === "perfect" ? 100 : rating === "good" ? this.mode.goodPoints : 0;
-      const count = note.ornament?.length ?? 1;
+      const count = note.compound ? 1 : note.ornament?.length ?? 1;
       note.status = points ? "played" : "missed";
       note.result = rating;
       if (points) this.hits += count;
@@ -880,7 +1276,7 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
 
     waitingTarget(lane, time, first) {
       for (let index = first; index < lane.length && lane[index].windowStart <= time + .000001; index++) {
-        if (lane[index].status === "waiting") return lane[index];
+        if (lane[index].note.status === "waiting") return lane[index];
       }
       return null;
     }
@@ -900,7 +1296,7 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
       const until = at + lead;
       if (!lane || !Number.isFinite(at) || this.pressed.has(pad) || until < -this.mode.hit ||
           this.suspendedOnPad(pad, time)) return null;
-      return this.waitingTarget(lane, until, this.touchPosition(lane, at));
+      return this.waitingTarget(lane, until, this.touchPosition(lane, at))?.note ?? null;
     }
 
     activeTarget(pad, time) {
@@ -916,11 +1312,11 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
       return Boolean(this.slideTarget(pad, time));
     }
 
-    press(pad, time) {
+    press(pad, time, contact = pad) {
       const lane = this.lanes[pad];
-      if (!lane || this.pressed.has(pad)) return null;
+      if (!lane || !Number.isFinite(time) || this.pressed.has(pad)) return null;
       this.advance(time);
-      this.pressed.add(pad);
+      this.pressed.set(pad, contact);
       const at = time - this.offset;
       if (at < -this.mode.hit) return null;
 
@@ -934,7 +1330,7 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
       }
 
       const nearest = this.touchPosition(lane, at);
-      const target = this.waitingTarget(lane, at, nearest);
+      const target = this.waitingTarget(lane, at, nearest)?.note;
 
       if (!target) {
         if (!this.mode.forgiveExtras) {
@@ -943,10 +1339,10 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
         }
         const before = lane[nearest - 1];
         const after = lane[nearest];
-        if (before?.result === "miss" && at - before.windowEnd <= .13) {
-          this.signal("extra", time, [pad], before, "too-late", at - before.start);
-        } else if (after?.status === "waiting" && after.windowStart - at <= .13) {
-          this.signal("extra", time, [pad], after, "too-early", at - after.start);
+        if (before?.note.result === "miss" && at - before.windowEnd <= .13) {
+          this.signal("extra", time, [pad], before.note, "too-late", at - before.note.start);
+        } else if (after?.note.status === "waiting" && after.windowStart - at <= .13) {
+          this.signal("extra", time, [pad], after.note, "too-early", at - after.note.start);
         } else if (!this.mode.forgiveExtras) {
           this.signal("extra", time, [pad]);
         }
@@ -955,12 +1351,13 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
 
       let timing = at - target.start;
       if (target.pads.length === 2) {
-        const otherPad = target.pads.find((position) => position !== pad);
+        const other = this.windowsByNote.get(target).find((entry) => entry.pad !== pad);
         const first = this.pending.get(target);
         if (!first || !this.pressed.has(first.pad) || Math.abs(time - first.time) > this.mode.pair + .000001) {
-          const until = Math.min(time + this.mode.pair, target.windowEnd + this.offset);
+          const until = Math.min(time + this.mode.pair, other.windowEnd + this.offset);
+          if (until < Math.max(time, other.windowStart + this.offset) - .000001) return null;
           this.pending.set(target, { pad, time, until });
-          this.signal("pair", time, [otherPad], target, "pair", timing);
+          this.signal("pair", time, [other.pad], target, "pair", timing);
           return null;
         }
         if (first.pad === pad) return null;
@@ -981,7 +1378,8 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
       return target;
     }
 
-    release(pad, time) {
+    release(pad, time, contact = pad) {
+      if (this.pressed.get(pad) !== contact || !Number.isFinite(time)) return;
       this.advance(time);
       this.pressed.delete(pad);
       for (const [note, pending] of this.pending) {

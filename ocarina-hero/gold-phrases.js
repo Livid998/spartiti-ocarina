@@ -73,13 +73,13 @@ const OcarinaHeroGoldPhrases = (() => {
     return candidates;
   }
 
-  function selectPhrases(notation) {
-    const saved = phrasesByNotation.get(notation);
+  function selectPhrases(notation, notes = notation.notes) {
+    const saved = phrasesByNotation.get(notes);
     if (saved) return saved;
-    const candidates = phraseCandidates(notation);
+    const candidates = phraseCandidates({ ...notation, notes });
     if (!candidates.length) return [];
-    const start = notation.notes[0].start;
-    const duration = notation.notes.at(-1).end - start;
+    const start = notes[0].start;
+    const duration = notes.at(-1).end - start;
     const count = Math.min(16, Math.max(1, Math.ceil(duration / 31)));
     const region = duration / count;
     const selections = [];
@@ -104,7 +104,7 @@ const OcarinaHeroGoldPhrases = (() => {
     // usable phrase outside the regular regions.
     if (!selections.length) selections.push(candidates.reduce((best, candidate) => candidate.fit > best.fit ? candidate : best));
     const phrases = selections.map(({ first, last }) => ({ first, last }));
-    phrasesByNotation.set(notation, phrases);
+    phrasesByNotation.set(notes, phrases);
     return phrases;
   }
 
@@ -135,15 +135,17 @@ const OcarinaHeroGoldPhrases = (() => {
   }
 
   function create(songId, chart, round, speed, { backing = [], notation = chart } = {}) {
-    if (!chart?.notes?.length || chart.notes.length !== round?.notes?.length ||
-        chart.notes.length !== notation?.notes?.length || !Number.isFinite(speed) || speed <= 0) return null;
+    const targets = chart?.adaptive ? chart.targets : notation?.notes;
+    if (!targets?.length || targets.length !== round?.notes?.length ||
+        (!chart?.adaptive && chart?.notes?.length !== targets.length) || !Number.isFinite(speed) || speed <= 0) return null;
 
     const written = Object.hasOwn(editions, songId) ? editions[songId].flatMap(({ first, pitches, answer }) => {
       const notes = round.notes.slice(first, first + pitches.length);
-      return notes.length === pitches.length && notes.every((note, index) => note.pitch === pitches[index] && !note.ornament)
+      return notes.length === pitches.length && notes.every((note, index) =>
+        note.pitch === pitches[index] && !note.ornament && !note.compound)
         ? [{ first, last: first + pitches.length - 1, answer }] : [];
     }) : [];
-    const phrases = written.length ? written : selectPhrases(notation);
+    const phrases = written.length ? written : selectPhrases(notation, targets);
 
     const groups = [];
     const marked = new Set();

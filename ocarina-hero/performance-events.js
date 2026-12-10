@@ -238,6 +238,8 @@ const OcarinaHeroPerformanceEvents = (() => {
     const notes = chart.targets ?? chart.notes;
     let hash = 0x811c9dc5;
     function add(number) { hash = Math.imul(hash ^ number, 0x01000193); }
+    const families = { ocarina: 1, arpa: 2, fisarmonica: 3, tamburo: 4, clavicembalo: 5, pianoforte: 6, violoncello: 7 };
+    if (chart.adaptive) add(0x67657331);
     add(Math.round(chart.duration * 1e6));
     add(notes.length);
     for (const timing of ["hit", "perfect", "pair", "release", "releaseRatio", "goodPoints"]) {
@@ -250,7 +252,24 @@ const OcarinaHeroPerformanceEvents = (() => {
       add(note.hold ? 1 : 0);
       add(note.phrase ?? 0);
       add((note.pads ?? []).reduce((mask, pad) => mask | (1 << pad), 0));
-      add(({ ocarina: 1, arpa: 2, fisarmonica: 3 })[note.family] ?? 0);
+      const family = families[note.family] ?? 0;
+      add(chart.adaptive || family <= 3 ? family : 0);
+      if (chart.adaptive) {
+        add(note.slideFrom ?? -1);
+        add(note.pulse ? 1 : 0);
+      }
+      if (note.compound) {
+        add(0x636f6d70);
+        add(({ chord: 1, triplet: 2, ornament: 3 })[note.compound.kind] ?? 0);
+        add(note.compound.notes.length);
+        for (const component of note.compound.notes) {
+          add(component.pitch);
+          add(Math.round(component.start * 1e6));
+          add(Math.round(component.end * 1e6));
+          add(families[component.family] ?? 0);
+          add(component.pulse ? 1 : 0);
+        }
+      }
     }
     return (hash >>> 0).toString(16).padStart(8, "0");
   }

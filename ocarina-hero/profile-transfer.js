@@ -5,7 +5,7 @@ const OcarinaHeroProfileTransfer = (({ validateConcertProgress }) => {
   const localScoreId = /^(midi|score|edit)-[a-z0-9-]{1,140}$/i;
   const identifier = /^[a-z0-9][a-z0-9._-]{0,159}$/i;
   const levels = ["facile", "normale", "esperto"];
-  const variants = ["assistito", "assistito-v2"];
+  const variants = ["assistito", "assistito-v2", "gesti-v1"];
   const scrollRates = [0.8, 1, 1.25, 1.5];
   const maxSongs = 256;
   const maxNotes = 200000;
@@ -64,11 +64,12 @@ const OcarinaHeroProfileTransfer = (({ validateConcertProgress }) => {
     if (legacy && slug(key)) return key;
     let fields;
     try { fields = JSON.parse(key); } catch { check(false); }
-    check(Array.isArray(fields) && (fields.length === 3 || fields.length === 4 || fields.length === 5));
+    check(Array.isArray(fields) && fields.length >= 3 && fields.length <= 6);
     const [id, choice, level, variant] = fields;
     check(slug(id) && typeof choice === "string" && (choice === "arrangement" || /^\d{1,4}$/.test(choice)) &&
       levels.includes(level) && (fields.length === 3 || fields.length === 4 && variants.includes(variant) ||
-        fields.length === 5 && variant === "tempo" && number(fields[4], .5, 1.15)));
+        fields.length === 5 && variant === "tempo" && number(fields[4], .5, 1.15) ||
+        fields.length === 6 && variant === "gesti-v1" && fields[4] === "tempo" && number(fields[5], .5, 1.15)));
     return JSON.stringify(fields);
   }
 

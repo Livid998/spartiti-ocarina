@@ -24,6 +24,8 @@
   const legacyRecordsKey = "ocarinaHero.records.v1";
   const reducedChartRecordsKey = "ocarinaHero.records.v2";
   const recordsKey = "ocarinaHero.records.v3";
+  const adaptiveFingering = "adaptive";
+  const adaptiveRecordVersion = "gesti-v1";
   const audioKey = "ocarinaHero.audio.v1";
   const looksKey = "ocarinaHero.looks.v1";
   const arrangementsKey = "ocarinaHero.arrangements.v1";
@@ -212,6 +214,7 @@
   let importToken = 0;
   let frame = 0;
   let renderedJudgment;
+  const renderedPadJudgments = [];
   let renderedScore;
   let judgmentAnimation;
   const freePads = makePads("suona", freeLanes, $("free-pads"));
@@ -456,6 +459,43 @@
     return instrument.note(pitch, when, duration, { ...options, timbre: options.timbre ?? equippedLooks?.[audio.timbre]?.timbre ?? audio.timbre });
   }
 
+  function groupedNotes(note) {
+    return note.compound ?? (note.ornament?.length > 1 ? { kind: "ornament", notes: note.ornament } : null);
+  }
+
+  function playGroup(run, note, group) {
+    const when = instrument.time + .012;
+    const chord = group.kind === "chord";
+    const chordLead = chord ? group.notes.find((voice) => !voice.pulse) : null;
+    const volume = chord ? Math.min(1, 1.18 / Math.sqrt(group.notes.length)) : 1;
+    let ring = 0;
+    for (const voice of group.notes) {
+      const delay = chord ? 0 : Math.max(0, voice.start - note.start);
+      const release = playLead(voice.pitch, when + delay, voice.end - voice.start, {
+        timbre: run.voiceFor(voice.family ?? note.family),
+        channel: Symbol(),
+        duck: !voice.pulse && (!chord || voice === chordLead),
+        pulse: voice.pulse,
+        volume: volume * (voice.pulse ? .82 : 1),
+      });
+      if (release.ringDuration) ring = Math.max(ring, delay + release.ringDuration);
+    }
+    return ring || undefined;
+  }
+
+  function overlappingNotes(notes) {
+    const overlaps = new WeakSet();
+    let tail;
+    for (const note of notes) {
+      if (tail && note.start < tail.end - .000001) {
+        overlaps.add(tail);
+        overlaps.add(note);
+      }
+      if (!tail || note.end > tail.end) tail = note;
+    }
+    return overlaps;
+  }
+
   function readRecords(key = recordsKey) {
     try {
       const saved = JSON.parse(localStorage.getItem(key) ?? "[]");
@@ -484,15 +524,22 @@
     return JSON.stringify([...JSON.parse(key), "tempo", speed]);
   }
 
+  function adaptiveRecordKey(key) {
+    return JSON.stringify([...JSON.parse(key), adaptiveRecordVersion]);
+  }
+
   function updateRecordDisplay() {
     const profiles = Object.entries(gameModes).map(([level, mode]) => ({ level, label: mode.label }));
     profiles.push({ level: "facile", label: "Facile assistito · record precedente", assisted: true });
     const items = profiles.flatMap(({ level, label, assisted }) => {
-      const record = records.get(recordKey(performanceItem ?? song, performanceChoice(), level, assisted));
+      const previousKey = recordKey(performanceItem ?? song, performanceChoice(), level, assisted);
+      const currentKey = assisted ? previousKey : adaptiveRecordKey(previousKey);
+      const current = records.get(currentKey);
+      const record = current ?? records.get(previousKey);
       if (!record) return [];
       const row = document.createElement("li");
       const title = document.createElement("span");
-      title.textContent = label;
+      title.textContent = !assisted && !current ? label + " · Record precedente" : label;
       const stars = document.createElement("strong");
       stars.textContent = starText(record.stars);
       stars.setAttribute("aria-label", record.stars + " stelle su 3");
@@ -500,7 +547,7 @@
       detail.textContent = scoreText(record.score) + " · " + Math.round(record.speed * 100) + "%";
       row.append(title, stars, detail);
       if (!assisted) {
-        const key = recordKey(performanceItem ?? song, performanceChoice(), level);
+        const key = current ? currentKey : previousKey;
         const results = [...$("game-speed").options].flatMap(({ value }) => {
           const speed = Number(value);
           const entry = records.get(tempoRecordKey(key, speed)) ?? (record.speed === speed ? record : null);
@@ -626,9 +673,10 @@
     let best = 0;
     for (const choice of choices) {
       for (const level of Object.keys(gameModes)) {
-        for (const assisted of [false, true]) {
-          best = Math.max(best, source.get(recordKey(item, choice, level, assisted))?.stars ?? 0);
-        }
+        const previous = recordKey(item, choice, level);
+        best = Math.max(best, source.get(previous)?.stars ?? 0,
+          source.get(adaptiveRecordKey(previous))?.stars ?? 0,
+          source.get(recordKey(item, choice, level, true))?.stars ?? 0);
       }
     }
     return best;
@@ -1093,7 +1141,9 @@
     if (illustrations) metadata.append(illustrations);
     description.append(title, author, metadata);
     const score = editions.get(item.id)?.[0] ?? item;
-    const record = records.get(recordKey(score, score === item ? choice : "0", level));
+    const key = recordKey(score, score === item ? choice : "0", level);
+    const record = [records.get(adaptiveRecordKey(key)), records.get(key)]
+      .reduce((best, entry) => entry && betterRecord(entry, best) ? entry : best, null);
     if (record) {
       const score = document.createElement("span");
       score.className = "song-record";
@@ -1431,10 +1481,9 @@
     const speed = String(incomingChallenge?.speed ?? currentConcertLeg()?.speed ??
       manuallySetSpeed.get(recordKey(performanceItem, performanceChoice(), level)) ?? suggestedSpeed);
     $("game-speed").value = speed;
-    const optimizeThumbs = incomingChallenge?.optimizeThumbs ?? (isCatalogEdition() ? true : "v16");
+    const optimizeThumbs = incomingChallenge?.optimizeThumbs ?? adaptiveFingering;
     const part = makePlayChart(chart, level, { speed: Number(speed), optimizeThumbs });
-    const noteIndex = trial ? chart.notes.findIndex(({ start }) => start >= trial.from - .000001) : -1;
-    const phrase = trial ? { start: part.notes[noteIndex]?.start ?? trial.from, end: trial.until }
+    const phrase = trial ? { start: part.notes.find(({ start }) => start >= trial.from - .000001)?.start ?? trial.from, end: trial.until }
       : ensemblePreview ?? phrases[Number($("game-phrase").value)];
     playChart = practice && phrase ? practicePhrase(part, phrase.start, phrase.end) : part;
     phraseGoal = performanceEvents.getGoal(performanceItem.id, chart);
@@ -1455,6 +1504,13 @@
     $("guide-control").hidden = !practice;
     $("loop-control").hidden = !practice;
     const tempo = Math.round(Number(speed) * 100) + "%";
+    const slower = part.needsSlowerTempo && !incomingChallenge && !concertRun
+      ? [...$("game-speed").options].findLast((option) => Number(option.value) < Number(speed)) : null;
+    const hints = [];
+    if (playChart.targets.some((note) => note.compound)) hints.push("Tessera con simbolo viola · Un solo tocco.");
+    if (slower) hints.push("Passaggio stretto. Prova il tempo al " + tempoPercent(Number(slower.value)) + ".");
+    $("game-fingering-hint").hidden = hints.length === 0;
+    write("game-fingering-hint", hints.join(" "));
     const edition = editionLabel(performanceItem, performanceTrack);
     $("game-format").options[0].textContent = edition.startsWith("Estratto") ? "Estratto intero" : "Edizione intera";
     write("game-meta", gameModes[level].label + " · Tempo " + tempo);
@@ -1519,7 +1575,7 @@
 
   function challengeFingering(reference, notation) {
     const { level, speed } = reference;
-    return [true, "v16", false].find((optimizeThumbs) =>
+    return [adaptiveFingering, true, "v16", false].find((optimizeThumbs) =>
       performanceEvents.matchesChallenge(reference, makePlayChart(notation, level, { speed, optimizeThumbs })));
   }
 
@@ -2132,6 +2188,7 @@
       instrument.setMix(audio);
       session = {
         mode, round, speed, lead, beat, from, started: instrument.time + (guided ? -previewFrom + .14 : lead), paused: null,
+        overlaps: playing ? overlappingNotes(round.notes) : null,
         family, voiceFor, sections, beats: sections.length ? part.beats.map((start) => start / speed) : [],
         goal: practice ? null : phraseGoal, challenge: incomingChallenge, chart: part,
         gold: playing && !practice && isCatalogEdition()
@@ -2142,7 +2199,7 @@
         passagePractice, loop: practice && !passagePractice && $("game-loop").checked, previousCoverage,
         phraseIndex: passagePractice?.index ?? Number($("game-phrase").value),
         record: playing && !practice && (!incomingChallenge || canPlayEdition(song, performanceItem)) ?
-          recordKey(performanceItem, performanceChoice(), level) : null,
+          performanceRecordKey(level) : null,
       };
       loading = false;
       preparingPassagePractice = null;
@@ -2165,6 +2222,11 @@
 
   function isPreview(run, time) {
     return run.guided && time < -run.lead;
+  }
+
+  function performanceRecordKey(level) {
+    const key = recordKey(performanceItem, performanceChoice(), level);
+    return !incomingChallenge || incomingChallenge.optimizeThumbs === adaptiveFingering ? adaptiveRecordKey(key) : key;
   }
 
   function pause(message = "In pausa") {
@@ -2209,11 +2271,13 @@
       if (run.mode === "ascolta" || isPreview(run, time)) {
         const preview = run.mode === "gioca";
         const position = preview ? time - run.previewFrom : time;
-        for (const note of run.round.notes) {
-          if (note.start >= position - .025) break;
-          if (note.end <= position || note.family === "arpa") continue;
+        const source = preview ? run.chart.notes : run.round.notes;
+        const speed = preview ? run.speed : 1;
+        for (const note of source) {
+          if (note.start / speed >= position - .025) break;
+          if (note.end / speed <= position || note.family === "arpa") continue;
           const mix = preview ? { channel: "guide", volume: run.guideVolume } : {};
-          playLead(note.pitch, instrument.time, note.end - position, { ...mix, timbre: run.voiceFor(note.family),
+          playLead(note.pitch, instrument.time, note.end / speed - position, { ...mix, timbre: run.voiceFor(note.family),
             ...(note.pulse ? { channel: preview ? "guide-bass" : "accordion-bass" } : {}) });
         }
       }
@@ -2293,7 +2357,8 @@
         const resultCover = $("results-cover");
         resultCover.src = coverPath(run.item) ?? "assets/kit/locations/concerto.webp";
         resultCover.hidden = false;
-        write("results-summary", `${Math.floor(result.coverage)}% note riuscite · ${Math.floor(result.accuracy ?? 0)}% precisione`);
+        const completedLabel = result.notes.some((note) => note.compound) ? "gesti riusciti" : "note riuscite";
+        write("results-summary", `${Math.floor(result.coverage)}% ${completedLabel} · ${Math.floor(result.accuracy ?? 0)}% precisione`);
         write("results-points", scoreText(result.score));
         const previousCombo = run.record ? recordCombo(records.get(run.record)) : 0;
         write("results-series", "Serie migliore " + result.bestCombo +
@@ -2405,7 +2470,9 @@
       const calibrated = run ? time - run.round.offset : time;
       for (const [lane, pad] of gamePads.entries()) {
         const waiting = pending.some((note) => note.pads.includes(lane) && run.round.pending.get(note).pad !== lane);
-        const feedback = waiting ? "pair" : last?.pads.includes(lane) && time - last.time < .29 ? rating : "";
+        const laneJudgment = run?.round.lastByPad?.[lane] ?? (last?.pads.includes(lane) ? last : null);
+        const feedback = waiting ? "pair" : laneJudgment && time - laneJudgment.time < .29
+          ? laneJudgment.judgment ?? laneJudgment.rating : "";
         if (pad.dataset.feedback !== feedback) pad.dataset.feedback = feedback;
         const hold = held.find((note) => note.pads.includes(lane));
         pad.toggleAttribute("data-release-ready", Boolean(hold && calibrated >= run.round.releaseAt(hold)));
@@ -2416,11 +2483,13 @@
         } else if (pad.style.getPropertyValue("--sustain")) {
           pad.style.removeProperty("--sustain");
         }
-        if (!reducedMotion.matches && last !== renderedJudgment && feedback && ["perfect", "good"].includes(last?.rating)) {
+        if (!reducedMotion.matches && laneJudgment !== renderedPadJudgments[lane] && feedback &&
+            ["perfect", "good"].includes(laneJudgment?.rating)) {
           pad.querySelector(".pad-receiver").animate([
             { transform: "translateX(-50%) scale(1.3)" }, { transform: "translateX(-50%) scale(1)" },
           ], { duration: 200, easing: "ease-out" });
         }
+        renderedPadJudgments[lane] = laneJudgment;
       }
       renderedJudgment = last;
       drawGame(run ? time : -.4);
@@ -2765,8 +2834,7 @@
       const key = JSON.stringify([run.item.id, run.choice, run.level, run.speed]);
       const reference = run.challenge ?? performanceEvents.personalChallenge(key, publicSongs);
       personal = !run.challenge;
-      const comparable = reference && (performanceEvents.matchesChallenge(reference, run.chart) ||
-        (personal && challengeFingering(reference, chart) !== undefined));
+      const comparable = reference && performanceEvents.matchesChallenge(reference, run.chart);
       if (comparable) {
         comparison = performanceEvents.compareChallenge(reference, run.round);
       }
@@ -2774,7 +2842,7 @@
         resultChallenge = performanceEvents.createChallenge({ songId: run.item.id, choice: run.choice,
           level: run.level, speed: run.speed, chart: run.chart, round: run.round },
           new URL("./?v=" + release.dataset.version, location.href), publicSongs);
-        if ((!run.challenge || run.challenge.optimizeThumbs === true) && (improved || !comparable)) {
+        if ((!run.challenge || run.challenge.optimizeThumbs === adaptiveFingering) && (improved || !comparable)) {
           performanceEvents.savePersonalChallenge(key, resultChallenge);
         }
       } catch {}
@@ -3021,7 +3089,7 @@
       }
       button.addEventListener("click", (event) => {
         if (event.detail !== 0) return;
-        const id = "click" + lane;
+        const id = Symbol();
         press(mode, lane, id);
         setTimeout(() => lift(id), 160);
       });
@@ -3120,6 +3188,7 @@
   }
 
   function linkedSlide(from, to, gap = slideGap, family = to?.family) {
+    if (to?.attackId !== undefined) return to.slideFrom !== undefined && to.slideFrom === from?.attackId;
     return from?.pads.length === 1 && to?.pads.length === 1 && !from.hold &&
       from.family === to.family && to.start > from.start &&
       to.start - from.start <= gap * (family === "arpa" ? 1.25 : 1) &&
@@ -3199,14 +3268,15 @@
       const target = run.round.peekTarget(lane, contact, slideLead);
       const harp = (target?.family ?? $("pads").dataset.family) === "arpa";
       const adjacent = adjacentPads(from, lane) && Math.floor(lane / 3) === Math.floor(touch.origin / 3);
-      if (!harp && !adjacent) {
+      const previous = touch.note;
+      const allowedLink = linkedSlide(previous, target);
+      if ((!harp && !adjacent) || (target?.attackId !== undefined && !allowedLink)) {
         touch.note = null;
         continue;
       }
-      const previous = touch.note;
       touch.note = press("gioca", lane, id, true, { slide: true, harp, time: contact });
       const opens = target ? target.windowStart + run.round.offset : -Infinity;
-      if (!touch.note && index === crossings.length - 1 && opens > contact && (harp || linkedSlide(previous, target))) {
+      if (!touch.note && index === crossings.length - 1 && opens > contact && (harp || allowedLink)) {
         touch.buffer = { target, opens, harp };
       }
     }
@@ -3310,19 +3380,27 @@
     if (session?.mode === "gioca") {
       time ??= elapsed(session);
       const round = session.round;
-      const resumed = round.suspended.size > 0;
-      const note = round.press(lane, time);
+      const suspended = round.suspendedOnPad(lane, time);
+      const note = round.press(lane, time, id);
       if (!note) return;
-      if (!resumed && round.last?.note === note) session.timing.push(round.last.offset);
+      if (suspended !== note && round.last?.note === note) session.timing.push(round.last.offset);
       const family = note.family ?? session.family;
-      const duration = Math.max(.035, note.hold ? note.end + round.offset - time : note.end - note.start);
-      const release = playLead(note.pitch, instrument.time, duration, { live: true, timbre: session.voiceFor(note.family),
-        articulation: round.articulation(note),
-        ...(note.pulse ? { channel: "accordion-bass", volume: .82 } : {}) });
-      if (family === "arpa") {
-        for (const position of note.pads) ringPad(gamePads[position], release.ringDuration ?? .65);
+      const group = groupedNotes(note);
+      let ring;
+      if (group) {
+        ring = playGroup(session, note, group);
+      } else {
+        const duration = Math.max(.035, note.hold ? note.end + round.offset - time : note.end - note.start);
+        const articulation = round.articulation(note);
+        const channel = !articulation && session.overlaps.has(note) ? note : note.pulse ? "accordion-bass" : "player";
+        const release = playLead(note.pitch, instrument.time, duration, { live: true, timbre: session.voiceFor(note.family),
+          articulation, channel, duck: !note.pulse, pulse: note.pulse, volume: note.pulse ? .82 : 1 });
+        ring = release.ringDuration;
+        if (note.hold && family !== "arpa") session.voices.set(note, release);
       }
-      else if (note.hold) session.voices.set(note, release);
+      if (family === "arpa") {
+        for (const position of note.pads) ringPad(gamePads[position], ring ?? .65);
+      }
       if (family === "fisarmonica" && !note.pulse) session.bellowsAt = time;
       if (touch) navigator.vibrate?.(round.last?.rating === "perfect" ? 15 : 9);
       return note;
@@ -3360,7 +3438,7 @@
       delete $("free-pads").dataset.bellows;
     }
     if (session?.mode === "gioca" && session.paused === null) {
-      session.round.release(input.lane, time ?? elapsed(session));
+      session.round.release(input.lane, time ?? elapsed(session), id);
       for (const [note, release] of session.voices) {
         if (!note.pads.includes(input.lane)) continue;
         release?.({ natural: note.status === "played" });
@@ -3401,10 +3479,77 @@
     return first;
   }
 
+  const gameNoteEnds = new WeakMap();
+
+  function visibleGameNotes(notes, expires, horizon) {
+    let index = gameNoteEnds.get(notes);
+    if (!index) {
+      let size = 1;
+      while (size < notes.length) size *= 2;
+      const ends = new Float64Array(size * 2).fill(-Infinity);
+      notes.forEach((note, position) => { ends[size + position] = note.end; });
+      for (let node = size - 1; node > 0; node--) ends[node] = Math.max(ends[node * 2], ends[node * 2 + 1]);
+      index = { size, ends };
+      gameNoteEnds.set(notes, index);
+    }
+    const limit = firstAfter(notes, horizon, "start");
+    const visible = [];
+    // Visit only blocks with a sounding note and an onset inside the viewport.
+    function collect(node, from, until) {
+      if (from >= limit || index.ends[node] <= expires) return;
+      if (until - from === 1) {
+        visible.push(notes[from]);
+        return;
+      }
+      const middle = (from + until) / 2;
+      collect(node * 2, from, middle);
+      collect(node * 2 + 1, middle, until);
+    }
+    collect(1, 0, index.size);
+    return visible;
+  }
+
   function rounded(pen, x, y, width, height, radius) {
     pen.beginPath();
     if (typeof pen.roundRect === "function") pen.roundRect(x, y, width, height, radius);
     else pen.rect(x, y, width, height);
+  }
+
+  const groupNames = { triplet: "Terzina", chord: "Accordo", ornament: "Abbellimento" };
+
+  function drawGroupMark(pen, x, y, kind, size = 12) {
+    pen.save();
+    rounded(pen, x - size / 2, y - size / 2, size, size, 3);
+    pen.fillStyle = "#342641";
+    pen.fill();
+    pen.strokeStyle = "#e5c4ff";
+    pen.stroke();
+    const unit = size / 12;
+    if (kind === "triplet") {
+      pen.font = `800 ${Math.max(7, size - 2)}px system-ui, sans-serif`;
+      pen.textAlign = "center";
+      pen.textBaseline = "middle";
+      pen.fillStyle = "#fff3ff";
+      pen.fillText("3", x, y);
+    } else {
+      pen.beginPath();
+      pen.lineWidth = Math.max(1, unit * 1.3);
+      pen.lineCap = "round";
+      if (kind === "chord") {
+        for (const shift of [-2.5, 0, 2.5]) {
+          pen.moveTo(x - 2.8 * unit, y + shift * unit);
+          pen.lineTo(x + 2.8 * unit, y + shift * unit);
+        }
+      } else {
+        pen.moveTo(x - 3.5 * unit, y + unit);
+        pen.lineTo(x - 1.7 * unit, y - 2 * unit);
+        pen.lineTo(x, y + 2 * unit);
+        pen.lineTo(x + 1.7 * unit, y - 2 * unit);
+        pen.lineTo(x + 3.5 * unit, y + unit);
+      }
+      pen.stroke();
+    }
+    pen.restore();
   }
 
   function noteSeal(pen, x, y, width, height) {
@@ -3539,20 +3684,26 @@
     padBounds = nextBounds;
   }
 
-  function drawRunway(run, time, imminent, guideNote) {
-    const last = run?.round.last;
-    const age = last ? time - last.time : Infinity;
-    const hit = age < .23 && (last.rating === "perfect" || last.rating === "good");
-    const failed = age < .36 && (last.rating === "miss" || last.rating === "short");
-    const golden = imminent && run?.gold?.has(imminent);
+  function drawRunway(run, time, imminent, guideNotes) {
     let appearance = 0;
     for (const [lane, pad] of gamePads.entries()) {
+      const last = run?.round.lastByPad?.[lane] ?? run?.round.last;
+      const age = last ? time - last.time : Infinity;
+      const hit = age < .23 && (last.rating === "perfect" || last.rating === "good");
+      const failed = age < .36 && (last.rating === "miss" || last.rating === "short");
       const affected = last?.pads.includes(lane);
-      const cue = Boolean(imminent?.pads.includes(lane));
-      const goldCue = cue && Boolean(golden);
+      const next = imminent.find((note) => note.pads.includes(lane));
+      const cue = Boolean(next);
+      const goldCue = cue && Boolean(run?.gold?.has(next));
       pad.toggleAttribute("data-cued", cue);
-      pad.toggleAttribute("data-guide", Boolean(guideNote?.pads.includes(lane)));
+      pad.toggleAttribute("data-guide", guideNotes.some((note) => note.pads.includes(lane)));
       pad.toggleAttribute("data-gold-target", goldCue);
+      const group = next && groupedNotes(next);
+      const description = group ? `${groupNames[group.kind]}. ${group.notes.map(({ pitch }) => OcarinaMidi.noteName(pitch)).join(", ")}. Un tocco.` : null;
+      if (description !== pad.getAttribute("aria-description")) {
+        if (description) pad.setAttribute("aria-description", description);
+        else pad.removeAttribute("aria-description");
+      }
       const laneState = (affected && hit ? 1 : 0) | (affected && failed ? 2 : 0) | (cue ? 4 : 0) | (goldCue ? 8 : 0);
       appearance |= laneState << (lane * 4);
     }
@@ -3605,10 +3756,11 @@
     const notes = run?.round.notes ?? playChart.targets;
     const preview = run && isPreview(run, time);
     const position = preview ? time - run.previewFrom : run ? time - run.round.offset : time;
-    const reference = preview ? notes[firstAfter(notes, position, "start") - 1] : null;
-    const guideNote = reference && position < reference.end ? reference : null;
+    const expires = preview ? position : position - .28;
     const line = height;
     const look = playChart.mode.look / scrollRate;
+    const visible = visibleGameNotes(notes, expires, position + look + .32);
+    const guideNotes = preview ? visible.filter((note) => note.start <= position) : [];
     const travel = (line - 8) / look;
     const visibleSlideGap = slideGap * (run ? 1 : Number($("game-speed").value));
     pen.clearRect(0, 0, width, height);
@@ -3624,18 +3776,22 @@
         distance = gap;
       }
     }
-    drawRunway(run, time, imminent, guideNote);
+    const arriving = imminent ? notes.slice(firstAfter(notes, imminent.start - .000001, "start"),
+      firstAfter(notes, imminent.start + .000001, "start")).filter((note) => note.status === "waiting") : [];
+    drawRunway(run, time, arriving, guideNotes);
 
     const labels = [];
-    const first = firstAfter(notes, preview ? position : position - .28, "end");
     const previousByThumb = [];
+    const previousByAttack = new Map();
     let previousArpa;
     for (let index = firstAfter(notes, position - visibleSlideGap * 1.25, "start"); index < notes.length; index++) {
       const to = notes[index];
       if (to.start > position + look) break;
       const family = to.family ?? run?.family ?? primaryFamily();
       const thumb = Math.floor(to.pads[0] / 3);
-      const from = family === "arpa" ? previousArpa : previousByThumb[thumb];
+      const from = to.attackId !== undefined ? previousByAttack.get(to.slideFrom)
+        : family === "arpa" ? previousArpa : previousByThumb[thumb];
+      if (to.attackId !== undefined) previousByAttack.set(to.attackId, to);
       previousArpa = family === "arpa" ? to : undefined;
       for (const lane of to.pads) previousByThumb[Math.floor(lane / 3)] = to;
       if (to.status === "played" || to.status === "missed" || from?.status === "missed" ||
@@ -3650,11 +3806,10 @@
       pen.stroke();
     }
     pen.lineWidth = 1;
-    for (let index = first; index < notes.length; index++) {
-      const note = notes[index];
-      if (note.start > position + look + .32) break;
+    for (const note of visible) {
       if (note.status === "played" || note.status === "missed") continue;
-      const head = note.status === "held" || note === guideNote ? line : line - (note.start - position) * travel;
+      const guide = preview && note.start <= position && note.end > position;
+      const head = note.status === "held" || guide ? line : line - (note.start - position) * travel;
       const tail = Math.max(-11, line - (note.end - position) * travel);
       if (head < 0 || head > height + 24) continue;
       const padWidth = Math.min(...note.pads.map((lane) => padBounds[lane].width));
@@ -3664,16 +3819,17 @@
       const center = head - brickHeight / 2;
       const pair = note.pads.length === 2;
       const gold = Boolean(run?.gold?.has(note));
-      const guide = note === guideNote;
-      const chip = pair || brickHeight < (gold ? 21 : 16);
+      const group = groupedNotes(note)?.kind;
+      const chip = Boolean(group) || pair || brickHeight < (gold ? 21 : 16);
       const labelX = note.pads.reduce((sum, lane) => sum + padBounds[lane].x, 0) / note.pads.length;
-      const labelY = Math.max(8, Math.min(height - 8, center + (!chip && brickHeight >= 21 ? 3 : 0)));
+      const labelOffset = group && gold ? -brickHeight / 2 - 7 : !chip && brickHeight >= 21 ? 3 : 0;
+      const labelY = Math.max(8, Math.min(height - 8, center + labelOffset));
       const name = note.family === "tamburo" ? note.pitch === 36 ? "Pelle" : note.pitch === 38 ? "Bordo" : "Dita"
         : noteLabels[note.pitch];
-      const labelWidth = Math.min(brickWidth, name.length * 6.7 + 7);
+      const labelWidth = Math.min(brickWidth, name.length * 6.7 + (group ? 20 : 7));
       const fits = head >= 10 && head <= height + 2 && !labels.some((label) =>
         Math.abs(label.x - labelX) < (label.width + labelWidth) / 2 + 2 && Math.abs(label.y - labelY) < 14);
-      if (fits) labels.push({ x: labelX, y: labelY, name, width: labelWidth, chip, gold, guide });
+      if (fits) labels.push({ x: labelX, y: labelY, name, width: labelWidth, chip, gold, guide, group });
       if (pair) {
         const [left, right] = note.pads.map((lane) => padBounds[lane].x);
         pen.strokeStyle = gold ? "#ffe596" : "#f4dbaebc";
@@ -3723,7 +3879,7 @@
           pen.fill();
           pen.strokeStyle = "#865023";
           pen.stroke();
-        } else if (brickHeight >= 8 && (!labelOnBrick || brickHeight >= 21)) {
+        } else if (!group && brickHeight >= 8 && (!labelOnBrick || brickHeight >= 21)) {
           const inset = x + (harp ? 0 : receiverOffsets[lane % 3] * brickWidth * .25);
           const insetWidth = Math.min(14, brickWidth * .28);
           const insetHeight = labelOnBrick ? 2 : Math.min(4, brickHeight * .33);
@@ -3732,6 +3888,7 @@
           rounded(pen, inset - insetWidth / 2, insetY - insetHeight / 2, insetWidth, insetHeight, 2);
           pen.fill();
         }
+        if (group && !fits) drawGroupMark(pen, x - (gold ? brickWidth * .28 : 0), center, group, Math.min(11, brickHeight + 4));
       }
     }
     pen.font = "700 10.5px system-ui, sans-serif";
@@ -3742,11 +3899,13 @@
         rounded(pen, label.x - label.width / 2, label.y - 7, label.width, 14, 4);
         pen.fillStyle = label.gold ? "#432f20" : "#20343f";
         pen.fill();
-        pen.strokeStyle = label.guide ? "#c1e3ff" : label.gold ? "#ffe290" : "#f4dbaebc";
+        pen.strokeStyle = label.guide ? "#c1e3ff" : label.gold ? "#ffe290" : label.group ? "#dbc2f4" : "#f4dbaebc";
         pen.stroke();
       }
+      const badgeWidth = label.group ? 13 : 0;
+      if (label.group) drawGroupMark(pen, label.x - label.width / 2 + 7, label.y, label.group, 11);
       pen.fillStyle = label.chip ? "#fff3d4" : "#192b32";
-      pen.fillText(label.name, label.x, label.y, label.width - 4);
+      pen.fillText(label.name, label.x + badgeWidth / 2, label.y, label.width - badgeWidth - 4);
     }
   }
 
