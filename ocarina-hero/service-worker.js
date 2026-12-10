@@ -1,6 +1,6 @@
 "use strict";
 
-const release = "concerto";
+const release = "tocco";
 importScripts("guest-scores.js?v=" + release);
 const root = new URL("./", self.location.href);
 const cachePrefix = "ocarina-hero-offline-";

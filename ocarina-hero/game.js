@@ -31,6 +31,9 @@
   const colors = ["#a6d4c9", "#9aced0", "#b3cfb5", "#efd38b", "#edbc81", "#e4a998", "#c3dca5", "#b6c8df"];
   const thumbColors = ["#98ded4", "#f0ca82"];
   const receiverOffsets = [-1, 0, 1];
+  const tapSlop = 4;
+  const slideLead = .065;
+  const slideGap = .55;
   const libraryCategories = [
     ["tradizionali", "Tradizionali"],
     ["classica", "Classica"],
@@ -884,7 +887,7 @@
     return run.guided && time < -run.lead;
   }
 
-  function pause() {
+  function pause(message = "In pausa") {
     if (!session || session.paused !== null) return;
     const time = elapsed(session);
     session.paused = time;
@@ -894,7 +897,7 @@
     session.voices.clear();
     inputs.clear();
     padTouches.clear();
-    write(session.mode === "gioca" ? "game-status" : "listen-status", "In pausa");
+    write(session.mode === "gioca" ? "game-status" : "listen-status", message);
     refresh();
   }
 
@@ -966,7 +969,10 @@
       while (run.crossed < notes.length && notes[run.crossed].start <= time) run.crossed++;
     } else {
       const reference = isPreview(run, time);
-      if (!reference) run.round.advance(time);
+      if (!reference) {
+        playBufferedSlides(run, time);
+        run.round.advance(time);
+      }
       for (const note of run.voices.keys()) if (note.status !== "held") run.voices.delete(note);
       write("game-status", reference ? "Ascolta la frase" : time < 0 ? "Preparati" : "");
     }
@@ -1046,13 +1052,16 @@
       write("guide-badge", preview ? "Ascolta la frase" : repeat ? run.previousCoverage + "% note riuscite · Ripeti" : "");
       const held = run ? [...run.round.held] : [];
       const pending = run ? [...run.round.pending.keys()] : [];
+      const calibrated = run ? time - run.round.offset : time;
       for (const [lane, pad] of gamePads.entries()) {
         const waiting = pending.some((note) => note.pads.includes(lane) && run.round.pending.get(note).pad !== lane);
         const feedback = waiting ? "pair" : last?.pads.includes(lane) && time - last.time < .29 ? rating : "";
         if (pad.dataset.feedback !== feedback) pad.dataset.feedback = feedback;
         const hold = held.find((note) => note.pads.includes(lane));
+        pad.toggleAttribute("data-release-ready", Boolean(hold && calibrated >= run.round.releaseAt(hold)));
         if (hold) {
-          pad.style.setProperty("--sustain", Math.max(0, (hold.end - time) / (hold.end - hold.start)) * 100 + "%");
+          const progress = Math.max(0, Math.min(1, (hold.end - calibrated) / (hold.end - hold.start)));
+          pad.style.setProperty("--sustain", progress * 100 + "%");
         } else if (pad.style.getPropertyValue("--sustain")) {
           pad.style.removeProperty("--sustain");
         }
@@ -1247,22 +1256,6 @@
         shortcut.textContent = key;
         button.append(title, shortcut);
       }
-      button.addEventListener("pointerdown", (event) => {
-        if (event.button !== 0) return;
-        event.preventDefault();
-        button.setPointerCapture(event.pointerId);
-        const id = "p" + event.pointerId;
-        const touch = event.pointerType === "touch";
-        press(mode, lane, id, touch);
-        if (touch && inputs.has(id)) padTouches.set(event.pointerId, { mode, lane, origin: lane });
-      });
-      for (const event of ["pointerup", "pointercancel", "lostpointercapture"]) {
-        button.addEventListener(event, (input) => {
-          const wasTouch = padTouches.delete(input.pointerId);
-          lift("p" + input.pointerId);
-          if (wasTouch) paintPads();
-        });
-      }
       button.addEventListener("click", (event) => {
         if (event.detail !== 0) return;
         const id = "click" + lane;
@@ -1272,11 +1265,82 @@
       return button;
     });
     element.replaceChildren(...pads);
+    const surface = mode === "gioca" ? $("gioca") : element;
+    surface.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0 || mode !== screen) return;
+      const { pointerId, clientX, clientY } = event;
+      const exact = pads.indexOf(event.target.closest(".pad"));
+      const touch = event.pointerType === "touch";
+      const run = mode === "gioca" && session?.paused === null ? session : null;
+      const time = run ? elapsed(run) : undefined;
+      const lane = touch && run && !isPreview(run, time)
+        ? touchLane(exact, clientX, clientY, element, pads, run, time)
+        : exact;
+      if (lane < 0) return;
+      event.preventDefault();
+      element.setPointerCapture(pointerId);
+      const id = "p" + pointerId;
+      const note = press(mode, lane, id, touch, { time });
+      if (touch && inputs.has(id)) padTouches.set(pointerId, { mode, lane, origin: lane, note, x: clientX, y: clientY });
+    });
     element.addEventListener("pointermove", (event) => {
       const touch = padTouches.get(event.pointerId);
       if (mode === screen && touch) movePadTouch(event, mode, element, pads, touch);
     });
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+      element.addEventListener(type, (event) => {
+        const id = "p" + event.pointerId;
+        const known = padTouches.delete(event.pointerId) || inputs.has(id);
+        if (!known) return;
+        if (type !== "pointerup" && mode === "gioca" && session?.paused === null) {
+          pause("Tocco interrotto · Riprendi quando sei pronto");
+          return;
+        }
+        lift(id);
+        paintPads();
+      });
+    }
     return pads;
+  }
+
+  function insidePad(rect, x, y, margin = 0) {
+    return x >= rect.left - margin && x <= rect.right + margin &&
+      y >= rect.top - margin && y <= rect.bottom + margin;
+  }
+
+  function touchLane(exact, x, y, row, pads, run, time) {
+    const area = row.getBoundingClientRect();
+    if (x < area.left || x > area.right || y < area.top - tapSlop || y > area.bottom + tapSlop) return exact;
+    if (exact >= 0) {
+      const rect = pads[exact].getBoundingClientRect();
+      if (insidePad(rect, x, y, -tapSlop) || run.round.activeTarget(exact, time) ||
+          run.round.pressed.has(exact) || run.round.suspendedOnPad(exact, time)) {
+        return exact;
+      }
+    }
+    let nearest = exact;
+    let distance = Infinity;
+    for (const [lane, button] of pads.entries()) {
+      const rect = button.getBoundingClientRect();
+      if (!insidePad(rect, x, y, tapSlop) || !run.round.activeTarget(lane, time)) continue;
+      const gap = Math.hypot(x - (rect.left + rect.right) / 2, y - (rect.top + rect.bottom) / 2);
+      if (gap < distance) {
+        nearest = lane;
+        distance = gap;
+      } else if (gap === distance) {
+        nearest = exact;
+      }
+    }
+    return nearest;
+  }
+
+  function adjacentPads(from, to) {
+    return Math.abs(from - to) === 1 && Math.floor(from / 3) === Math.floor(to / 3);
+  }
+
+  function linkedSlide(from, to, gap = slideGap) {
+    return from?.pads.length === 1 && to?.pads.length === 1 && !from.hold &&
+      to.start > from.start && to.start - from.start <= gap && adjacentPads(from.pads[0], to.pads[0]);
   }
 
   function movePadTouch(event, mode, element, pads, touch) {
@@ -1285,6 +1349,12 @@
     // Capture keeps delivering movement to the first button. Hit-test the actual finger.
     const button = document.elementFromPoint(clientX, clientY)?.closest(".pad");
     const lane = pads.indexOf(button);
+    touch.x = clientX;
+    touch.y = clientY;
+    if (touch.buffer && !insidePad(pads[touch.lane].getBoundingClientRect(), clientX, clientY, tapSlop)) {
+      touch.buffer = null;
+      paintPads();
+    }
     if (lane === -1) {
       const row = element.getBoundingClientRect();
       const margin = 10;
@@ -1302,14 +1372,36 @@
     const inset = Math.min(5, bounds.width * .08);
     if (clientX < bounds.left + inset || clientX > bounds.right - inset) return;
 
-    const thumb = Math.floor(touch.origin / 3);
-    const adjacent = Math.abs(lane - touch.lane) === 1 &&
-      Math.floor(lane / 3) === thumb && Math.floor(touch.lane / 3) === thumb;
+    const adjacent = adjacentPads(touch.lane, lane) && Math.floor(lane / 3) === Math.floor(touch.origin / 3);
+    const from = touch.note;
     touch.lane = lane;
-    const time = session?.mode === "gioca" ? elapsed(session) : undefined;
+    touch.note = null;
+    touch.buffer = null;
+    const run = mode === "gioca" ? session : null;
+    const time = run ? elapsed(run) : undefined;
     lift(id, time);
-    if (mode === "suona" || adjacent) press(mode, lane, id, true, { slide: true, time });
+    if (mode === "suona" || adjacent) {
+      touch.note = press(mode, lane, id, true, { slide: true, time });
+      if (!touch.note && run && !isPreview(run, time)) {
+        const target = run.round.slideTarget(lane, time, slideLead);
+        const opens = target ? target.windowStart + run.round.offset : -Infinity;
+        if (opens > time && linkedSlide(from, target)) touch.buffer = { target, opens };
+      }
+    }
     paintPads();
+  }
+
+  function playBufferedSlides(run, time) {
+    for (const [pointerId, touch] of padTouches) {
+      const buffer = touch.buffer;
+      if (!buffer || time < buffer.opens) continue;
+      touch.buffer = null;
+      if (time <= buffer.opens + slideLead && run.round.slideTarget(touch.lane, time) === buffer.target &&
+          insidePad(gamePads[touch.lane].getBoundingClientRect(), touch.x, touch.y, tapSlop)) {
+        touch.note = press("gioca", touch.lane, "p" + pointerId, true, { slide: true, time });
+      }
+      paintPads();
+    }
   }
 
   function paintPads() {
@@ -1320,6 +1412,7 @@
     const touched = [...padTouches.values()].filter((touch) => touch.mode === screen);
     for (const [index, pad] of pads.entries()) {
       pad.classList.toggle("is-pressed", presses.some(({ lane }) => lane === index) || touched.some(({ lane }) => lane === index));
+      pad.toggleAttribute("data-armed", touched.some(({ lane, buffer }) => lane === index && buffer));
     }
   }
 
@@ -1343,12 +1436,13 @@
       if (!resumed && round.last?.note === note) session.timing.push(round.last.offset);
       const delay = note.start - time;
       const snap = delay > 0 && delay < .045 ? delay : 0;
-      const duration = Math.max(.035, note.hold ? note.end - time : note.end - note.start);
+      const duration = Math.max(.035, note.hold ? note.end + round.offset - time : note.end - note.start);
       const start = instrument.time + snap;
       const release = playLead(note.pitch, start, duration);
       if (note.hold) session.voices.set(note, release);
       if (touch) navigator.vibrate?.(round.last?.rating === "perfect" ? 15 : 9);
       render();
+      return note;
     } else if (mode === "suona") {
       const token = runToken;
       instrument.prepare().then(() => {
@@ -1492,21 +1586,21 @@
     const run = session?.mode === "gioca" ? session : null;
     const notes = run?.round.notes ?? playChart.targets;
     const preview = run && isPreview(run, time);
-    const position = preview ? time - run.previewFrom : time;
+    const position = preview ? time - run.previewFrom : run ? time - run.round.offset : time;
     const reference = preview ? notes[firstAfter(notes, position, "start") - 1] : null;
     const guideNote = reference && position < reference.end ? reference : null;
     const line = height;
     const look = playChart.mode.look / scrollRate;
     const travel = (line - 8) / look;
-    const slideGap = .55 * (run ? 1 : Number($("game-speed").value));
+    const visibleSlideGap = slideGap * (run ? 1 : Number($("game-speed").value));
     pen.clearRect(0, 0, width, height);
 
     let imminent;
     if (run && !preview) {
       let distance = .22;
-      for (let index = firstAfter(notes, time - .15, "start"); notes[index]?.start < time + distance; index++) {
+      for (let index = firstAfter(notes, position - .15, "start"); notes[index]?.start < position + distance; index++) {
         const candidate = notes[index];
-        const gap = Math.abs(candidate.start - time);
+        const gap = Math.abs(candidate.start - position);
         if (candidate.status !== "waiting" || gap >= distance) continue;
         imminent = candidate;
         distance = gap;
@@ -1547,12 +1641,9 @@
       const from = notes[index - 1];
       const to = notes[index];
       if (to.start > position + look) break;
-      if (to.status === "played" || to.status === "missed" || from.hold) continue;
-      if (to.pads.length !== 1 || from.pads.length !== 1) continue;
+      if (to.status === "played" || to.status === "missed" || !linkedSlide(from, to, visibleSlideGap)) continue;
       const [left] = from.pads;
       const [right] = to.pads;
-      const sameThumb = Math.floor(left / 3) === Math.floor(right / 3);
-      if (!sameThumb || Math.abs(left - right) !== 1 || to.start - from.start > slideGap) continue;
       pen.strokeStyle = thumbColors[Math.floor(left / 3)] + "85";
       pen.lineWidth = 3;
       pen.beginPath();
@@ -1736,6 +1827,14 @@
   });
   $("game-toggle").addEventListener("click", () => toggle("gioca"));
   $("game-stop").addEventListener("click", () => { reset(); refresh(); });
+  // iOS can start a browser gesture before delivering a pointer move.
+  const preventPlaySurfaceGesture = (event) => {
+    if (event.cancelable && session?.mode === "gioca" && session.paused === null) event.preventDefault();
+  };
+  for (const surface of $("gioca").querySelectorAll(".stage, .game-floor")) {
+    surface.addEventListener("touchstart", preventPlaySurfaceGesture, { passive: false });
+    surface.addEventListener("touchmove", preventPlaySurfaceGesture, { passive: false });
+  }
   $("results-back").addEventListener("click", () => {
     reset();
     refresh();

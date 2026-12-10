@@ -18,6 +18,7 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
     esperto: { label: "Esperto", speed: 1, hit: .18, perfect: .074, pair: .11, release: .14, releaseRatio: .19,
       hold: .4, look: 2.2, goodPoints: 67, pairGap: .21, adjacentGap: .10 },
   };
+  const thumbReleaseTime = .07;
   const gradeLabels = { tranquillo: "Tranquillo", medio: "Medio", impegnativo: "Impegnativo" };
 
   function tempoTimeline(ticksPerBeat, tempoChanges = []) {
@@ -219,40 +220,113 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
     const mode = gameModes[level] ?? gameModes.esperto;
     const playSpeed = Number.isFinite(speed) && speed > 0 ? speed : mode.speed;
     const phrases = phraseWindows(chart);
-    const notes = [];
+    const notes = chart.notes.map((note) => ({ ...note }));
+    spaceGraceNotes(notes, chart.beats ?? [], phrases, playSpeed);
     let phrase = 0;
-    let lastPair = -Infinity;
-    for (const [index, note] of chart.notes.entries()) {
+    for (const note of notes) {
       if (phrases[phrase + 1]?.start <= note.start) phrase++;
-      const previous = notes.at(-1);
-      const next = chart.notes[index + 1];
-      const fromPrevious = note.start - (previous?.start ?? -Infinity);
-      const toNext = (next?.start ?? Infinity) - note.start;
-      const fingering = fingerings[foldPitch(note.pitch) - 60];
-      const usePair = mode.pair && fingering.length === 2 &&
-        (mode === gameModes.esperto || note.accent || note.hold) &&
-        note.start - lastPair >= mode.pairGap && Math.min(fromPrevious, toNext) >= mode.adjacentGap;
-
-      if (usePair) lastPair = note.start;
-      notes.push({ ...note, pads: usePair ? fingering : [singlePads[note.pitch % 12]], phrase,
-        hold: note.hold && note.end - note.start >= mode.hold, spacing: Infinity });
+      note.pads = [singlePads[note.pitch % 12]];
+      note.phrase = phrase;
+      note.hold = note.hold && note.end - note.start >= mode.hold;
     }
 
-    alternateFastRuns(notes, .26 * mode.speed);
+    alternateFastRuns(notes, .26 * mode.speed, thumbReleaseTime * playSpeed);
+    if (mode.pair) addSafePairs(notes, mode, playSpeed);
     addLaneSpacing(notes);
     const groupOrnaments = Boolean(ornaments && mode === gameModes.facile);
     return { ...chart, notes, targets: groupOrnaments ? ornamentTargets(notes, playSpeed) : notes, mode, phrases,
       ornaments: groupOrnaments, playSpeed, guide: [] };
   }
 
-  function alternateFastRuns(notes, gap) {
+  function spaceGraceNotes(notes, beats, phrases, speed) {
+    // Redistribute only near-simultaneous attacks. Land the ornament on its
+    // original beat so the backing and practice excerpts stay in sync.
+    const closeGap = .075 * speed;
+    const tapGap = .105 * speed;
+    const advanceLimit = .18 * speed;
+    const anchors = new Set(beats);
+    for (const phrase of phrases) anchors.add(phrase.start);
+    let beat = 0;
+    let first = 0;
+    while (first < notes.length - 1) {
+      let last = first;
+      while (notes[last + 1] && notes[last + 1].start - notes[last].start < closeGap) {
+        last++;
+        if (anchors.has(notes[last].start)) break;
+      }
+
+      if (last > first && !anchors.has(notes[first].start)) {
+        const start = notes[first].start;
+        const previous = notes[first - 1];
+        while (beats[beat + 1] <= start) beat++;
+        const before = previous ? previous.start + Math.min(tapGap, start - previous.start) : 0;
+        const boundary = Math.max(before, beats[beat] ?? 0, start - advanceLimit);
+        const gap = Math.min(tapGap, (notes[last].start - boundary) / (last - first));
+        const originalGap = (notes[last].start - start) / (last - first);
+        if (gap - originalGap > .005 * speed) {
+          for (let index = last - 1; index >= first; index--) {
+            const note = notes[index];
+            const next = notes[index + 1];
+            const newStart = Math.min(note.start, Math.max(note.start - advanceLimit, next.start - gap));
+            note.end = Math.min(next.start, newStart + (note.end - note.start));
+            note.start = newStart;
+          }
+          if (previous) previous.end = Math.min(previous.end, notes[first].start);
+        }
+      }
+      first = last + 1;
+    }
+  }
+
+  function addSafePairs(notes, mode, speed) {
+    const candidates = notes.map((note) => {
+      const pads = fingerings[foldPitch(note.pitch) - 60];
+      return pads.length === 2 && (mode === gameModes.esperto || note.accent || note.hold) ? pads : [];
+    });
+    const upcoming = gameKeys.map(() => Infinity);
+    const nextOnPair = [];
+    for (let index = notes.length - 1; index >= 0; index--) {
+      const [left, right] = candidates[index];
+      if (left !== undefined) nextOnPair[index] = Math.min(upcoming[left], upcoming[right]);
+      upcoming[notes[index].pads[0]] = notes[index].start;
+    }
+
+    // Reusing a lane cuts its timing window at the midpoint. Reserve room for
+    // both tap orders around the intended onset, measured at the chosen tempo.
+    const laneGap = 2 * mode.pair * speed;
+    const releaseGap = thumbReleaseTime * speed;
+    const tempoFactor = Math.max(1, speed / mode.speed);
+    const adjacentGap = Math.max(mode.adjacentGap * tempoFactor, (mode.pair + thumbReleaseTime) * speed);
+    const lastOnPad = gameKeys.map(() => -Infinity);
+    let lastPair = -Infinity;
+    for (const [index, note] of notes.entries()) {
+      const [left, right] = candidates[index];
+      const previous = notes[index - 1];
+      const next = notes[index + 1];
+      const fromPrevious = note.start - (previous?.start ?? -Infinity);
+      const toNext = (next?.start ?? Infinity) - note.start;
+      const afterSustain = previous?.hold && note.start - previous.end < adjacentGap;
+      const beforeNext = note.hold && next && next.start - note.end < releaseGap;
+      if (left !== undefined && !afterSustain && !beforeNext &&
+          note.start - lastPair >= mode.pairGap * tempoFactor &&
+          Math.min(fromPrevious, toNext) >= adjacentGap &&
+          note.start - Math.max(lastOnPad[left], lastOnPad[right]) >= laneGap &&
+          nextOnPair[index] - note.start >= laneGap) {
+        note.pads = candidates[index];
+        lastPair = note.start;
+      }
+      for (const pad of note.pads) lastOnPad[pad] = note.start;
+    }
+  }
+
+  function alternateFastRuns(notes, gap, releaseGap) {
     let start = 0;
     while (start < notes.length) {
       let end = start + 1;
-      if (notes[start].pads.length === 1) {
-        while (notes[end]?.pads.length === 1 && notes[end].start - notes[end - 1].start < gap) end++;
-      }
-      if (end > start + 1) {
+      while (notes[end] && notes[end].start - notes[end - 1].start < gap) end++;
+      const previous = notes[start - 1];
+      const useFreeThumb = previous?.hold && notes[start].start - previous.end < releaseGap;
+      if (end > start + 1 || useFreeThumb) {
         // The entire run chooses a starting thumb from its pitches. Identical runs
         // use the same motion wherever they recur.
         let preference = 0;
@@ -261,7 +335,8 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
           const leftIfStartedLeft = (index - start) % 2 === 0;
           preference += onLeft === leftIfStartedLeft ? 1 : -1;
         }
-        const startsLeft = preference === 0 ? notes[start].pads[0] < 3 : preference > 0;
+        const preferredLeft = preference === 0 ? notes[start].pads[0] < 3 : preference > 0;
+        const startsLeft = useFreeThumb ? previous.pads[0] >= 3 : preferredLeft;
         for (let index = start; index < end; index++) {
           const pad = notes[index].pads[0];
           const shouldBeOnLeft = (index - start) % 2 === 0 ? startsLeft : !startsLeft;
@@ -569,13 +644,35 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
       return null;
     }
 
-    canSlideTo(pad, time) {
+    suspendedOnPad(pad, time) {
+      if (time > this.grace) return null;
+      const at = time - this.offset;
+      for (const note of this.suspended) {
+        if (at < note.end && note.sustainPads.includes(pad)) return note;
+      }
+      return null;
+    }
+
+    peekTarget(pad, time, lead) {
       const lane = this.lanes[pad];
       const at = time - this.offset;
-      if (!lane || this.pressed.has(pad) || at < -this.mode.hit ||
-          [...this.suspended].some((note) => note.sustainPads.includes(pad))) return false;
-      const target = this.waitingTarget(lane, at, this.touchPosition(lane, at));
-      return target?.pads.length === 1;
+      const until = at + lead;
+      if (!lane || !Number.isFinite(at) || this.pressed.has(pad) || until < -this.mode.hit ||
+          this.suspendedOnPad(pad, time)) return null;
+      return this.waitingTarget(lane, until, this.touchPosition(lane, at));
+    }
+
+    activeTarget(pad, time) {
+      return this.peekTarget(pad, time, 0);
+    }
+
+    slideTarget(pad, time, lead = 0) {
+      const target = this.peekTarget(pad, time, Math.max(0, lead));
+      return target?.pads.length === 1 ? target : null;
+    }
+
+    canSlideTo(pad, time) {
+      return Boolean(this.slideTarget(pad, time));
     }
 
     press(pad, time) {
@@ -586,7 +683,7 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
       const at = time - this.offset;
       if (at < -this.mode.hit) return null;
 
-      const suspended = [...this.suspended].find((note) => note.sustainPads.includes(pad));
+      const suspended = this.suspendedOnPad(pad, time);
       if (suspended) {
         if (!suspended.sustainPads.every((position) => this.pressed.has(position))) return null;
         this.suspended.delete(suspended);
@@ -619,7 +716,7 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
       if (target.pads.length === 2) {
         const otherPad = target.pads.find((position) => position !== pad);
         const first = this.pending.get(target);
-        if (!first) {
+        if (!first || !this.pressed.has(first.pad) || Math.abs(time - first.time) > this.mode.pair + .000001) {
           const until = Math.min(time + this.mode.pair, target.windowEnd + this.offset);
           this.pending.set(target, { pad, time, until });
           this.signal("pair", time, [otherPad], target, "pair", timing);
@@ -634,7 +731,7 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
       if (target.hold) {
         target.status = "held";
         target.rating = rating;
-        target.sustainPads = target.pads.filter((position) => this.pressed.has(position));
+        target.sustainPads = target.pads;
         this.held.add(target);
         this.signal("hold", time, target.pads, target);
       } else {
@@ -646,12 +743,18 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
     release(pad, time) {
       this.advance(time);
       this.pressed.delete(pad);
+      for (const [note, pending] of this.pending) {
+        if (pending.pad === pad) this.pending.delete(note);
+      }
       for (const note of this.held) {
         if (!note.sustainPads.includes(pad)) continue;
         this.held.delete(note);
-        const tolerance = Math.min(this.mode.release, (note.end - note.start) * this.mode.releaseRatio);
-        this.judge(note, time - this.offset >= note.end - tolerance ? note.rating : "short", time);
+        this.judge(note, time - this.offset >= this.releaseAt(note) ? note.rating : "short", time);
       }
+    }
+
+    releaseAt(note) {
+      return note.end - Math.min(this.mode.release, (note.end - note.start) * this.mode.releaseRatio);
     }
 
     suspend(time) {
