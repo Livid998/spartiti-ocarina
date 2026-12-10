@@ -58,7 +58,9 @@ const OcarinaHeroHarmonicScores = (() => {
     C7: [48, 55, 58, 64], D7: [50, 54, 57, 60], E7: [52, 59, 62, 68], Bm: [47, 54, 59, 62],
   };
 
-  function chamber(ticksPerBeat, beatsPerBar, chart, { held = false, pickup = 0 } = {}) {
+  const standardResponse = [[1 / 3, .30, .66], [2 / 3, .32, .56]];
+
+  function chamber(ticksPerBeat, beatsPerBar, chart, { held = false, pickup = 0, response = standardResponse } = {}) {
     const rows = [];
     let beat = pickup;
     for (const [bar, cell] of chart.entries()) {
@@ -74,8 +76,11 @@ const OcarinaHeroHarmonicScores = (() => {
         if (held || closing) {
           rows.push([start + span * .12, span * .83, "S", .40, ...tones]);
         }
-        rows.push([start + span / 3, span * .30, "P", .66, tones[bar % 2 ? 2 : 1]]);
-        rows.push([start + 2 * span / 3, span * .32, "P", .56, tones[0], tones[bar % 2 ? 1 : 2]]);
+        for (const [step, [position, length, velocity]] of response.entries()) {
+          const high = tones[(bar + step) % 2 ? 2 : 1];
+          const pitches = step % 2 ? [tones[0], high] : [high];
+          rows.push([start + span * position, span * length, "P", velocity, ...pitches]);
+        }
       }
       beat += length;
     }
@@ -86,6 +91,7 @@ const OcarinaHeroHarmonicScores = (() => {
   // the existing catalogue. A chord change within a cell uses half a measure.
   const auClairPhrase = ["F", "F C7", "F C7", "F"];
   const stellinaPhrase = ["C", "F C", "F C", "G7 C"];
+  const circleDance = ["C Am", "C Am", "C", "G G7", "C"];
   const lanternTheme = ["Dm", "Dm", "Em", "G Dm"];
   const starSong = [
     ...lanternTheme, "Dm", "F Am", "G C", "Dm",
@@ -2373,6 +2379,25 @@ const OcarinaHeroHarmonicScores = (() => {
 
   return {
     ...sourceHands,
+    "martino:0": chamber(96, 4, ["C", "C", "C G", "C G", "F C", "F C", "G7 C", "G7 C"],
+      { response: [[.25, .48, .57], [.75, .24, .45]] }),
+    "girotondo:0": chamber(96, 4, [...circleDance, [1, "G"], ...circleDance],
+      { response: [[.24, .30, .64], [.72, .27, .57]] }),
+    "lucciole:0": chamber(96, 4, ["G D", "G C", "Am G", "D7 G", "G D", "G Em", "C D7", "G"],
+      { held: true, response: [[.36, .34, .55], [.76, .23, .48]] }),
+    "pioggia:0": chamber(96, 4, ["Dm Gm", "C Dm", "Gm Dm", "Dm Gm", "C Am", "F Dm"],
+      { response: [[.22, .42, .57], [.67, .30, .48], [.84, .15, .35]] }),
+    "ponte-rame:0": chamber(96, 4, [
+      "Dm", "C", [3, "G"], [1, "C"], "G7", "Dm", [3, "Am"], [1, "F"],
+      "G", "G7", "Dm", "Dm", "C", "Dm", [3, "G7"], [3, "C"],
+    ], { held: true }),
+    "lanterna-lago:0": chamber(96, 6, [
+      "C Am", "C Dm", "G C", "C F", "G C", "Am F",
+      "F G7", "C Am", "C F", "G Dm", "C Am", "C G7", [3, "C"],
+    ], { held: true, response: [[.32, .38, .48], [.72, .27, .41]] }),
+    "vento-rovine:0": chamber(96, 4, [
+      "Dm", "Gm C", "Dm G", "Am", "Dm", "G Am", "Am Dm", "A7 Dm", "Dm", "A7 Dm", "C F", [1.5, "A7"], [3, "Dm"],
+    ], { held: true, response: [[.45, .29, .64], [.77, .22, .46]] }),
     "greensleeves:0": greensleeves(),
     "au-clair:0": chamber(96, 4, [
       ...auClairPhrase, ...auClairPhrase, "Gm", "Gm", "Gm C7", "C", ...auClairPhrase,

@@ -1,6 +1,6 @@
 "use strict";
 
-const release = "frasi-dorate-16";
+const release = "catalogo-dorato-17";
 importScripts("guest-scores.js?v=" + release, "concert-scores.js?v=" + release, "instrument-looks.js?v=" + release);
 const root = new URL("./", self.location.href);
 const cachePrefix = "ocarina-hero-offline-";

@@ -329,7 +329,7 @@ const OcarinaHeroInstrument = (() => {
     return () => lead.endAt(context.currentTime + .025);
   }
 
-  function playEnsembleVoice(entry, gain, start, elapsed) {
+  function playEnsembleVoice(entry, gain, start, elapsed, destination = ensembleBus) {
     const length = entry.duration - elapsed;
     if (length < .018 || (elapsed > 0 && entry.role === "P")) return;
     const sustained = entry.role === "S";
@@ -346,7 +346,15 @@ const OcarinaHeroInstrument = (() => {
       body, peak * decay],
       [length - tail, peak * decay * (sustained ? .87 : .39)], [length, 0],
     ];
-    voice(tone, ensembleBus, start, shape);
+    voice(tone, destination, start, shape);
+  }
+
+  function playGoldAccent({ voices }, when = context.currentTime) {
+    const level = Math.max(mix.ocarina, mix.base);
+    if (!voices?.length || !level) return;
+    const start = audioStart(when);
+    const gain = .14 * level / Math.sqrt(voices.length);
+    for (const entry of voices) playEnsembleVoice(entry, gain, start, 0, clickBus);
   }
 
   function playBacking({ voices = [], accent = 0, duration, ensemble }, when = context.currentTime, elapsed = 0) {
@@ -393,7 +401,7 @@ const OcarinaHeroInstrument = (() => {
   }
 
   return {
-    prepare, setMix, balancedMix, note, playBacking, click, stop,
+    prepare, setMix, balancedMix, note, playBacking, playGoldAccent, click, stop,
     get time() { return context?.currentTime ?? 0; },
   };
 })();

@@ -251,6 +251,8 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
     alternateFastRuns(notes, .26 * mode.speed, thumbReleaseTime * playSpeed);
     if (mode.pair) addSafePairs(notes, mode, playSpeed);
     if (optimizeThumbs && !chart.sections) relieveThumbCrowding(notes, mode, playSpeed);
+    // The v16 option keeps the earlier optimized layout for existing challenge links.
+    if (optimizeThumbs === true) refineFastFingering(notes, mode, playSpeed);
     addLaneSpacing(notes);
     const groupOrnaments = Boolean(ornaments && mode === gameModes.facile && !chart.sections);
     return { ...chart, notes, targets: groupOrnaments ? ornamentTargets(notes, playSpeed) : notes, mode, phrases,
@@ -434,6 +436,118 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
         previousByThumb[thumbOf(pad)] = { note, pad };
       }
     }
+  }
+
+  function refineFastFingering(notes, mode, speed) {
+    const retapGap = .15;
+    const pairGap = 2 * mode.pair;
+    const clearGap = Math.max(retapGap, pairGap) * speed;
+    const padCount = gameKeys.length;
+    const pool = gameKeys.map((_, pad) => [pad]);
+    const reach = 16;
+
+    function empty() {
+      return { lanes: Array(padCount).fill(null), hands: [null, null], cost: 0 };
+    }
+
+    function release(note) {
+      return note.end - Math.min(mode.release * speed, (note.end - note.start) * mode.releaseRatio);
+    }
+
+    function costOf(state, pads, index) {
+      const note = notes[index];
+      const nominal = note.start / speed;
+      const tolerance = .07;
+      let earliest = nominal - tolerance;
+      let total = 0;
+      for (const pad of pads) {
+        const lane = state.lanes[pad];
+        const hand = state.hands[thumbOf(pad)];
+        if (lane) {
+          const gap = (note.start - notes[lane.index].start) / speed;
+          const needed = pads.length === 2 || lane.pads.length === 2 ? Math.max(pairGap, retapGap) : retapGap;
+          if (gap < needed - .000001) total += 8 + 120 * (needed - gap);
+        }
+        if (!hand) continue;
+        const previous = notes[hand.index];
+        const distance = Math.abs(pad - hand.pad);
+        let gap = (note.start - previous.start) / speed;
+        let needed = distance === 1 ? .12 : retapGap;
+        if (previous.hold) {
+          gap = (note.start - release(previous)) / speed;
+          needed = thumbReleaseTime + distance * .02;
+        } else if (hand.index === index - 1 && distance === 1 && pads.length === 1 &&
+                   hand.pads.length === 1 && previous.family === note.family) {
+          needed = .10;
+        }
+        earliest = Math.max(earliest, (previous.hold ? release(previous) / speed : hand.earliest) + needed);
+        if (gap < needed - .000001) total += 4 + 80 * (needed - gap);
+      }
+      if (earliest > nominal + tolerance) total += 20 + 120 * (earliest - nominal - tolerance);
+      return { earliest: Math.min(earliest, nominal + tolerance), penalty: total };
+    }
+
+    function extend(state, pads, index, cost, earliest) {
+      const lanes = state.lanes.slice();
+      const hands = state.hands.slice();
+      for (const pad of pads) {
+        const contact = { index, pad, pads, earliest };
+        lanes[pad] = contact;
+        hands[thumbOf(pad)] = contact;
+      }
+      return { lanes, hands, cost, pads, previous: state };
+    }
+
+    function refine(first, last) {
+      let original = empty();
+      for (let index = first; index < last; index++) {
+        const { pads } = notes[index];
+        const { penalty, earliest } = costOf(original, pads, index);
+        original = extend(original, pads, index, original.cost + penalty, earliest);
+      }
+      if (!original.cost) return;
+
+      // Consider a few viable paths across the burst so a local fix doesn't
+      // force an awkward return to the same pad a note or two later.
+      let paths = [empty()];
+      for (let index = first; index < last; index++) {
+        const preferred = notes[index].pads;
+        const choices = notes[index].fixedPad === undefined ? [preferred, ...pool.filter(([pad]) =>
+          preferred.length === 2 || pad !== preferred[0])] : [preferred];
+        const alternatives = new Map();
+        for (const state of paths) {
+          for (const pads of choices) {
+            const change = pads === preferred ? 0 : preferred.length === 2 ? 10 :
+              pads[0] === padCount - 1 - preferred[0] ? 1 : 1.15;
+            const { penalty, earliest } = costOf(state, pads, index);
+            const cost = state.cost + change + penalty;
+            if (cost >= original.cost) continue;
+            const candidate = extend(state, pads, index, cost, earliest);
+            const key = candidate.lanes.map((lane) => lane ? lane.index * 2 + lane.pads.length : 0).join(",");
+            if ((alternatives.get(key)?.cost ?? Infinity) > cost) alternatives.set(key, candidate);
+          }
+        }
+        paths = [...alternatives.values()].sort((left, right) => left.cost - right.cost).slice(0, reach);
+        if (!paths.length) return;
+      }
+      let candidate = paths[0];
+      for (let index = last - 1; index >= first; index--) {
+        notes[index].pads = candidate.pads;
+        candidate = candidate.previous;
+      }
+    }
+
+    let first = 0;
+    let latestRelease = -Infinity;
+    for (const [index, note] of notes.entries()) {
+      // A genuine pause provides a fresh starting point for both thumbs.
+      if (index > first && note.start - latestRelease >= clearGap - .000001) {
+        refine(first, index);
+        first = index;
+      }
+      latestRelease = Math.max(latestRelease, note.hold ? Math.max(note.start, release(note)) : note.start);
+    }
+    refine(first, notes.length);
   }
 
   function addLaneSpacing(notes) {

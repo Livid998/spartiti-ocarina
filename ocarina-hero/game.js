@@ -127,6 +127,7 @@
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const gameField = makeSurface("lanes");
   const listenField = makeSurface("listen-roll");
+  const goldSteps = [...$("gold-steps").children];
   let screen;
   let song;
   let activeTrack;
@@ -652,8 +653,7 @@
       const mixed = Boolean(alternate && selectedArrangements.has(item.id) && !lockedInstrument(alternate));
       const score = mixed ? alternate : item;
       const choice = mixed ? "0" : leg.choice;
-      const recommended = leg.level === "facile" ? trackChart(score, choice).suggestedSpeed : gameModes[leg.level].speed;
-      const speed = Number(manuallySetSpeed.get(recordKey(score, choice, leg.level)) ?? recommended);
+      const speed = Number(manuallySetSpeed.get(recordKey(score, choice, leg.level)) ?? recommendedSpeed(score, choice, leg.level));
       return { ...leg, speed, arrangement: mixed ? "ensemble" : "solo" };
     });
   }
@@ -728,6 +728,12 @@
     const result = { track, notation, ...evaluateDifficulty(notation) };
     choices.set(choice, result);
     return result;
+  }
+
+  function recommendedSpeed(item, choice, level) {
+    if (level === "facile") return trackChart(item, choice).suggestedSpeed;
+    if (item.id === "sonata-n5" && choice === "1") return .9;
+    return gameModes[level].speed;
   }
 
   function openSong(item) {
@@ -902,6 +908,9 @@
     const { track, notation, grade } = trackChart(performanceItem, performanceChoice());
     performanceTrack = track;
     chart = notation;
+    const goldHelp = $("feature-gold");
+    goldHelp.hidden = !isCatalogEdition();
+    goldHelp.open = false;
     listenPitches = [...new Set(chart.notes.map(({ pitch }) => pitch))].sort((a, b) => b - a);
     const edition = editionLabel(performanceItem, track);
     write("feature-meta", [formatTime(chart.duration), gradeLabels[grade], edition].filter(Boolean).join(" · "));
@@ -937,6 +946,10 @@
 
   function performanceChoice() {
     return ensembleChoice ? "0" : $("track").value;
+  }
+
+  function isCatalogEdition() {
+    return ensembleChoice || publicSongs.has(performanceItem.id);
   }
 
   function editionLabel(item, part) {
@@ -1031,11 +1044,12 @@
     const level = $("game-mode").value;
     const trial = editorTrial?.item === song ? editorTrial : null;
     const practice = Boolean(trial || ensemblePreview) || $("game-format").value === "frase";
-    const suggestedSpeed = level === "facile" ? trackChart(performanceItem, performanceChoice()).suggestedSpeed : gameModes[level].speed;
+    const suggestedSpeed = recommendedSpeed(performanceItem, performanceChoice(), level);
     const speed = String(incomingChallenge?.speed ?? currentConcertLeg()?.speed ??
       manuallySetSpeed.get(recordKey(performanceItem, performanceChoice(), level)) ?? suggestedSpeed);
     $("game-speed").value = speed;
-    const part = makePlayChart(chart, level, { speed: Number(speed), optimizeThumbs: incomingChallenge?.optimizeThumbs });
+    const optimizeThumbs = incomingChallenge?.optimizeThumbs ?? (isCatalogEdition() ? true : "v16");
+    const part = makePlayChart(chart, level, { speed: Number(speed), optimizeThumbs });
     const noteIndex = trial ? chart.notes.findIndex(({ start }) => start >= trial.from - .000001) : -1;
     const phrase = trial ? { start: part.notes[noteIndex]?.start ?? trial.from, end: trial.until }
       : ensemblePreview ?? phrases[Number($("game-phrase").value)];
@@ -1076,10 +1090,8 @@
       }
       const part = trackChart(item, choice).notation;
       const supportedSpeed = [...$("game-speed").options].some((option) => Number(option.value) === speed);
-      const optimizeThumbs = supportedSpeed && performanceEvents.matchesChallenge(challenge, makePlayChart(part, level, { speed }));
-      const legacyFingering = supportedSpeed && !optimizeThumbs &&
-        performanceEvents.matchesChallenge(challenge, makePlayChart(part, level, { speed, optimizeThumbs: false }));
-      if (!optimizeThumbs && !legacyFingering) {
+      const optimizeThumbs = supportedSpeed ? challengeFingering(challenge, part) : undefined;
+      if (optimizeThumbs === undefined) {
         throw new Error("La sfida usa una versione diversa dello spartito.");
       }
       restoreEnsemblePreview();
@@ -1091,6 +1103,12 @@
       showLibraryStatus(error.message);
       return false;
     }
+  }
+
+  function challengeFingering(reference, notation) {
+    const { level, speed } = reference;
+    return [true, "v16", false].find((optimizeThumbs) =>
+      performanceEvents.matchesChallenge(reference, makePlayChart(notation, level, { speed, optimizeThumbs })));
   }
 
   function localId(prefix) {
@@ -1513,6 +1531,19 @@
     await start(mode);
   }
 
+  function musicalRests(notes, beat) {
+    const minimum = Math.max(2.4, beat * 3);
+    const rests = [];
+    let tail = 0;
+    for (const [index, note] of notes.entries()) {
+      if (note.start - tail >= minimum) {
+        rests.push({ start: tail, end: note.start, label: index === 0 ? "Introduzione" : "Interludio" });
+      }
+      tail = Math.max(tail, note.end);
+    }
+    return rests;
+  }
+
   async function start(mode, { previousCoverage = null } = {}) {
     if (mode !== screen) return;
     reset();
@@ -1578,8 +1609,10 @@
         mode, round, speed, lead, beat, from, started: instrument.time + (guided ? -previewFrom + .14 : lead), paused: null,
         family, voiceFor, sections,
         goal: practice ? null : phraseGoal, challenge: incomingChallenge, chart: part,
-        gold: playing && !practice ? OcarinaHeroGoldPhrases.create(performanceItem.id, part, round, speed) : null,
+        gold: playing && !practice && isCatalogEdition()
+          ? OcarinaHeroGoldPhrases.create(performanceItem.id, part, round, speed, { backing, notation: chart }) : null,
         item: performanceItem, choice: performanceChoice(), level,
+        rests: playing && !practice && isCatalogEdition() ? musicalRests(round.notes, beat) : [],
         cues, base, nextCue: 0, crossed: 0, voices: new Map(), timing: [], practice, changeTrial, guided, guideVolume, previewFrom, beatsIn,
         loop: practice && $("game-loop").checked, previousCoverage, phraseIndex: Number($("game-phrase").value),
         record: playing && !practice ? recordKey(performanceItem, performanceChoice(), level) : null,
@@ -1689,11 +1722,14 @@
         playBufferedSlides(run, time);
         run.round.advance(time);
         for (const { at, accent } of run.gold?.advance(time) ?? []) {
-          instrument.playBacking(accent, Math.max(instrument.time + .012, run.started + at));
+          instrument.playGoldAccent(accent, Math.max(instrument.time + .012, run.started + at));
         }
       }
       for (const note of run.voices.keys()) if (note.status !== "held") run.voices.delete(note);
-      write("game-status", reference ? "Ascolta la frase" : time < 0 ? "Preparati" : "");
+      const position = time - run.round.offset;
+      const rest = run.rests[firstAfter(run.rests, position, "end")];
+      run.interlude = position >= 0 && rest && position >= rest.start && rest.end - position > .9 ? rest.label : "";
+      write("game-status", reference ? "Ascolta la frase" : time < 0 ? "Preparati" : run.interlude);
     }
 
     if (time > (listening ? run.round.duration : run.round.completeAt) + .25) {
@@ -1774,8 +1810,8 @@
       $("beat-display").dataset.count = String(count);
       write("beat-display", count ? "● ".repeat(count) + "○ ".repeat(run.beatsIn - count) : "");
       const repeat = run?.previousCoverage != null && time < 0;
-      $("guide-badge").hidden = !preview && !repeat;
-      write("guide-badge", preview ? "Ascolta la frase" : repeat ? run.previousCoverage + "% note riuscite · Ripeti" : "");
+      $("guide-badge").hidden = !preview && !repeat && !run?.interlude;
+      write("guide-badge", preview ? "Ascolta la frase" : repeat ? run.previousCoverage + "% note riuscite · Ripeti" : run?.interlude ?? "");
       const held = run ? [...run.round.held] : [];
       const pending = run ? [...run.round.pending.keys()] : [];
       const calibrated = run ? time - run.round.offset : time;
@@ -1949,8 +1985,15 @@
     const phase = progress?.won ? "won" : progress?.failed ? "missed" : progress ? "playing" : "idle";
     hud.hidden = !run?.gold;
     if (hud.dataset.phase !== phase) hud.dataset.phase = phase;
-    write("gold-progress", progress ? progress.won ? "Frase dorata · +" + scoreText(progress.bonus) :
-      "Frase dorata · " + progress.hits + " / " + progress.total : "");
+    const label = progress ? progress.won ? "Frase dorata · +" + scoreText(progress.bonus)
+      : "Frase dorata · " + progress.hits + " / " + progress.total : "";
+    if ($("gold-progress").textContent !== label) {
+      write("gold-progress", label);
+      for (const [index, step] of goldSteps.entries()) {
+        step.hidden = !progress || index >= progress.total;
+        step.classList.toggle("is-lit", index < progress?.hits);
+      }
+    }
     return Boolean(progress);
   }
 
@@ -1984,14 +2027,18 @@
       const key = JSON.stringify([run.item.id, run.choice, run.level, run.speed]);
       const reference = run.challenge ?? performanceEvents.personalChallenge(key, publicSongs);
       personal = !run.challenge;
-      if (reference && performanceEvents.matchesChallenge(reference, run.chart)) {
+      const comparable = reference && (performanceEvents.matchesChallenge(reference, run.chart) ||
+        (personal && challengeFingering(reference, chart) !== undefined));
+      if (comparable) {
         comparison = performanceEvents.compareChallenge(reference, run.round);
       }
       try {
         resultChallenge = performanceEvents.createChallenge({ songId: run.item.id, choice: run.choice,
           level: run.level, speed: run.speed, chart: run.chart, round: run.round },
           new URL("./?v=" + release.dataset.version, location.href), publicSongs);
-        if (run.challenge?.optimizeThumbs !== false && (improved || !reference)) performanceEvents.savePersonalChallenge(key, resultChallenge);
+        if ((!run.challenge || run.challenge.optimizeThumbs === true) && (improved || !comparable)) {
+          performanceEvents.savePersonalChallenge(key, resultChallenge);
+        }
       } catch {}
     }
     $("share-challenge").hidden = !resultChallenge;
@@ -2587,11 +2634,15 @@
 
     const labels = [];
     const first = firstAfter(notes, preview ? position : position - .28, "end");
-    for (let index = Math.max(1, first); index < notes.length; index++) {
-      const from = notes[index - 1];
+    const previousByThumb = [];
+    for (let index = firstAfter(notes, position - visibleSlideGap * 1.25, "start"); index < notes.length; index++) {
       const to = notes[index];
       if (to.start > position + look) break;
-      if (to.status === "played" || to.status === "missed" || !linkedSlide(from, to, visibleSlideGap)) continue;
+      const thumb = Math.floor(to.pads[0] / 3);
+      const from = previousByThumb[thumb];
+      for (const lane of to.pads) previousByThumb[Math.floor(lane / 3)] = to;
+      if (to.status === "played" || to.status === "missed" || from?.status === "missed" ||
+          !linkedSlide(from, to, visibleSlideGap)) continue;
       const [left] = from.pads;
       const [right] = to.pads;
       pen.strokeStyle = thumbColors[Math.floor(left / 3)] + "85";

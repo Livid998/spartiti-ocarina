@@ -1,9 +1,8 @@
 "use strict";
 
 const OcarinaHeroAccompaniment = (({ tempoTimeline }, ensembleScores, concertScores, performances, harmonicScores) => {
-  // Riduzioni delle parti di accompagnamento delle edizioni Mutopia
-  // di pubblico dominio (108, 931 e 528). Ogni riga indica l'attacco
-  // e la durata in tick, seguiti dalle altezze MIDI da pizzicare.
+  // Parti inferiori delle edizioni Mutopia di pubblico dominio (108, 931
+  // e 528). Attacco e durata sono in tick, seguiti dalle altezze MIDI.
   const writtenParts = {
     "marcia-turca:0": [
       [384, 192, 57], [576, 192, 60, 52], [768, 192, 60, 52], [960, 192, 60, 52], [1152, 192, 57],
@@ -219,28 +218,6 @@ const OcarinaHeroAccompaniment = (({ tempoTimeline }, ensembleScores, concertSco
     ],
   };
 
-  // Quinte aperte per alcuni brani del catalogo. I ritmi sono intenzionalmente
-  // distanziati per lasciare spazio alla melodia.
-  const drones = {
-    martino: { root: 48, beats: 4 },
-    girotondo: { root: 48, beats: 4 },
-    lucciole: { root: 43, beats: 4 },
-    pioggia: { root: 50, beats: 4 },
-    "ponte-rame": { root: 48, beats: 4 },
-    "lanterna-lago": { root: 48, beats: 6 },
-    "vento-rovine": { root: 50, beats: 4 },
-  };
-  const pulsePatterns = {
-    "marcia-turca": { offset: 1, accents: [.66, .22] },
-    "per-elisa": { offset: 0, accents: [] },
-    inno: { offset: 0, accents: [.48, 0, .25, 0] },
-    "minuetto-sol": { offset: 0, accents: [.55, .12, .18] },
-    "lucciole": { offset: 0, accents: [.42, .12, .27, .12] },
-    "pioggia": { offset: 0, accents: [.51, .12, .27, .17] },
-    "lanterna-lago": { offset: 0, accents: [.38, 0, .17, 0] },
-  };
-  const neutralPulse = { offset: 0, accents: [.37] };
-
   // Riduzione per la partita del Rondò all’Hyruliana di Paolo Scaglia (CC BY 4.0).
   // Bassi e cambi di armonia seguono la versione da camera, negli stessi tick del solista.
   const rondoTheme = ["Dm", "Dm", "Gm Dm", "A7", "Dm", "Bb", "Asus A7", "Dm"];
@@ -260,6 +237,15 @@ const OcarinaHeroAccompaniment = (({ tempoTimeline }, ensembleScores, concertSco
     C7: [48, 55, [52, 58, 60]], G: [43, 50, [55, 59, 62]], C: [48, 55, [52, 55, 60]],
   };
   const ensembleLevels = { B: .84, S: .66, P: .68 };
+  // Give the lighter arrangements a little more presence within the same
+  // accompaniment control. Denser parts already sit close to the lead.
+  const backingTrims = {
+    "martino:0": 1.24, "inno:0": 1.17, "per-elisa:0": 1.33, "marcia-turca:0": 1.31,
+    "sonata-n5:0": 1.27, "sonata-n5:1": 1.17, "sonata-n5:2": 1.13, "minuetto-sol:0": 1.22,
+    "greensleeves:0": 1.16, "au-clair:0": 1.26, "stellina:0": 1.22, "girotondo:0": 1.24,
+    "auld-lang-syne:0": 1.28, "pioggia:0": 1.19, "danza-dei-korogu:0": 1.15,
+    "primavera-korogu:0": 1.26, "danza-dei-korogu-duetto-completo:0": 1.15,
+  };
 
   function rondoArrangement(beat) {
     const notes = [];
@@ -289,7 +275,42 @@ const OcarinaHeroAccompaniment = (({ tempoTimeline }, ensembleScores, concertSco
     return notes;
   }
 
-  function makeEnsemble(rows, { from, until, speed, secondsAt, dynamic = false }) {
+  function orchestrateWritten(rows, ticksPerBeat, sustained) {
+    return rows.flatMap(([tick, length, ...pitches]) => {
+      pitches.sort((a, b) => a - b);
+      const bass = pitches[0] < 55 ? pitches.shift() : undefined;
+      const voices = [];
+      if (bass !== undefined) voices.push([tick, length, "B", .86, bass]);
+      if (pitches.length) {
+        const role = sustained && length >= ticksPerBeat ? "S" : "P";
+        voices.push([tick, length, role, role === "S" ? .55 : .74, ...pitches]);
+      }
+      return voices;
+    });
+  }
+
+  function leadRegister(track, secondsAt) {
+    const pitches = new Map();
+    for (const { start, end, pitch } of track.notes) {
+      if (!pitches.has(pitch)) pitches.set(pitch, []);
+      pitches.get(pitch).push([secondsAt(start), secondsAt(end)]);
+    }
+    for (const notes of pitches.values()) notes.sort(([a], [b]) => a - b);
+    return (pitch, time) => {
+      const notes = pitches.get(pitch);
+      if (!notes) return false;
+      let first = 0;
+      let end = notes.length;
+      while (first < end) {
+        const middle = Math.floor((first + end) / 2);
+        if (notes[middle][0] <= time + .055) first = middle + 1;
+        else end = middle;
+      }
+      return first > 0 && notes[first - 1][1] > time;
+    };
+  }
+
+  function makeEnsemble(rows, { from, until, speed, secondsAt, dynamic = false, lead, trim }) {
     const events = new Map();
     for (const [tick, length, role, ...tones] of rows) {
       const sourceStart = secondsAt(tick);
@@ -298,63 +319,50 @@ const OcarinaHeroAccompaniment = (({ tempoTimeline }, ensembleScores, concertSco
       const end = Math.min(until, secondsAt(tick + length));
       const voiceDuration = (end - start) / speed;
       if (voiceDuration < .018 || (role === "P" && sourceStart < from - 1e-7)) continue;
-      const velocity = ensembleLevels[role] * (dynamic ? tones.shift() : 1);
+      const velocity = Math.min(1, trim * ensembleLevels[role] * (dynamic ? tones.shift() : 1));
       const event = events.get(start) ?? { start: (start - from) / speed, duration: 0, voices: [], ensemble: true };
       event.duration = Math.max(event.duration, voiceDuration);
-      for (const pitch of tones) {
+      for (const note of tones) {
+        const doubling = role !== "B" && lead?.(note, sourceStart);
+        const lower = note - 12;
+        // Keep the chord, but let the lead own its register on shared attacks.
+        const pitch = doubling && lower >= 40 && !tones.includes(lower) && !lead(lower, sourceStart) ? lower : note;
+        const level = doubling && pitch === note ? velocity * .55 : velocity;
         const existing = event.voices.find((voice) => voice.pitch === pitch && voice.role === role);
         if (existing) existing.duration = Math.max(existing.duration, voiceDuration);
-        else event.voices.push({ pitch, duration: voiceDuration, velocity, role, continued: sourceStart < from - 1e-7 });
+        else event.voices.push({ pitch, duration: voiceDuration, velocity: level, role, continued: sourceStart < from - 1e-7 });
       }
       events.set(start, event);
     }
     return [...events.values()].sort((a, b) => a.start - b.start);
   }
 
-  function makeBacking({ songId, trackIndex = 0, ticksPerBeat, tempoChanges, duration, from = 0, speed = 1 }) {
+  function makeBacking({ songId, trackIndex = 0, track, ticksPerBeat, tempoChanges, duration, from = 0, speed = 1 }) {
     if (!Number.isFinite(ticksPerBeat) || ticksPerBeat <= 0 || !Number.isFinite(from) ||
         duration <= 0 || !Number.isFinite(duration) || !Number.isFinite(speed) || speed <= 0) return [];
     const { secondsAt, tickAt } = tempoTimeline(ticksPerBeat, tempoChanges);
     const until = from + duration;
-    const performance = performances.backingFor(songId, concertScores.backing, harmonicScores, ticksPerBeat);
-    if (Array.isArray(performance)) return makeEnsemble(performance, { from, until, speed, secondsAt, dynamic: true });
     const trackKey = songId + ":" + trackIndex;
+    const timing = { from, until, speed, secondsAt, trim: backingTrims[trackKey] ?? 1 };
+    const performance = performances.backingFor(songId, concertScores.backing, harmonicScores, ticksPerBeat);
+    if (Array.isArray(performance)) return makeEnsemble(performance, { ...timing, dynamic: true });
     const ensemble = ensembleScores[trackKey] ?? concertScores.backing[trackKey];
-    if (ensemble) return makeEnsemble(ensemble, { from, until, speed, secondsAt });
+    if (ensemble) return makeEnsemble(ensemble, timing);
     if (songId === "rondo-all-hyruliana" && trackIndex === 0) {
-      return makeEnsemble(rondoArrangement(ticksPerBeat), { from, until, speed, secondsAt, dynamic: true });
+      return makeEnsemble(rondoArrangement(ticksPerBeat), { ...timing, dynamic: true });
     }
     const harmonic = harmonicScores[trackKey];
-    if (harmonic) return makeEnsemble(harmonic, { from, until, speed, secondsAt, dynamic: true });
-    const events = new Map();
-
-    function eventAt(tick) {
-      const sourceStart = secondsAt(tick);
-      if (sourceStart < from - 1e-7 || sourceStart >= until - 1e-7) return null;
-      if (events.has(tick)) return events.get(tick);
-      const event = { start: Math.max(0, sourceStart - from) / speed, duration: 0, voices: [], accent: 0 };
-      events.set(tick, event);
-      return event;
+    if (harmonic) {
+      const lead = track?.notes?.length ? leadRegister(track, secondsAt) : undefined;
+      return makeEnsemble(harmonic, { ...timing, dynamic: true, lead });
     }
-
-    function addVoicing(tick, length, pitches, strength) {
-      const event = eventAt(tick);
-      if (!event) return;
-      const voiceDuration = Math.min(.88, (Math.min(until, secondsAt(tick + length)) - secondsAt(tick)) / speed);
-      if (voiceDuration <= 0) return;
-      event.duration = Math.max(event.duration, voiceDuration);
-      for (const [index, pitch] of pitches.entries()) {
-        event.voices.push({ pitch, duration: voiceDuration, velocity: strength * (index ? .63 : 1) });
-      }
-    }
-
-    const written = writtenParts[songId + ":" + trackIndex];
+    const written = writtenParts[trackKey];
     if (written) {
-      for (const [tick, length, ...pitches] of written) addVoicing(tick, length, pitches, .86);
+      const rows = orchestrateWritten(written, ticksPerBeat, songId === "inno");
+      return makeEnsemble(rows, { ...timing, dynamic: true });
     }
 
-    const drone = drones[songId];
-    const { offset, accents } = pulsePatterns[songId] ?? neutralPulse;
+    const events = [];
     const firstBeat = Math.max(0, Math.floor(tickAt(from) / ticksPerBeat));
     const lastBeat = Math.ceil(tickAt(until) / ticksPerBeat);
     const stride = Math.max(1, Math.ceil((lastBeat - firstBeat) / 32768));
@@ -363,22 +371,12 @@ const OcarinaHeroAccompaniment = (({ tempoTimeline }, ensembleScores, concertSco
       return Math.max(stride, Math.ceil(tickAt(afterPulse) / ticksPerBeat) - beat);
     };
     for (let beat = firstBeat; beat < lastBeat; beat += pulseStep(beat)) {
-      const tick = beat * ticksPerBeat;
-      if (drone && beat % drone.beats === 0) addVoicing(tick, ticksPerBeat * 1.15, [drone.root, drone.root + 7], .66);
-      if (drone && beat % drone.beats === Math.floor(drone.beats / 2)) {
-        addVoicing(tick, ticksPerBeat * .65, [drone.root + 7], .42);
-      }
-      if (beat < offset || !accents.length) continue;
-      const strength = accents[(beat - offset) % accents.length];
-      if (strength > 0) {
-        const event = eventAt(tick);
-        if (!event) continue;
-        event.accent = strength;
-        event.duration = Math.max(event.duration, Math.min(.135, (until - secondsAt(tick)) / speed));
-      }
+      const sourceStart = secondsAt(beat * ticksPerBeat);
+      if (sourceStart < from - 1e-7 || sourceStart >= until - 1e-7) continue;
+      events.push({ start: Math.max(0, sourceStart - from) / speed, duration: Math.min(.135, (until - sourceStart) / speed),
+        voices: [], accent: .37 });
     }
-
-    return [...events.values()].filter((event) => event.duration > 0).sort((a, b) => a.start - b.start);
+    return events;
   }
 
   return { makeBacking };
