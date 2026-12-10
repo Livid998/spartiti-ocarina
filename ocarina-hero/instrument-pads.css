@@ -1,0 +1,287 @@
+/* Add the instrument finishes inside the kit frames and existing touch areas. */
+:where(:is(#pads, #free-pads, #shop-keyboard)[data-family][data-look]) {
+  --key-light: #93664e;
+  --key-mid: #744632;
+  --key-dark: #2f292c;
+  --key-edge: #d3a779;
+  --key-ink: #fff3d4;
+  --key-outline: 22% 22% 40% 40% / 15% 15% 31% 31%;
+  --key-engraving: repeating-linear-gradient(124deg, #ffe2aa17 0 1px, transparent 1px 5px);
+  --key-glaze: radial-gradient(65% 62% at 45% 21%, #fff1bc3c, transparent 100%);
+}
+
+:where(#pads, #free-pads, #shop-keyboard)[data-look="crepuscolo"] {
+  --key-light: #423e79;
+  --key-mid: #292a52;
+  --key-dark: #161a31;
+  --key-edge: #a9a0d8;
+  --key-outline: 38% 38% 16% 16% / 28% 28% 12% 12%;
+  --key-engraving: radial-gradient(2px 2px at 50% 77%, #f6db9d 45%, transparent 95%),
+    radial-gradient(1.5px 1.5px at 28% 42%, #d0cdeaac 45%, transparent 95%),
+    radial-gradient(1.5px 1.5px at 70% 31%, #d0cdeaac 45%, transparent 95%);
+  --key-glaze: radial-gradient(87% 90% at 30% 5%, #c1aeeb3f, transparent 100%);
+}
+
+:where(#pads, #free-pads, #shop-keyboard)[data-look="salvia"] {
+  --key-light: #e2ddc7;
+  --key-mid: #a2b197;
+  --key-dark: #435d53;
+  --key-edge: #dce5ca;
+  --key-ink: #121f1b;
+  --key-outline: 28% 28% 28% 28% / 21% 21% 22% 22%;
+  --key-engraving: repeating-linear-gradient(0deg, #24443728 0 1px, transparent 1px 4px);
+  --key-glaze: linear-gradient(90deg, transparent 46%, #f1e4be63 46% 54%, transparent 54%);
+}
+
+:where(#pads, #free-pads, #shop-keyboard)[data-look="primavera"] {
+  --key-light: #6a925c;
+  --key-mid: #3e7055;
+  --key-dark: #1d3836;
+  --key-edge: #c4dba3;
+  --key-outline: 49% 18% 44% 15% / 32% 20% 30% 14%;
+  --key-engraving: radial-gradient(9px 12px at 76% 75%, #cce18947 25%, transparent 85%),
+    radial-gradient(7px 10px at 24% 31%, #d0ed8d65 25%, transparent 85%);
+  --key-glaze: linear-gradient(116deg, transparent 51%, #edf1c057 53% 54%, transparent 56%);
+}
+
+:where(#pads, #free-pads, #shop-keyboard)[data-look="ambra"] {
+  --key-light: #b17a39;
+  --key-mid: #81542d;
+  --key-dark: #462e28;
+  --key-edge: #ffcd80;
+  --key-outline: 11% 11% 26% 26% / 11% 11% 15% 15%;
+  --key-engraving: repeating-linear-gradient(45deg, transparent 0 6px, #ffd5992d 6px 7px, transparent 7px 10px),
+    repeating-linear-gradient(-45deg, transparent 0 6px, #6d362929 6px 7px, transparent 7px 10px);
+}
+
+:where(#pads, #free-pads, #shop-keyboard)[data-look="granata"] {
+  --key-light: #8c4c51;
+  --key-mid: #6c323c;
+  --key-dark: #321e2d;
+  --key-edge: #f3a286;
+  --key-outline: 16% 16% 43% 43% / 11% 11% 38% 38%;
+  --key-engraving: conic-gradient(from 25deg at 50% 66%, transparent 0 28%, #ffc1af30 29% 42%, transparent 43% 63%, #e9a58130 64% 77%, transparent 78%);
+  --key-glaze: radial-gradient(95% 73% at 3% 12%, #f5b0aa44, transparent 100%);
+}
+
+:where(#pads, #free-pads, #shop-keyboard)[data-look="foglia"] {
+  --key-light: #487a66;
+  --key-mid: #2b5a4d;
+  --key-dark: #182f2c;
+  --key-edge: #a7dcbc;
+  --key-outline: 56% 25% 52% 22% / 50% 18% 50% 16%;
+  --key-engraving: repeating-linear-gradient(148deg, #beddaf20 0 1px, transparent 1px 7px);
+  --key-glaze: linear-gradient(143deg, transparent 48%, #daedb256 49% 50%, transparent 52%);
+}
+
+:where(#pads, #free-pads, #shop-keyboard)[data-look="meridiana"] {
+  --key-light: #32678d;
+  --key-mid: #245174;
+  --key-dark: #182d49;
+  --key-edge: #e5bf74;
+  --key-outline: 40% 40% 18% 18% / 22% 22% 18% 18%;
+  --key-engraving: radial-gradient(circle at 50% 67%, transparent 0 4px, #f8d68b83 4px 5px, transparent 5px),
+    linear-gradient(90deg, transparent calc(50% - .5px), #f8d68b30 50%, transparent calc(50% + .5px));
+  --key-glaze: radial-gradient(71% 75% at 39% 20%, #8ecdef6b, transparent 100%);
+}
+
+:where(#pads, #free-pads, #shop-keyboard)[data-look="brina"] {
+  --key-light: #a0becd;
+  --key-mid: #6d93ad;
+  --key-dark: #2b4a66;
+  --key-edge: #e0f6ff;
+  --key-ink: #102139;
+  --key-outline: 12% 12% 19% 19% / 12% 12% 23% 23%;
+  --key-engraving: repeating-linear-gradient(148deg, #ebf7ff6b 0 1px, transparent 1px 7px),
+    repeating-linear-gradient(30deg, #16314f2b 0 1px, transparent 1px 11px);
+  --key-glaze: radial-gradient(90% 75% at 29% 13%, #ecfbff6b, transparent 100%);
+}
+
+:where(#pads, #free-pads, #shop-keyboard)[data-family="arpa"] {
+  --string-wood: #2a2529;
+  --string-frame: #584031;
+  --string-edge: #b79b71;
+  --string-tone: #f5d992;
+  --string-glint: #fff1c8;
+  --string-inset: repeating-linear-gradient(99deg, #e1b47811 0 1px, transparent 1px 5px);
+}
+
+#free-pads[data-family="arpa"] {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+:where(#pads, #free-pads, #shop-keyboard)[data-look="arpa-luna"] {
+  --string-wood: #212235;
+  --string-frame: #383955;
+  --string-edge: #bcbde4;
+  --string-tone: #c1caf9;
+  --string-glint: #f5f8ff;
+  --string-inset: radial-gradient(circle at 50% 50%, transparent 0 8px, #aeb8f329 8px 9px, transparent 9px);
+}
+
+:where(#pads, #free-pads, #shop-keyboard)[data-look="arpa-miele"] {
+  --string-wood: #372b27;
+  --string-frame: #654624;
+  --string-edge: #d6aa59;
+  --string-tone: #ffd26b;
+  --string-glint: #fff4bf;
+  --string-inset: repeating-linear-gradient(30deg, #ffdb7920 0 1px, transparent 1px 6px);
+}
+
+:where(#pads, #free-pads, #shop-keyboard)[data-look="fisarmonica-noce"] {
+  --key-light: #623c30;
+  --key-mid: #4a2d29;
+  --key-dark: #291d25;
+  --key-edge: #c78d60;
+  --key-outline: 10% 10% 24% 24% / 10% 10% 15% 15%;
+  --key-engraving: repeating-linear-gradient(0deg, #93624843 0 1px, transparent 1px 5px);
+}
+
+:where(#pads:not([data-look="rame"]), #free-pads, #shop-keyboard)[data-family][data-look] > :is(.pad, [data-shop-note]) {
+  position: relative;
+  isolation: isolate;
+  --lane-ink: var(--lane, #f4d0a0);
+  --key-bed: linear-gradient(151deg, color-mix(in srgb, var(--key-light) 60%, #233544), var(--key-dark) 86%);
+  border-color: color-mix(in srgb, var(--key-edge) 55%, #1f2c35);
+  background: var(--key-bed);
+  box-shadow: inset 0 1px #fff3d442, inset 0 -3px #110f205c, 0 2px 5px #090e166e;
+}
+
+#shop-keyboard[data-family][data-look] > [data-shop-note]:nth-child(-n+3) { --lane-ink: #9cdbd0; }
+
+:where(#pads:not([data-look="rame"]), #free-pads, #shop-keyboard)[data-family][data-look] > :is(.pad, [data-shop-note])::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 5px 5px 7px;
+  border: 1px solid color-mix(in srgb, var(--key-edge) 69%, transparent);
+  border-radius: var(--key-outline);
+  background: var(--key-engraving), var(--key-glaze), linear-gradient(160deg, var(--key-light), var(--key-mid) 53%, var(--key-dark));
+  box-shadow: inset 0 1px #fff9e963, inset 0 -2px #0e142b65, 0 2px 3px #10121e85;
+  pointer-events: none;
+}
+
+#pads[data-family][data-look]:not([data-look="rame"]) > .pad::before {
+  z-index: 1;
+  opacity: 1;
+}
+
+#pads:is([data-family="ocarina"], [data-family="fisarmonica"])[data-look]:not([data-look="rame"]) > .pad.is-pressed::before {
+  filter: brightness(1.13) saturate(1.09);
+  transform: translateY(2px) scale(.96);
+}
+
+:where(#free-pads, #shop-keyboard)[data-family][data-look] > :is(.pad, [data-shop-note]) > :is(.pad-pitch, span) {
+  position: relative;
+  color: var(--key-ink);
+}
+
+:where(#pads, #free-pads, #shop-keyboard)[data-family="arpa"][data-look] > :is(.pad, [data-shop-note]) {
+  --string-position: 50%;
+  --key-ink: #fff4da;
+  border-color: var(--string-edge);
+  background:
+    radial-gradient(circle at var(--string-position) 10%, var(--string-glint) 1px, var(--string-edge) 2px 3px, transparent 4px),
+    radial-gradient(circle at var(--string-position) 90%, var(--string-glint) 1px, var(--string-edge) 2px 3px, transparent 4px),
+    var(--string-inset),
+    linear-gradient(0deg, var(--string-frame) 0% 9%, var(--string-wood) 12% 88%, var(--string-frame) 91% 100%);
+}
+
+#pads[data-family="arpa"][data-look] > .pad > .pad-face { background: none; }
+#pads[data-family="fisarmonica"][data-look] > .pad > .pad-face { opacity: .56; }
+
+:where(#pads, #free-pads, #shop-keyboard)[data-family="arpa"][data-look] > :is(.pad, [data-shop-note])::before {
+  z-index: 0;
+  inset: 9% auto 9% var(--string-position);
+  width: 3px;
+  border: 0;
+  border-radius: 50%;
+  background: linear-gradient(90deg, var(--string-edge), var(--string-glint) 50%, var(--string-tone) 100%);
+  box-shadow: 0 0 4px color-mix(in srgb, var(--string-tone) 38%, transparent);
+  transform: translateX(-50%);
+}
+
+#pads[data-family="arpa"][data-look] .pad-receiver {
+  left: 50%;
+  width: 13px;
+  height: 6px;
+  border: 1px solid var(--lane-ink);
+  box-shadow: 0 0 0 2px #122630b5;
+}
+
+:where(#free-pads, #shop-keyboard)[data-family="arpa"][data-look] > :is(.pad, [data-shop-note]) > :is(.pad-pitch, span) {
+  padding-inline: 3px;
+  border-radius: 4px;
+  background: #171d29d1;
+}
+
+:where(#pads, #free-pads, #shop-keyboard)[data-family="arpa"][data-look] > :is(.pad, [data-shop-note]):is(.is-ringing, .is-playing, .is-previewed)::before {
+  background: var(--string-glint);
+  box-shadow: 0 0 7px var(--string-tone), 0 0 15px color-mix(in srgb, var(--string-tone) 54%, transparent);
+  animation: var(--string-motion, string-ring min(.63s, var(--ring-seconds, .63s)) ease-out both, string-decay var(--ring-seconds, .63s) ease-out both);
+}
+
+@keyframes string-ring {
+  0%, 100% { transform: translateX(-50%); }
+  11%, 29%, 50%, 71% { transform: translateX(calc(-50% + 2.2px)) skewX(-5deg); }
+  20%, 39%, 60%, 85% { transform: translateX(calc(-50% - 1.7px)) skewX(4deg); }
+}
+
+@keyframes string-decay {
+  from { opacity: 1; }
+  to { opacity: .63; }
+}
+
+:where(#pads, #free-pads, #shop-keyboard)[data-family="fisarmonica"][data-look] > :is(.pad, [data-shop-note])::before {
+  --reed-gloss: linear-gradient(140deg, #fffcf2, #c9c4ad 58%, #b4a399);
+  inset: 4px 5px 6px;
+  border-radius: 3px 3px 8px 8px;
+  border-color: #e4d5b9;
+  background: repeating-linear-gradient(91deg, #9b835619 0 1px, transparent 1px 5px), var(--reed-gloss);
+  box-shadow: inset 0 1px #fff8f1, inset 0 -3px #877461a0, 0 3px 3px #130e1bba;
+}
+
+:where(#pads, #free-pads, #shop-keyboard)[data-family="fisarmonica"][data-look] > :is(.pad, [data-shop-note]) {
+  --key-ink: #251d2c;
+}
+
+:where(#pads, #free-pads, #shop-keyboard)[data-family="fisarmonica"][data-split][data-look] > :is(.pad, [data-shop-note]):nth-child(-n+3)::before {
+  inset: 32% 8px auto;
+  aspect-ratio: 1;
+  max-height: 53%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 26%, #fffff2 4%, #d7cdac 43%, #927e70 77%, #e4d2ad 84%);
+  border-color: #e3c3a0;
+  box-shadow: 0 2px 4px #160c17, inset 0 1px #fff8f1, 0 0 0 3px #211a296e;
+}
+
+:where(#free-pads, #shop-keyboard)[data-family="fisarmonica"][data-split][data-look] > :is(.pad, [data-shop-note]):nth-child(-n+3)::before { inset-block-start: 22%; }
+:where(#free-pads, #shop-keyboard)[data-family="fisarmonica"][data-split][data-look] > :is(.pad, [data-shop-note]):nth-child(-n+3) > :is(.pad-pitch, span) {
+  color: #fff4dc;
+  text-shadow: 0 1px 2px #110d14, 0 0 3px #110d14;
+}
+
+:where(#pads, #free-pads, #shop-keyboard)[data-family="fisarmonica"]:is([data-bellows="opening"], [data-bellows="closing"], [data-bellows="held"]) > :is(.pad, [data-shop-note]):is(.is-pressed, .is-playing, [data-feedback="hold"])::before {
+  --reed-gloss: linear-gradient(140deg, #fff4df, #dbb58f 63%, #b98f73);
+}
+
+:where(#free-pads, #shop-keyboard)[data-family][data-look] > :is(.pad, [data-shop-note]):is(:active, .is-pressed, .is-playing) {
+  transform: none;
+  border-color: var(--lane-ink);
+  box-shadow: inset 0 2px 6px #101725b5, 0 0 7px color-mix(in srgb, var(--lane-ink) 45%, transparent);
+}
+
+:where(#free-pads, #shop-keyboard)[data-family][data-look] > :is(.pad, [data-shop-note]).is-previewed {
+  border-color: var(--lane-ink);
+  box-shadow: inset 0 2px var(--lane-ink), 0 0 8px color-mix(in srgb, var(--lane-ink) 36%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(#pads, #free-pads, #shop-keyboard)[data-family="arpa"] { --string-motion: none; }
+}
+
+@media (forced-colors: active) {
+  :where(#pads, #free-pads, #shop-keyboard)[data-family][data-look] > :is(.pad, [data-shop-note])::before { border-color: ButtonText; }
+  :where(#pads, #free-pads, #shop-keyboard)[data-family="arpa"][data-look] > :is(.pad, [data-shop-note])::before { border-inline-start: 2px solid ButtonText; }
+  :where(#pads, #free-pads, #shop-keyboard)[data-family][data-look] > :is(.pad, [data-shop-note]):is(.is-ringing, .is-playing, .is-pressed, [data-cued], [data-gold-target], [data-feedback="perfect"]) { outline: 2px solid Highlight; outline-offset: -3px; }
+}

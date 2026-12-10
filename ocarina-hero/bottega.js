@@ -89,6 +89,8 @@ const OcarinaHeroShop = (() => {
       element("shop-balance-unit").textContent = state.balance === 1 ? "gettone" : "gettoni";
       element("shop-item-title").textContent = look.title;
       element("shop-item-voice").textContent = look.voice;
+      keyboard.dataset.family = family;
+      keyboard.dataset.look = look.id;
       const directory = look.scene ? "assets/kit/variants/" : "assets/shop/objects/";
       const source = directory + look.id + ".webp";
       if (art.getAttribute("src") !== source) art.src = source;
@@ -144,6 +146,7 @@ const OcarinaHeroShop = (() => {
         voice.release();
       }
       trailingVoices.clear();
+      for (const pad of pads) pad.classList.remove("is-ringing");
     }
 
     function select(nextFamily, nextLook) {
@@ -213,12 +216,26 @@ const OcarinaHeroShop = (() => {
       try {
         await instrument.prepare();
         if (begun !== version) return;
-        take.release = instrument.note(pitches[index], instrument.time, take.held ? 6 : .18, {
-          volume: .9, channel: "shop-key-" + index, timbre: look.timbre,
+        const harp = family === "arpa";
+        const release = instrument.note(pitches[index], instrument.time, harp ? undefined : take.held ? 6 : .18, {
+          live: true, volume: .9, channel: "shop-key-" + index, timbre: look.timbre,
         });
-        if (!take.held) {
-          const voice = { release: take.release, timer: setTimeout(() => trailingVoices.delete(voice), 1000) };
+        if (harp || !take.held) {
+          const voice = { release, index, harp };
+          const tail = harp ? release.ringDuration ?? .8 : 1;
+          if (harp) {
+            pads[index].style.setProperty("--ring-seconds", tail + "s");
+            pads[index].classList.add("is-ringing");
+          }
+          voice.timer = setTimeout(() => {
+            trailingVoices.delete(voice);
+            if (harp && ![...trailingVoices].some((entry) => entry.harp && entry.index === index)) {
+              pads[index].classList.remove("is-ringing");
+            }
+          }, tail * 1000);
           trailingVoices.add(voice);
+        } else {
+          take.release = release;
         }
       } catch {
         if (begun !== version) return;

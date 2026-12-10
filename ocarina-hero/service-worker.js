@@ -1,6 +1,6 @@
 "use strict";
 
-const release = "fluidita-22";
+const release = "corde-e-mantice-23";
 importScripts("guest-scores.js?v=" + release, "concert-scores.js?v=" + release, "instrument-looks.js?v=" + release);
 const root = new URL("./", self.location.href);
 const cachePrefix = "ocarina-hero-offline-";
@@ -42,6 +42,8 @@ const assets = new Set([
   "arazzo.css?v=" + release,
   "arazzo-bottega.css?v=" + release,
   "arazzo-gioco.css?v=" + release,
+  "ensemble-hud.css?v=" + release,
+  "instrument-pads.css?v=" + release,
   "score-link.js?v=" + release,
   "score-qr.js?v=" + release,
   "game.js?v=" + release,
@@ -67,6 +69,7 @@ const assets = new Set([
   "music-workshop.js?v=" + release,
   "gold-phrases.js?v=" + release,
   "bottega.js?v=" + release,
+  "ensemble-hud.js?v=" + release,
   "assets/percorso.webp",
   "assets/instrument-serif.woff2",
   "assets/shop/bottega.webp",

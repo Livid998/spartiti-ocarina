@@ -77,7 +77,8 @@ const OcarinaHeroEnsemblePlay = (({ tempoTimeline }) => {
     const sections = [{ fromTick: 0, family: "ocarina" }, ...passages.flatMap(([from, until]) => [
       { fromTick: from * ticksPerBar, family }, { fromTick: until * ticksPerBar, family: "ocarina" },
     ])];
-    const preview = { fromTick: (entrance - 1) * ticksPerBar, untilTick: (entrance + 3) * ticksPerBar };
+    const previewBars = family === "fisarmonica" ? 4 : 3;
+    const preview = { fromTick: (entrance - 1) * ticksPerBar, untilTick: (entrance + previewBars) * ticksPerBar };
     return {
       ...source, id, meter: [3, 4],
       parts: [{ ...source.parts[0], label, notes, sections, preview, polyphonic }],

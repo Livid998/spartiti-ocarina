@@ -34,8 +34,8 @@
   const harpPieceId = "corde-del-vento";
   const timbres = {
     ocarina: { label: "Ocarina", image: "assets/ocarina-rame.png", gesture: "Tocca, scorri e tieni le note lunghe." },
-    arpa: { label: "Arpa", image: "assets/arpa.webp", gesture: "Pizzica le corde o scorri tra quelle collegate." },
-    fisarmonica: { label: "Fisarmonica", image: "assets/fisarmonica.webp", gesture: "Bassi a sinistra, melodia a destra." },
+    arpa: { label: "Arpa", image: "assets/arpa.webp", gesture: "Pizzica una corda o attraversale per un glissando." },
+    fisarmonica: { label: "Fisarmonica", image: "assets/fisarmonica.webp", gesture: "Bassi a sinistra. Tieni un tasto a destra e scorri in verticale per muovere il mantice." },
   };
   const colors = ["#a6d4c9", "#9aced0", "#b3cfb5", "#efd38b", "#edbc81", "#e4a998", "#c3dca5", "#b6c8df"];
   const thumbColors = ["#98ded4", "#f0ca82"];
@@ -93,6 +93,7 @@
     short: ["Rilascio", "Troppo presto"], miss: ["Mancata"], extra: ["Fuori tempo"],
   };
   const freeLanes = makeKeyboard([60, 62, 64, 65, 67, 69, 71, 72]);
+  const harpFreePitches = [60, 62, 64, 67, 69, 72];
   const accordionFreePitches = [48, 53, 55, 60, 64, 67];
   const presets = [...builtInSongs(), ...OcarinaHeroGuestScores, ...concertSongs];
   const ensembles = new Map([["danza-dei-korogu", mixedSong], [accordionSourceId, accordionSong]].flatMap(([id, arrange]) => {
@@ -121,6 +122,7 @@
   const library = [...presets, ...storedSongs];
   const inputs = new Map();
   const padTouches = new Map();
+  const ringingPads = new Map();
   const selectedTracks = new Map();
   const selectedArrangements = readArrangements();
   const trackCharts = new WeakMap();
@@ -168,6 +170,9 @@
   let judgmentAnimation;
   const freePads = makePads("suona", freeLanes, $("free-pads"));
   const gamePads = makePads("gioca", gameKeys.map((key) => ({ key })), $("pads"));
+  const ensembleHudOptions = { labelFor: (family) => timbres[family].label, iconFor: familyIcon };
+  const gameEnsembleHud = OcarinaHeroEnsembleHUD.create($("game-instrument-cue"), ensembleHudOptions);
+  const listenEnsembleHud = OcarinaHeroEnsembleHUD.create($("listen-instrument-cue"), ensembleHudOptions);
   const publicSongs = new Set(presets.map(({ id }) => id));
   const profileSongIds = new Set([...publicSongs, ...legacyEnsembles.values(), ...[...ensembles.values()].map(({ id }) => id)]);
   const profile = OcarinaHeroProfile.create({ onChange: () => { if (equippedLooks) applyTimbre(); } });
@@ -1577,6 +1582,7 @@
     instrument.stop();
     inputs.clear();
     padTouches.clear();
+    clearPadMotion();
     loading = false;
     session = null;
     preparingPassagePractice = null;
@@ -1795,7 +1801,7 @@
       instrument.setMix(audio);
       session = {
         mode, round, speed, lead, beat, from, started: instrument.time + (guided ? -previewFrom + .14 : lead), paused: null,
-        family, voiceFor, sections,
+        family, voiceFor, sections, beats: sections.length ? part.beats.map((start) => start / speed) : [],
         goal: practice ? null : phraseGoal, challenge: incomingChallenge, chart: part,
         gold: playing && !practice && isCatalogEdition()
           ? OcarinaHeroGoldPhrases.create(performanceItem.id, part, round, speed, { backing, notation: chart }) : null,
@@ -1839,6 +1845,7 @@
     session.voices.clear();
     inputs.clear();
     padTouches.clear();
+    clearPadMotion();
     write(session.mode === "gioca" ? "game-status" : "listen-status", message);
     refresh();
   }
@@ -2031,6 +2038,9 @@
       const time = run ? elapsed(run) : 0;
       const duration = run?.round.duration ?? chart.duration / Number($("listen-speed").value);
       const note = run?.round.notes[run.crossed - 1];
+      const family = listenEnsembleHud.render({ sections: run?.sections ?? [], position: time, beat: run?.beat,
+        beats: run?.beats, entrance: time < 1.65, visible: Boolean(run) });
+      paintInstrumentArt("listen-instrument", family ?? chart.sections?.[0]?.family ?? audio.timbre);
       updateProgress("listen", time, duration);
       write("listen-pitch", note && time < note.end ? OcarinaMidi.noteName(note.pitch) : "");
       drawListening(run ? Math.max(0, time * run.speed) : 0, note?.pitch);
@@ -2211,15 +2221,9 @@
     const freeFamily = audio.timbre;
     const family = chart?.sections?.[0]?.family ?? freeFamily;
     for (const id of ["free-timbre", "audio-timbre"]) $(id).value = audio.timbre;
-    for (const id of ["free-instrument", "listen-instrument", "results-instrument"]) {
-      const art = $(id);
-      const current = id === "free-instrument" ? freeFamily : family;
-      const look = equippedLooks[current];
-      const src = id === "results-instrument" ? lookIcon(look) : look.src;
-      if (art.getAttribute("src") !== src) art.src = src;
-      art.classList.toggle("instrument-with-scene", id !== "results-instrument" && Boolean(look.scene));
-      if (id !== "results-instrument") art.alt = timbres[current].label + " · " + look.title;
-    }
+    paintInstrumentArt("free-instrument", freeFamily);
+    paintInstrumentArt("listen-instrument", family);
+    paintInstrumentArt("results-instrument", family);
     for (const picker of document.querySelectorAll("[data-open-instruments]")) {
       const showsEnsemble = ensembleChoice && picker.id !== "open-instrument-gallery" && picker.id !== "profile-instrument-picker";
       const current = picker.id === "open-instrument-gallery" || picker.id === "profile-instrument-picker" ? freeFamily : family;
@@ -2229,8 +2233,7 @@
       picker.querySelector("[data-instrument-detail]").textContent = showsEnsemble
         ? [...new Set(ensembleFamilies(performanceItem))].map((family) => timbres[family].label).join(" · ") : look.title;
     }
-    $("free-pads").dataset.family = freeFamily;
-    $("free-pads").setAttribute("aria-label", "Tasti · " + timbres[freeFamily].label);
+    paintPadKeyboard($("free-pads"), freeFamily, equippedLooks[freeFamily], freeFamily === "fisarmonica");
     $("harp-practice").hidden = freeFamily !== "arpa";
     for (const [lane, pad] of freePads.entries()) {
       const pitch = freePitch(lane);
@@ -2238,12 +2241,23 @@
       if (pad.hidden) continue;
       const title = OcarinaMidi.noteName(pitch);
       const bass = freeFamily === "fisarmonica" && lane < 3;
+      const key = freeFamily === "ocarina" ? freeLanes[lane].key : gameKeys[lane];
       pad.toggleAttribute("data-bass", bass);
       pad.querySelector(".pad-pitch").textContent = title;
-      pad.setAttribute("aria-label", (bass ? "Basso " : "") + title + ", tasto " + freeLanes[lane].key);
+      pad.querySelector("kbd").textContent = key;
+      pad.setAttribute("aria-label", (bass ? "Basso " : "") + title + ", tasto " + key);
     }
     if (screen === "suona") write("free-status", timbres[freeFamily].gesture);
     if (screen === "profilo") renderProfile();
+  }
+
+  function paintInstrumentArt(id, family) {
+    const art = $(id);
+    const look = equippedLooks[family];
+    const source = id === "results-instrument" ? lookIcon(look) : look.src;
+    if (art.getAttribute("src") !== source) art.src = source;
+    art.classList.toggle("instrument-with-scene", id !== "results-instrument" && Boolean(look.scene));
+    if (id !== "results-instrument") art.alt = timbres[family].label + " · " + look.title;
   }
 
   function activeLook(family, rewards = courseRewards()) {
@@ -2253,39 +2267,69 @@
   }
 
   function freePitch(lane) {
-    return audio.timbre === "fisarmonica" ? accordionFreePitches[lane] : freeLanes[lane].pitch;
+    if (audio.timbre === "arpa") return harpFreePitches[lane];
+    if (audio.timbre === "fisarmonica") return accordionFreePitches[lane];
+    return freeLanes[lane].pitch;
+  }
+
+  function paintPadKeyboard(element, family, look, split = false) {
+    if (element.dataset.family !== family || element.hasAttribute("data-split") !== split) {
+      element.dataset.family = family;
+      element.toggleAttribute("data-split", split);
+      element.setAttribute("aria-label", split ? "Fisarmonica · bassi a sinistra, melodia a destra"
+        : family === "arpa" ? "Arpa · sei corde" : timbres[family].label + " · tasti");
+      if (element.id === "pads") {
+        laneAppearance = -1;
+        for (const [lane, pad] of gamePads.entries()) {
+          const label = family === "arpa" ? "Corda" : split && lane < 3 ? "Basso" : "Tasto";
+          pad.setAttribute("aria-label", label + " " + (lane + 1) + ", scorciatoia " + gameKeys[lane]);
+        }
+      }
+    }
+    if (element.dataset.look !== look.id) element.dataset.look = look.id;
+  }
+
+  function clearPadMotion() {
+    for (const [pad, timer] of ringingPads) {
+      clearTimeout(timer);
+      pad.classList.remove("is-ringing");
+    }
+    ringingPads.clear();
+    for (const id of ["pads", "free-pads"]) delete $(id).dataset.bellows;
+  }
+
+  function ringPad(pad, duration) {
+    clearTimeout(ringingPads.get(pad));
+    pad.style.setProperty("--ring-seconds", duration + "s");
+    if (pad.classList.contains("is-ringing")) {
+      pad.classList.remove("is-ringing");
+      // Start a fresh string animation if the previous pluck is still ringing.
+      void pad.offsetWidth;
+    }
+    pad.classList.add("is-ringing");
+    ringingPads.set(pad, setTimeout(() => {
+      pad.classList.remove("is-ringing");
+      ringingPads.delete(pad);
+    }, duration * 1000));
   }
 
   function renderInstrumentCue(run, time) {
-    const cue = $("game-instrument-cue");
     const sections = run?.sections ?? playChart.sections ?? [];
     const preview = run && isPreview(run, time);
     const position = preview ? time - run.previewFrom : time - (run?.round.offset ?? 0);
-    const index = Math.max(0, firstAfter(sections, position, "start") - 1);
-    const current = sections[index]?.family ?? audio.timbre;
+    const countIn = run ? -run.beat * run.beatsIn : 0;
+    const current = gameEnsembleHud.render({
+      sections, position, beat: run?.beat ?? playChart.beatDuration, beats: run?.beats ?? playChart.beats,
+      entrance: Boolean(run && !preview && time >= countIn && time < 0 && time < countIn + 2),
+      visible: Boolean(!result && (run || instrumentTrial || ensemblePreview)),
+    }) ?? audio.timbre;
     const pads = $("pads");
-    if (pads.dataset.family !== current) {
-      pads.dataset.family = current;
-      pads.setAttribute("aria-label", current === "fisarmonica" ? "Fisarmonica · bassi a sinistra, melodia a destra"
-        : current === "arpa" ? "Arpa · sei corde" : "Ocarina · sei tasti, tre per pollice");
-    }
-    const hideCue = !sections.length || Boolean(result) || !run && !instrumentTrial && !ensemblePreview;
-    cue.toggleAttribute("hidden", hideCue);
-    if (hideCue) return;
-    const upcoming = run && !preview ? sections[index + 1] : null;
-    const remaining = upcoming ? Math.ceil((upcoming.start - position) / run.beat) : 0;
-    const shifting = remaining === 1 || remaining === 2;
-    const family = shifting ? upcoming.family : current;
-    const look = equippedLooks[family];
-    const phase = shifting ? "next" : "now";
-    if (cue.dataset.phase !== phase) cue.dataset.phase = phase;
-    if (cue.dataset.family !== family) cue.dataset.family = family;
-    const art = $("game-instrument-cue-art");
-    const icon = familyIcon(family);
-    if (art.getAttribute("src") !== icon) art.src = icon;
-    write("game-instrument-cue-name", timbres[family].label);
-    write("game-instrument-cue-detail", shifting ? "Tra " + remaining + (remaining === 1 ? " battito" : " battiti")
-      : family === "fisarmonica" ? "Bassi a sinistra" : look.title);
+    paintPadKeyboard(pads, current, equippedLooks[current], current === "fisarmonica" && sections.length > 0);
+    const playingReed = current === "fisarmonica" && run?.paused === null && !preview;
+    const bellows = playingReed && time - run.bellowsAt < .16 ? "opening"
+      : playingReed && [...run.round.held].some((note) => !note.pulse) ? "held" : "";
+    if (bellows && pads.dataset.bellows !== bellows) pads.dataset.bellows = bellows;
+    if (!bellows && pads.hasAttribute("data-bellows")) delete pads.dataset.bellows;
   }
 
   function renderGold(run, time) {
@@ -2608,15 +2652,26 @@
       element.setPointerCapture(pointerId);
       const id = "p" + pointerId;
       const note = press(mode, lane, id, touch, { time });
-      if (touch && inputs.has(id)) padTouches.set(pointerId, { mode, lane, origin: lane, note, x: clientX, y: clientY });
+      if ((touch || mode === "suona" && audio.timbre !== "ocarina") && inputs.has(id)) {
+        padTouches.set(pointerId, { mode, lane, origin: lane, note, x: clientX, y: clientY, originY: clientY });
+      }
     });
     element.addEventListener("pointermove", (event) => {
       const touch = padTouches.get(event.pointerId);
-      if (mode === screen && touch) movePadTouch(event, mode, element, pads, touch);
+      if (mode !== screen || !touch) return;
+      if (mode === "suona" && audio.timbre === "arpa") {
+        moveHarpTouch(event, pads, touch);
+      } else {
+        movePadTouch(event, mode, element, pads, touch);
+      }
     });
     for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
       element.addEventListener(type, (event) => {
         const id = "p" + event.pointerId;
+        const touch = padTouches.get(event.pointerId);
+        if (type === "pointerup" && touch && mode === "suona" && screen === mode && audio.timbre === "arpa") {
+          moveHarpTouch(event, pads, touch);
+        }
         const known = padTouches.delete(event.pointerId) || inputs.has(id);
         if (!known) return;
         if (type !== "pointerup" && mode === "gioca" && session?.paused === null) {
@@ -2672,6 +2727,53 @@
       adjacentPads(from.pads[0], to.pads[0]);
   }
 
+  function moveHarpTouch(event, pads, touch) {
+    const id = "p" + event.pointerId;
+    const keys = pads.slice(0, harpFreePitches.length);
+    const bounds = keys.map((pad) => pad.getBoundingClientRect());
+    const crossings = [];
+    const samples = event.getCoalescedEvents?.() ?? [];
+    for (const { clientX: x, clientY: y } of [...samples, event]) {
+      const dx = x - touch.x;
+      if (dx) {
+        const passed = bounds.flatMap((rect, lane) => {
+          const progress = (rect.left + rect.width / 2 - touch.x) / dx;
+          const crossingY = touch.y + (y - touch.y) * progress;
+          return progress > 0 && progress <= 1 && crossingY >= rect.top && crossingY <= rect.bottom
+            ? [{ lane, progress }] : [];
+        }).sort((a, b) => a.progress - b.progress);
+        for (const { lane } of passed) {
+          if (lane !== touch.lane) crossings.push(lane);
+          touch.lane = lane;
+        }
+      }
+      const lane = bounds.findIndex((rect) => insidePad(rect, x, y, -2));
+      if (lane >= 0 && lane !== touch.lane) {
+        crossings.push(lane);
+        touch.lane = lane;
+      } else if (lane < 0 && !bounds.some((rect) => insidePad(rect, x, y, 5))) {
+        touch.lane = -1;
+      }
+      touch.x = x;
+      touch.y = y;
+    }
+    for (const [index, lane] of crossings.entries()) {
+      lift(id);
+      press("suona", lane, id, true, { pluckDelay: Math.min(.075, index * .012) });
+    }
+    if (touch.lane < 0) lift(id);
+  }
+
+  function moveBellows(element, touch, id, y) {
+    const input = inputs.get(id);
+    if (!input) return;
+    const movement = touch.originY - y;
+    const amount = Math.max(0, Math.min(1, .5 + movement / 104));
+    input.expression = amount;
+    input.release?.expression?.(amount);
+    element.dataset.bellows = movement > 4 ? "opening" : movement < -4 ? "closing" : "held";
+  }
+
   function movePadTouch(event, mode, element, pads, touch) {
     const { pointerId, clientX, clientY } = event;
     const id = "p" + pointerId;
@@ -2680,6 +2782,13 @@
     const lane = pads.indexOf(button);
     touch.x = clientX;
     touch.y = clientY;
+    if (mode === "suona" && audio.timbre === "fisarmonica" && touch.lane >= 3 && inputs.has(id)) {
+      const bounds = pads[touch.lane].getBoundingClientRect();
+      if (clientX >= bounds.left - 4 && clientX <= bounds.right + 4) {
+        moveBellows(element, touch, id, clientY);
+        return;
+      }
+    }
     if (touch.buffer && !insidePad(pads[touch.lane].getBoundingClientRect(), clientX, clientY, tapSlop)) {
       touch.buffer = null;
       paintPads();
@@ -2704,18 +2813,18 @@
     const adjacent = adjacentPads(touch.lane, lane) && Math.floor(lane / 3) === Math.floor(touch.origin / 3);
     const from = touch.note;
     touch.lane = lane;
+    touch.originY = clientY;
     touch.note = null;
     touch.buffer = null;
     const run = mode === "gioca" ? session : null;
     const time = run ? elapsed(run) : undefined;
     lift(id, time);
-    if (mode === "suona" || adjacent) {
+    const target = run && !isPreview(run, time) ? run.round.slideTarget(lane, time, slideLead) : null;
+    const harpSlide = (target?.family ?? (run?.sections.length ? $("pads").dataset.family : audio.timbre)) === "arpa";
+    if (mode === "suona" || (adjacent && (!harpSlide || linkedSlide(from, target)))) {
       touch.note = press(mode, lane, id, true, { slide: true, time });
-      if (!touch.note && run && !isPreview(run, time)) {
-        const target = run.round.slideTarget(lane, time, slideLead);
-        const opens = target ? target.windowStart + run.round.offset : -Infinity;
-        if (opens > time && linkedSlide(from, target)) touch.buffer = { target, opens };
-      }
+      const opens = target ? target.windowStart + run.round.offset : -Infinity;
+      if (!touch.note && opens > time && linkedSlide(from, target)) touch.buffer = { target, opens };
     }
     paintPads();
   }
@@ -2745,7 +2854,7 @@
     }
   }
 
-  function press(mode, lane, id, touch = false, { slide = false, time } = {}) {
+  function press(mode, lane, id, touch = false, { slide = false, time, pluckDelay = 0 } = {}) {
     if (mode !== screen || inputs.has(id) || loading || (session && session.paused !== null)) return;
     if (mode === "gioca" && (touchLandscape.matches || result || [...inputs.values()].some((input) => input.lane === lane))) return;
     if (session?.mode === "gioca" && isPreview(session, elapsed(session))) return;
@@ -2762,22 +2871,34 @@
       const note = round.press(lane, time);
       if (!note) return;
       if (!resumed && round.last?.note === note) session.timing.push(round.last.offset);
-      const delay = note.start - time;
-      const snap = delay > 0 && delay < .045 ? delay : 0;
+      const family = note.family ?? session.family;
       const duration = Math.max(.035, note.hold ? note.end + round.offset - time : note.end - note.start);
-      const start = instrument.time + snap;
-      const release = playLead(note.pitch, start, duration, { timbre: session.voiceFor(note.family),
+      const release = playLead(note.pitch, instrument.time, duration, { live: true, timbre: session.voiceFor(note.family),
         ...(note.pulse ? { channel: "accordion-bass", volume: .82 } : {}) });
-      if (note.hold) session.voices.set(note, release);
+      if (family === "arpa") {
+        for (const position of note.pads) ringPad(gamePads[position], release.ringDuration ?? .65);
+      }
+      else if (note.hold) session.voices.set(note, release);
+      if (family === "fisarmonica" && !note.pulse) session.bellowsAt = time;
       if (touch) navigator.vibrate?.(round.last?.rating === "perfect" ? 15 : 9);
       return note;
     } else if (mode === "suona") {
       const token = runToken;
+      const family = audio.timbre;
+      const bass = family === "fisarmonica" && lane < 3;
+      if (family === "fisarmonica" && !bass) $("free-pads").dataset.bellows = "held";
       instrument.prepare().then(() => {
         if (token !== runToken || screen !== mode || session) return;
-        const options = audio.timbre === "fisarmonica" && lane < 3 ? { channel: "accordion-bass", volume: .82 } : {};
-        if (inputs.get(id) === input) input.release = playLead(input.pitch, undefined, undefined, options);
-        else if (!slide && !inputs.size) playLead(input.pitch, instrument.time, .16, options);
+        const options = { live: true, ...(bass ? { channel: "accordion-bass", volume: .82 } : {}) };
+        const held = inputs.get(id) === input;
+        const length = family === "arpa" ? undefined : bass ? .22 : held ? undefined : .12;
+        const release = playLead(pitch, instrument.time + pluckDelay, length, options);
+        if (family === "arpa") {
+          ringPad(freePads[lane], release.ringDuration ?? .8);
+        } else if (held && !bass) {
+          input.release = release;
+          if (input.expression !== undefined) release.expression?.(input.expression);
+        }
       }).catch(() => {
         if (token === runToken) write(mode === "suona" ? "free-status" : "game-status", "Audio non disponibile.");
       });
@@ -2788,12 +2909,15 @@
     const input = inputs.get(id);
     if (!input) return;
     inputs.delete(id);
-    input.release?.();
+    input.release?.({ natural: true });
+    if (screen === "suona" && audio.timbre === "fisarmonica" && ![...inputs.values()].some(({ lane }) => lane >= 3)) {
+      delete $("free-pads").dataset.bellows;
+    }
     if (session?.mode === "gioca" && session.paused === null) {
       session.round.release(input.lane, time ?? elapsed(session));
       for (const [note, release] of session.voices) {
         if (!note.pads.includes(input.lane)) continue;
-        release?.();
+        release?.({ natural: note.status === "played" });
         session.voices.delete(note);
       }
     }
@@ -2989,6 +3113,7 @@
     if (laneAppearance === appearance) return;
     laneAppearance = appearance;
     const { pen, width, height } = gameBackdrop;
+    const harp = $("pads").dataset.family === "arpa";
     pen.clearRect(0, 0, width, height);
     for (const [lane, bounds] of padBounds.entries()) {
       const state = appearance >> (lane * 4);
@@ -2998,7 +3123,7 @@
       const goldCue = state & 8;
       const tint = thumbColors[Math.floor(lane / 3)];
       const light = goldCue ? "#ffdc8d" : tint;
-      const receiver = bounds.x + receiverOffsets[lane % 3] * Math.min(bounds.width * .205, 13.5);
+      const receiver = bounds.x + (harp ? 0 : receiverOffsets[lane % 3] * Math.min(bounds.width * .205, 13.5));
       const laneGlow = pen.createLinearGradient(0, 0, 0, height);
       laneGlow.addColorStop(0, tint + "04");
       laneGlow.addColorStop(.85, light + (flash ? "30" : cue ? "24" : "12"));
@@ -3111,10 +3236,11 @@
         pen.setLineDash([]);
         pen.lineWidth = 1;
       }
+      const harp = (note.family ?? run?.family ?? audio.timbre) === "arpa";
       for (const lane of note.pads) {
         const { x } = padBounds[lane];
-        const tint = guide ? "#c1e3ff" : note.pulse ? "#efc477" : note.family === "arpa" ? "#c6b8eb" :
-          lane < 3 ? thumbColors[0] : "#d5977b";
+        const tint = guide ? "#c1e3ff" : note.pulse ? "#efc477" :
+          harp ? "#c6b8eb" : lane < 3 ? thumbColors[0] : "#d5977b";
         const top = head - brickHeight;
         const left = x - brickWidth / 2;
         if (note.hold && tail < center) {
@@ -3148,7 +3274,7 @@
           pen.strokeStyle = "#865023";
           pen.stroke();
         } else if (brickHeight >= 8 && (!labelOnBrick || brickHeight >= 21)) {
-          const inset = x + receiverOffsets[lane % 3] * brickWidth * .25;
+          const inset = x + (harp ? 0 : receiverOffsets[lane % 3] * brickWidth * .25);
           const insetWidth = Math.min(14, brickWidth * .28);
           const insetHeight = labelOnBrick ? 2 : Math.min(4, brickHeight * .33);
           const insetY = labelOnBrick ? head - brickHeight + 4 : center;
@@ -3553,7 +3679,8 @@
     if ($("audio-settings").open || $("instrument-gallery").open || $("challenge-dialog").open || workshop.opened || event.ctrlKey || event.altKey || event.metaKey ||
       event.target.closest?.("input, select, textarea, [contenteditable]")) return;
     const key = event.key.toUpperCase();
-    const lane = screen === "gioca" ? gameKeys.indexOf(key) : freeLanes.findIndex((entry) => entry.key === key);
+    const lane = screen === "gioca" || audio.timbre !== "ocarina"
+      ? gameKeys.indexOf(key) : freeLanes.findIndex((entry) => entry.key === key);
     if (lane < 0) return;
     event.preventDefault();
     if (!event.repeat) press(screen, lane, "k" + event.code);
