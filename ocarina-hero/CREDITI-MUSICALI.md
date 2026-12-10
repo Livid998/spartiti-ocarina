@@ -2,6 +2,8 @@
 
 Le riduzioni giocabili e le parti di accompagnamento si trovano in [concert-scores.js](concert-scores.js). Le edizioni di partenza e le modifiche sono indicate anche nella scheda di ciascun brano.
 
+Le selezioni di *Solace* e *Arabesque n. 1* includono una cadenza di accompagnamento adattata per chiudere l’estratto sul suo ultimo attacco di melodia.
+
 ## Brani con licenza Creative Commons
 
 - **A Kind Of Hope**, Scott Buckley, [www.scottbuckley.com.au](https://www.scottbuckley.com.au/library/a-kind-of-hope/). L’originale è distribuito con [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Questa versione trascrive dall’audio il tema d’apertura e lo adatta per ocarina con un nuovo accompagnamento. La riduzione è disponibile con la stessa licenza.
@@ -27,3 +29,17 @@ Le riduzioni giocabili e le parti di accompagnamento si trovano in [concert-scor
 **Prima luce**, **Valzer di vetro** e **Sentiero del mare** sono composizioni originali di Ocarina Hero, con melodia e accompagnamento propri.
 
 Le opere di Paolo Scaglia, i relativi spartiti e le registrazioni sono elencati nel [file di licenza dedicato](../LICENZA-CONTENUTI.md).
+
+## Nuovi accompagnamenti
+
+| Brano | Fonte e scelte di arrangiamento |
+| --- | --- |
+| Greensleeves | Il basso e le armonie seguono l’edizione per fisarmonica di Ralf Axel Gehlert. La base da camera traspone il pezzo nella tonalità della melodia giocabile e aggiunge risposte d’arpa e cadenze ad arco. [Mutopia n. 1265, pubblico dominio](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1265) |
+| Minuetto in Sol, BWV Anh. 114 | La base riprende la parte inferiore dell’edizione di Allen Garvin e la distribuisce tra basso e pizzicati. [Mutopia n. 75, pubblico dominio](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=75) |
+| Sonata n. 5, op. 10 n. 1 | La base dei tre movimenti riprende la parte inferiore delle edizioni già usate per la melodia. Per il primo e il terzo movimento, trascrizioni di Stelios Samelis per Mutopia in pubblico dominio. Per l’Adagio molto, edizione Durand del 1915 trascritta da Craig Stuart Sapp. [I movimento](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=778) · [II movimento](https://github.com/craigsapp/beethoven-piano-sonatas/blob/main/kern/sonata05-2.krn) · [III movimento](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=779) |
+| Finale integrale della Nona, op. 125 | Riduzione dei bassi e delle voci interne dell’edizione di Hansen Wu per OpenScore. Le voci sono allineate alla melodia e riposizionate nel registro adatto alla base. [Edizione OpenScore](https://musescore.com/openscore/scores/5733014) · [MusicXML](https://github.com/MarkGotham/Hauptstimme/tree/main/data/Beethoven%2C_Ludwig_van/Symphony_No.9%2C_Op.125/4) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Il mattino e Au clair de la lune | Nuove armonizzazioni per le melodie trasposte in gioco, basate sulle riduzioni delle edizioni Noctave, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). [Il mattino](https://noctavepiano.com/en/sheet-music/grieg-au-matin/) · [Au clair de la lune](https://noctavepiano.com/en/sheet-music/trad-au-clair-de-la-lune/) |
+| Brilla, brilla, stellina e Auld Lang Syne | Nuove armonizzazioni sulle melodie tradizionali. [Fonte della melodia di Auld Lang Syne](https://hymnary.org/tune/auld_lang_syne) |
+| Le corde del vento | Nuova base per la composizione originale di Ocarina Hero, con basso e pizzicati. |
+| La danza dei Korogu, Primavera nel bosco dei Korogu, Estate nel deserto Gerudo e Il sangue dei Gerudo | Composizioni di Paolo Scaglia. Nuove riduzioni del basso e delle armonie delle registrazioni da camera, adattate per l’accompagnamento in gioco. [Fonti](../LICENZA-CONTENUTI.md) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Il sentiero delle stelle | Composizione di Paolo Scaglia. Nuovo accompagnamento modale per la melodia dello spartito. [Fonte](../LICENZA-CONTENUTI.md) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |

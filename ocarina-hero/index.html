@@ -5,37 +5,38 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Suona l’ocarina e segui le note a tempo.">
   <meta name="theme-color" content="#182734">
-  <meta name="ocarina-build" content="14" data-version="strumenti-14">
+  <meta name="ocarina-build" content="15" data-version="in-accordo-15">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Ocarina Hero</title>
-  <link rel="manifest" href="app.webmanifest?v=strumenti-14">
+  <link rel="manifest" href="app.webmanifest?v=in-accordo-15">
   <link rel="apple-touch-icon" href="assets/icons/app-180.png">
   <link rel="icon" href="assets/icons/app-192.png">
-  <link rel="stylesheet" href="style.css?v=strumenti-14">
-  <link rel="stylesheet" href="music-workshop.css?v=strumenti-14">
-  <script src="../midi.js?v=strumenti-14" defer></script>
-  <script src="base-scores.js?v=strumenti-14" defer></script>
-  <script src="repertoire.js?v=strumenti-14" defer></script>
-  <script src="guest-scores.js?v=strumenti-14" defer></script>
-  <script src="concert-scores.js?v=strumenti-14" defer></script>
-  <script src="music.js?v=strumenti-14" defer></script>
-  <script src="ensemble-scores.js?v=strumenti-14" defer></script>
-  <script src="ensemble-play.js?v=strumenti-14" defer></script>
-  <script src="accompaniment.js?v=strumenti-14" defer></script>
-  <script src="instrument.js?v=strumenti-14" defer></script>
-  <script src="instrument-looks.js?v=strumenti-14" defer></script>
-  <script src="editor.js?v=strumenti-14" defer></script>
-  <script src="score-link.js?v=strumenti-14" defer></script>
+  <link rel="stylesheet" href="style.css?v=in-accordo-15">
+  <link rel="stylesheet" href="music-workshop.css?v=in-accordo-15">
+  <script src="../midi.js?v=in-accordo-15" defer></script>
+  <script src="base-scores.js?v=in-accordo-15" defer></script>
+  <script src="repertoire.js?v=in-accordo-15" defer></script>
+  <script src="guest-scores.js?v=in-accordo-15" defer></script>
+  <script src="concert-scores.js?v=in-accordo-15" defer></script>
+  <script src="music.js?v=in-accordo-15" defer></script>
+  <script src="ensemble-scores.js?v=in-accordo-15" defer></script>
+  <script src="ensemble-play.js?v=in-accordo-15" defer></script>
+  <script src="harmonic-scores.js?v=in-accordo-15" defer></script>
+  <script src="accompaniment.js?v=in-accordo-15" defer></script>
+  <script src="instrument.js?v=in-accordo-15" defer></script>
+  <script src="instrument-looks.js?v=in-accordo-15" defer></script>
+  <script src="editor.js?v=in-accordo-15" defer></script>
+  <script src="score-link.js?v=in-accordo-15" defer></script>
   <script src="vendor/qrcode-generator.js?v=2.0.4" defer></script>
   <script src="vendor/jsQR.js?v=1.4.0" defer></script>
-  <script src="score-qr.js?v=strumenti-14" defer></script>
-  <script src="performance-events.js?v=strumenti-14" defer></script>
-  <script src="player-profile.js?v=strumenti-14" defer></script>
-  <script src="profile-backup.js?v=strumenti-14" defer></script>
-  <script src="profile-transfer.js?v=strumenti-14" defer></script>
-  <script src="music-workshop.js?v=strumenti-14" defer></script>
-  <script src="game.js?v=strumenti-14" defer></script>
+  <script src="score-qr.js?v=in-accordo-15" defer></script>
+  <script src="performance-events.js?v=in-accordo-15" defer></script>
+  <script src="player-profile.js?v=in-accordo-15" defer></script>
+  <script src="profile-backup.js?v=in-accordo-15" defer></script>
+  <script src="profile-transfer.js?v=in-accordo-15" defer></script>
+  <script src="music-workshop.js?v=in-accordo-15" defer></script>
+  <script src="game.js?v=in-accordo-15" defer></script>
 </head>
 <body data-screen="brani">
   <div class="app-shell">
@@ -152,7 +153,10 @@
               <h2 id="concert-title">Concerto delle lanterne</h2>
               <p id="concert-status" class="meta"></p>
             </div>
-            <button type="button" class="button primary" id="start-concert">Inizia</button>
+            <div class="concert-actions">
+              <button type="button" class="button primary" id="start-concert">Inizia</button>
+              <button type="button" class="button secondary" id="discard-concert" hidden>Abbandona</button>
+            </div>
           </div>
           <ol id="concert-list" class="concert-list" aria-label="Scaletta"></ol>
         </section>
@@ -472,6 +476,7 @@
           <div class="game-song">
             <h1 id="game-title"></h1>
             <p id="game-meta" class="meta"></p>
+            <p id="game-edition" class="meta"></p>
             <div id="game-instrument-cue" class="instrument-cue" role="status" aria-atomic="true" hidden>
               <img id="game-instrument-cue-art" src="assets/ocarina-rame.png" alt="" draggable="false" width="29" height="20">
               <strong id="game-instrument-cue-name"></strong>
@@ -513,7 +518,7 @@
           <label class="select-control">
             <span class="sr-only">Tipo di partita</span>
             <select id="game-format">
-              <option value="intero">Brano intero</option>
+              <option value="intero">Edizione intera</option>
               <option value="frase">Frase di prova</option>
             </select>
           </label>
@@ -539,8 +544,8 @@
             <span class="sr-only">Velocità di discesa delle note</span>
             <select id="game-scroll">
               <option value="0.8">Discesa ×0,8</option>
-              <option value="1" selected>Discesa ×1</option>
-              <option value="1.25">Discesa ×1,25</option>
+              <option value="1">Discesa ×1</option>
+              <option value="1.25" selected>Discesa ×1,25</option>
               <option value="1.5">Discesa ×1,5</option>
             </select>
           </label>
@@ -666,9 +671,10 @@
       <input id="ocarina-volume" type="range" min="0" max="100" step="5" value="85">
     </label>
     <label class="audio-setting">
-      <span>Base <output id="base-volume-value" for="base-volume">20%</output></span>
-      <input id="base-volume" type="range" min="0" max="100" step="5" value="20">
+      <span>Accompagnamento <output id="base-volume-value" for="base-volume">45%</output></span>
+      <input id="base-volume" type="range" min="0" max="100" step="5" value="45">
     </label>
+    <button id="balanced-mix" class="button secondary" type="button">Mix bilanciato</button>
     <section class="calibration" aria-labelledby="calibration-heading">
       <h3 id="calibration-heading">Sincronizzazione</h3>
       <p class="meta">Tocca il tasto seguendo il battito.</p>
@@ -734,6 +740,14 @@
     <form id="delete-form" method="dialog" class="sheet-actions">
       <button class="button secondary" value="cancel" autofocus>Annulla</button>
       <button class="button danger" value="delete">Elimina spartito</button>
+    </form>
+  </dialog>
+  <dialog id="discard-concert-dialog" class="sheet" aria-labelledby="discard-concert-heading" aria-describedby="discard-concert-description">
+    <h2 id="discard-concert-heading">Abbandonare il Concerto?</h2>
+    <p id="discard-concert-description" class="meta">La prossima volta inizierai dal primo brano. I record personali e le medaglie già ottenute restano nel Diario.</p>
+    <form method="dialog" class="sheet-actions">
+      <button class="button secondary" value="cancel" autofocus>Annulla</button>
+      <button class="button danger" value="discard">Abbandona</button>
     </form>
   </dialog>
 </body>

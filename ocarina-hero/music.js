@@ -234,7 +234,7 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
     return phrases;
   }
 
-  function makePlayChart(chart, level = "esperto", { ornaments = false, speed } = {}) {
+  function makePlayChart(chart, level = "esperto", { ornaments = false, speed, optimizeThumbs = true } = {}) {
     const mode = gameModes[level] ?? gameModes.esperto;
     const playSpeed = Number.isFinite(speed) && speed > 0 ? speed : mode.speed;
     const phrases = phraseWindows(chart);
@@ -250,6 +250,7 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
 
     alternateFastRuns(notes, .26 * mode.speed, thumbReleaseTime * playSpeed);
     if (mode.pair) addSafePairs(notes, mode, playSpeed);
+    if (optimizeThumbs && !chart.sections) relieveThumbCrowding(notes, mode, playSpeed);
     addLaneSpacing(notes);
     const groupOrnaments = Boolean(ornaments && mode === gameModes.facile && !chart.sections);
     return { ...chart, notes, targets: groupOrnaments ? ornamentTargets(notes, playSpeed) : notes, mode, phrases,
@@ -367,6 +368,71 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
         }
       }
       start = end;
+    }
+  }
+
+  function thumbOf(pad) {
+    return Math.floor(pad / 3);
+  }
+
+  function thumbHasTime(before, from, after, to, mode, speed) {
+    const distance = Math.abs(to - from);
+    if (before.hold) {
+      const release = Math.min(mode.release, (before.end - before.start) / speed * mode.releaseRatio);
+      const time = (after.start - before.end) / speed + release;
+      return time >= thumbReleaseTime + distance * .02 - .000001;
+    }
+    // Adjacent pads can be reached with a glide. Repeating a pad leaves less
+    // space for its two timing windows, while a jump across a hand needs travel.
+    const time = (after.start - before.start) / speed;
+    return time >= (distance === 1 ? .10 : .15) - .000001;
+  }
+
+  function relieveThumbCrowding(notes, mode, speed) {
+    const lanes = gameKeys.map(() => []);
+    for (const [index, note] of notes.entries()) {
+      for (const pad of note.pads) lanes[pad].push(index);
+    }
+    const cursors = gameKeys.map(() => 0);
+    const previousOnPad = [];
+    const previousByThumb = [];
+    function nextOnPad(pad) {
+      return lanes[pad][cursors[pad]] ?? Infinity;
+    }
+    function canUse(note, pad) {
+      const thumb = thumbOf(pad);
+      const previous = previousByThumb[thumb];
+      if (previous && !thumbHasTime(previous.note, previous.pad, note, pad, mode, speed)) return false;
+      const pairGap = 2 * mode.pair * speed;
+      const before = previousOnPad[pad];
+      const after = notes[nextOnPad(pad)];
+      if ((before?.pads.length === 2 && note.start - before.start < pairGap) ||
+          (after?.pads.length === 2 && after.start - note.start < pairGap)) return false;
+      let nextIndex = Infinity;
+      let nextPad;
+      for (let candidate = thumb * 3; candidate < thumb * 3 + 3; candidate++) {
+        const index = nextOnPad(candidate);
+        if (index >= nextIndex) continue;
+        nextIndex = index;
+        nextPad = candidate;
+      }
+      return nextPad === undefined || thumbHasTime(note, pad, notes[nextIndex], nextPad, mode, speed);
+    }
+    for (const note of notes) {
+      for (const pad of note.pads) cursors[pad]++;
+      const pad = note.pads[0];
+      const thumb = thumbOf(pad);
+      const previous = previousByThumb[thumb];
+      if (note.pads.length === 1 && note.fixedPad === undefined && previous &&
+          !thumbHasTime(previous.note, previous.pad, note, pad, mode, speed)) {
+        const fallback = [5 - pad, ...[pad - 1, pad + 1].filter((candidate) => thumbOf(candidate) === thumb)]
+          .find((candidate) => canUse(note, candidate));
+        if (fallback !== undefined) note.pads = [fallback];
+      }
+      for (const pad of note.pads) {
+        previousOnPad[pad] = note;
+        previousByThumb[thumbOf(pad)] = { note, pad };
+      }
     }
   }
 

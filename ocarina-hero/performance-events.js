@@ -17,6 +17,7 @@ const OcarinaHeroPerformanceEvents = (() => {
       { id: "the-entertainer", choice: "0", level: "facile" },
     ],
   };
+  const concertSpeeds = [.5, .55, .6, .65, .7, .75, .9, 1, 1.15];
   const medals = ["", "Bronzo", "Argento", "Oro"];
   const goals = {
     "the-entertainer": { id: "entertainer-sincopi", title: "Accenti in levare", hint: "Segui gli attacchi fuori battito.",
@@ -56,8 +57,13 @@ const OcarinaHeroPerformanceEvents = (() => {
       score: entry.score, coverage: percent(entry.coverage), accuracy: percent(entry.accuracy) };
   }
 
+  function concertState() {
+    const saved = readLocal(concertKey, {});
+    return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+  }
+
   function loadConcert() {
-    return validConcert(readLocal(concertKey, {})[concert.id]);
+    return validConcert(concertState()[concert.id]);
   }
 
   function betterConcert(summary, previous) {
@@ -67,8 +73,83 @@ const OcarinaHeroPerformanceEvents = (() => {
   function saveConcert(summary) {
     const previous = loadConcert();
     const improved = betterConcert(summary, previous);
-    return { improved, saved: !improved || saveLocal(concertKey, { ...readLocal(concertKey, {}), [concert.id]: summary }),
+    return { improved, saved: !improved || saveLocal(concertKey, { ...concertState(), [concert.id]: summary }),
       best: improved ? summary : previous };
+  }
+
+  function validateConcertProgress(value) {
+    if (!value || value.version !== 1 || typeof value.id !== "string" ||
+        !/^concerto-[\w-]{1,100}$/.test(value.id) ||
+        !Number.isSafeInteger(value.updatedAt) || value.updatedAt < 0 ||
+        !Array.isArray(value.legs) || value.legs.length !== concert.legs.length ||
+        !Array.isArray(value.results) || value.results.length > value.legs.length) return null;
+    const legs = [];
+    for (const [index, reference] of concert.legs.entries()) {
+      const leg = value.legs[index];
+      if (leg?.id !== reference.id || leg.choice !== reference.choice || leg.level !== reference.level ||
+          leg.arrangement !== "solo" || !concertSpeeds.includes(leg.speed)) return null;
+      legs.push({ ...reference, speed: leg.speed, arrangement: leg.arrangement });
+    }
+    const results = [];
+    for (const [index, entry] of value.results.entries()) {
+      if (!entry || !Number.isInteger(entry.stars) || entry.stars < 0 || entry.stars > 3 ||
+          !Number.isSafeInteger(entry.score) || entry.score < 0 || entry.score > Number.MAX_SAFE_INTEGER / legs.length ||
+          !Number.isFinite(entry.coverage) || !Number.isFinite(entry.accuracy) || entry.speed !== legs[index].speed) return null;
+      results.push({ stars: entry.stars, score: entry.score, speed: entry.speed,
+        coverage: percent(entry.coverage), accuracy: percent(entry.accuracy) });
+    }
+    return { version: 1, id: value.id, legs, results, updatedAt: value.updatedAt };
+  }
+
+  function pendingConcert(state) {
+    const saved = validateConcertProgress(state.progress);
+    return saved && saved.results.length < saved.legs.length ? saved : null;
+  }
+
+  function loadConcertProgress() {
+    return pendingConcert(concertState());
+  }
+
+  function startConcertProgress(progress) {
+    const state = concertState();
+    const previous = pendingConcert(state);
+    if (previous) return { progress: previous, saved: true };
+    const next = validateConcertProgress(progress);
+    if (!next || next.results.length) return null;
+    return { progress: next, saved: saveLocal(concertKey, { ...state, progress: next }) };
+  }
+
+  function sameConcert(left, right) {
+    return left?.id === right.id && left.legs.every(({ speed }, index) => speed === right.legs[index].speed);
+  }
+
+  function mergeConcertProgress(left, right) {
+    const results = [...left.results];
+    for (const [index, entry] of right.results.entries()) {
+      const best = results[index];
+      if (!best || (entry.stars - best.stars || entry.score - best.score) > 0) results[index] = entry;
+    }
+    return { ...left, results, updatedAt: Math.max(left.updatedAt, right.updatedAt) };
+  }
+
+  function saveConcertProgress(progress) {
+    const state = concertState();
+    const previous = pendingConcert(state);
+    const incoming = validateConcertProgress(progress);
+    if (!incoming || !sameConcert(previous, incoming)) return { saved: false, stale: true };
+    const next = mergeConcertProgress(previous, incoming);
+    const summary = concertResult(next.results);
+    const { progress: oldProgress, ...completed } = state;
+    const value = summary ? completed : { ...state, progress: next };
+    if (summary && betterConcert(summary, validConcert(state[concert.id]))) value[concert.id] = summary;
+    return { progress: next, summary, saved: saveLocal(concertKey, value) };
+  }
+
+  function clearConcertProgress(id) {
+    const state = concertState();
+    if (pendingConcert(state)?.id !== id) return false;
+    const { progress, ...retained } = state;
+    return saveLocal(concertKey, retained);
   }
 
   function getGoal(songId, chart) {
@@ -108,12 +189,19 @@ const OcarinaHeroPerformanceEvents = (() => {
     return saveLocal(goalsKey, [...saved, id]);
   }
 
-  function restoredPerformanceEntries({ concert: incoming, goals: incomingGoals }) {
+  function restoredPerformanceEntries({ concert: incoming, concertProgress: incomingProgress, goals: incomingGoals }) {
     const entries = [];
+    const state = concertState();
+    const restored = { ...state };
     const summary = validConcert(incoming);
-    if (summary && betterConcert(summary, loadConcert())) {
-      entries.push([concertKey, JSON.stringify({ ...readLocal(concertKey, {}), [concert.id]: summary })]);
+    if (summary && betterConcert(summary, validConcert(state[concert.id]))) {
+      restored[concert.id] = summary;
     }
+    const progress = pendingConcert({ progress: incomingProgress });
+    const local = pendingConcert(state);
+    if (progress && !local) restored.progress = progress;
+    else if (progress && sameConcert(local, progress)) restored.progress = mergeConcertProgress(local, progress);
+    if (JSON.stringify(restored) !== JSON.stringify(state)) entries.push([concertKey, JSON.stringify(restored)]);
     const currentGoals = earnedGoals();
     const mergedGoals = validGoals([...currentGoals, ...validGoals(incomingGoals)]);
     if (mergedGoals.length > currentGoals.length) entries.push([goalsKey, JSON.stringify(mergedGoals)]);
@@ -273,7 +361,8 @@ const OcarinaHeroPerformanceEvents = (() => {
     if (!dialog.open) dialog.showModal();
   }
 
-  return { concert, concertResult, loadConcert, saveConcert, getGoal, evaluateGoal, earnedGoal, earnedGoals, saveGoal,
+  return { concert, concertResult, loadConcert, saveConcert, concertKey, loadConcertProgress, startConcertProgress,
+    validateConcertProgress, saveConcertProgress, clearConcertProgress, getGoal, evaluateGoal, earnedGoal, earnedGoals, saveGoal,
     restoredPerformanceEntries,
     createChallenge, readChallenge, matchesChallenge, compareChallenge, showChallenge, personalChallenge, savePersonalChallenge };
 })();

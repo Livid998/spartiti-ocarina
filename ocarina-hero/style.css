@@ -1367,7 +1367,7 @@ body[data-round="paused"] .game-strip { display: grid; }
 }
 
 @media (max-height: 320px) and (orientation: landscape) {
-  .game-song p, .game-caption, .accuracy-score { display: none; }
+  #game-meta, .game-caption, .accuracy-score { display: none; }
   .game-floor .pad { min-height: 44px; }
   .result-card { padding: 7px 14px; gap: 2px; }
 }
@@ -1387,8 +1387,10 @@ body[data-round="paused"] .game-strip { display: grid; }
 .concert-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px 12px; }
 .concert-heading h2 { font: 400 clamp(1.45rem, 5vw, 2rem)/1.05 "Instrument Serif", Georgia, serif; }
 .concert-heading p { margin-top: 5px; }
+.concert-actions { display: flex; flex-wrap: wrap; gap: 7px; }
 .concert-list { margin: 10px 0 0; padding-inline-start: 1.4em; display: grid; gap: 5px; color: var(--paper); }
 .concert-list li::marker { color: var(--gold); }
+.concert-list li[aria-current="step"] { color: var(--gold); }
 .game-settings > .performance-notice { flex-basis: 100%; color: var(--paper); }
 .phrase-goal-cue {
   position: absolute;

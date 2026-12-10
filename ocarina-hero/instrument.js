@@ -27,7 +27,8 @@ const OcarinaHeroInstrument = (() => {
     },
   };
   const leadWaves = new Map();
-  const mix = { ocarina: .85, base: .20 };
+  const balancedMix = Object.freeze({ ocarina: .85, base: .45 });
+  const mix = { ...balancedMix };
   const active = new Set();
   const latest = new Map();
   const harpVoices = new Set();
@@ -79,7 +80,7 @@ const OcarinaHeroInstrument = (() => {
       reedWave = wave([0, 1, .59, .46, .225, .209, .096, .075, .049]);
       pluckWave = wave([0, 1, .38, .20, .09, .055]);
       stringWave = wave([0, 1, .43, .28, .18, .155, .12, .085, .06]);
-      bassWave = wave([0, 1, .47, .22, .10, .04]);
+      bassWave = wave([0, 1, .66, .35, .15, .06]);
       breathBuffer = context.createBuffer(1, Math.ceil(context.sampleRate * .09), context.sampleRate);
       const noise = breathBuffer.getChannelData(0);
       for (let index = 0; index < noise.length; index++) noise[index] = (Math.random() * 2 - 1) * .85;
@@ -163,8 +164,8 @@ const OcarinaHeroInstrument = (() => {
     if (channel !== "player" || volume <= 0 || mix.ocarina <= 0) return;
     const gain = ensembleBus.gain;
     gain.cancelScheduledValues(start);
-    gain.setTargetAtTime(.77, start, .019);
-    gain.setTargetAtTime(1, start + .11, .13);
+    gain.setTargetAtTime(.90, start, .019);
+    gain.setTargetAtTime(1, start + .075, .095);
   }
 
   function harpNote(pitch, start, duration, volume, name) {
@@ -281,7 +282,7 @@ const OcarinaHeroInstrument = (() => {
   function playBacking({ voices = [], accent = 0, duration, ensemble }, when = context.currentTime, elapsed = 0) {
     const start = audioStart(when);
     if (ensemble) {
-      const gain = .34 / Math.sqrt(Math.max(1, voices.length));
+      const gain = .42 / Math.sqrt(Math.max(1, voices.length));
       for (const entry of voices) playEnsembleVoice(entry, gain, start, elapsed);
       return;
     }
@@ -322,7 +323,7 @@ const OcarinaHeroInstrument = (() => {
   }
 
   return {
-    prepare, setMix, note, playBacking, click, stop,
+    prepare, setMix, balancedMix, note, playBacking, click, stop,
     get time() { return context?.currentTime ?? 0; },
   };
 })();

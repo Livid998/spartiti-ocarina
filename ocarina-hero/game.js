@@ -28,6 +28,8 @@
   const workshopKey = "ocarinaHero.workshop.v1";
   const scrollRateKey = "ocarinaHero.scrollRate.v1";
   const scrollRates = [0.8, 1, 1.25, 1.5];
+  const suggestedScrollRate = 1.25;
+  const mixVersion = 2;
   const harpPieceId = "corde-del-vento";
   const timbres = {
     ocarina: { label: "Ocarina", image: "assets/ocarina-rame.png", gesture: "Tocca, scorri e tieni le note lunghe." },
@@ -191,14 +193,17 @@
   }
 
   function readAudio() {
-    const defaults = { ocarina: .85, base: .2, offset: 0, timbre: "ocarina" };
+    const defaults = { ...instrument.balancedMix, offset: 0, timbre: "ocarina", mixVersion };
     try {
       const saved = JSON.parse(localStorage.getItem(audioKey) ?? "{}") ?? {};
+      const standardBase = saved.base === .2 && saved.mixVersion !== mixVersion &&
+        (!Number.isFinite(saved.ocarina) || saved.ocarina === defaults.ocarina);
       return {
         ocarina: Number.isFinite(saved.ocarina) ? Math.min(1, Math.max(0, saved.ocarina)) : defaults.ocarina,
-        base: Number.isFinite(saved.base) ? Math.min(1, Math.max(0, saved.base)) : defaults.base,
+        base: Number.isFinite(saved.base) && !standardBase ? Math.min(1, Math.max(0, saved.base)) : defaults.base,
         offset: Number.isFinite(saved.offset) ? Math.min(.25, Math.max(-.25, saved.offset)) : defaults.offset,
         timbre: Object.hasOwn(timbres, saved.timbre) ? saved.timbre : defaults.timbre,
+        mixVersion,
       };
     } catch {
       return defaults;
@@ -210,7 +215,7 @@
       const saved = Number(localStorage.getItem(scrollRateKey));
       if (scrollRates.includes(saved)) return saved;
     } catch {}
-    return 1;
+    return suggestedScrollRate;
   }
 
   function readLooks() {
@@ -583,40 +588,77 @@
   }
 
   function renderConcert(progress) {
-    $("concert-card").hidden = false;
-    const open = progress.stages[0].complete || courseStart >= 1;
+    const card = $("concert-card");
+    const stage = $("course-stage");
+    const saved = performanceEvents.loadConcertProgress();
+    if (saved && card.nextElementSibling !== stage) stage.before(card);
+    if (!saved && card.previousElementSibling !== stage) stage.after(card);
+    card.hidden = false;
+    const legs = saved?.legs ?? performanceEvents.concert.legs;
+    const next = saved?.results.length;
+    const open = Boolean(saved) || progress.stages[0].complete || courseStart >= 1;
     const best = performanceEvents.loadConcert();
-    $("start-concert").disabled = !open;
-    write("concert-status", !open ? "Completa il Bosco per aprire il concerto."
+    const start = $("start-concert");
+    const title = (id) => presets.find((item) => item.id === id).title;
+    start.disabled = !open;
+    start.textContent = saved ? "Riprendi · " + title(legs[next].id) : "Inizia";
+    $("discard-concert").hidden = !saved;
+    write("concert-status", saved ? (next === 1 ? "1 brano concluso" : next + " brani conclusi") + " su " + legs.length
+      : !open ? "Completa il Bosco per aprire il concerto."
       : best?.medal ? "Medaglia " + best.label + " · " + scoreText(best.score) : "Tre brani · Una medaglia per la scaletta.");
-    $("concert-list").replaceChildren(...performanceEvents.concert.legs.map(({ id }) => {
+    $("concert-list").replaceChildren(...legs.map(({ id }, index) => {
       const row = document.createElement("li");
-      row.textContent = presets.find((item) => item.id === id).title;
+      const completed = saved?.results[index];
+      row.textContent = title(id) + (completed ? " · " + courseStarText(completed.stars) : "");
+      if (index === next) row.setAttribute("aria-current", "step");
       return row;
     }));
   }
 
+  function newConcertProgress() {
+    const legs = performanceEvents.concert.legs.map((leg) => {
+      const item = presets.find(({ id }) => id === leg.id);
+      const recommended = leg.level === "facile" ? trackChart(item, leg.choice).suggestedSpeed : gameModes[leg.level].speed;
+      const speed = Number(manuallySetSpeed.get(recordKey(item, leg.choice, leg.level)) ?? recommended);
+      return { ...leg, speed, arrangement: "solo" };
+    });
+    return { version: 1, id: localId("concerto"), legs, results: [], updatedAt: Date.now() };
+  }
+
+  function currentConcertLeg() {
+    const leg = concertRun?.checkpoint.legs[concertRun.index];
+    return leg && leg.id === song?.id ? leg : null;
+  }
+
   function prepareConcertLeg() {
-    const leg = performanceEvents.concert.legs[concertRun.index];
+    const leg = concertRun.checkpoint.legs[concertRun.index];
     const item = presets.find(({ id }) => id === leg.id);
-    selectedArrangements.delete(item.id);
     prepareCourseGame(item, leg.choice, leg.level, "intero");
   }
 
   function addConcertResult(entry) {
-    const results = concertRun.results;
-    const index = concertRun.index;
+    const { checkpoint, index, persisted } = concertRun;
+    const results = [...checkpoint.results];
     if (!results[index] || betterRecord(entry, results[index])) results[index] = entry;
-    const summary = performanceEvents.concertResult(results);
-    if (!summary) {
-      return "Concerto · " + (index + 1) + " / " + performanceEvents.concert.legs.length;
+    const next = { ...checkpoint, results, updatedAt: Date.now() };
+    const update = persisted && !concertRun.completed ? performanceEvents.saveConcertProgress(next) : null;
+    if (update?.stale) {
+      $("next-concert").hidden = true;
+      return "La scaletta è cambiata in un’altra scheda.";
     }
-    performanceEvents.saveConcert(summary);
+    concertRun.checkpoint = update?.progress ?? next;
+    const summary = update?.summary ?? performanceEvents.concertResult(concertRun.checkpoint.results);
+    const saved = update ? update.saved : Boolean(concertRun.completed && performanceEvents.saveConcert(summary).saved);
+    const saveStatus = saved ? "" : "Progressi disponibili in questa sessione.";
+    if (!summary) {
+      return ["Concerto " + concertRun.checkpoint.results.length + " / " + checkpoint.legs.length, saveStatus].filter(Boolean).join(" · ");
+    }
+    concertRun.completed = saved;
     const rank = updateProfile();
     $("next-concert").textContent = "Suona il bis";
     return [summary.medal ? "Medaglia " + summary.label : summary.label, scoreText(summary.score),
       rank.earnedDelta ? "+" + rank.earnedDelta + " gettoni" : "",
-      rank.rankChanged ? "Nuovo grado · " + rank.rank : ""].filter(Boolean).join(" · ");
+      rank.rankChanged ? "Nuovo grado · " + rank.rank : "", saveStatus].filter(Boolean).join(" · ");
   }
 
   function coverPath(item) {
@@ -652,7 +694,9 @@
   }
 
   function openSong(item) {
-    selectSong(item);
+    $("game-format").value = "intero";
+    if (item === song) configureGame();
+    else selectSong(item);
     location.hash = "brano";
   }
 
@@ -813,13 +857,15 @@
     activeTrack = trackChart(song, choice).track;
     instrumentTrial = Object.keys(trials).find((family) => trials[family] === song);
     const alternate = ensembles.get(song.id);
-    ensembleChoice = Boolean(alternate && ensembleFamilies(alternate).every((family) => hasInstrument(family)) && selectedArrangements.has(song.id));
+    const concertLeg = currentConcertLeg();
+    const ensembleSelected = concertLeg ? concertLeg.arrangement === "ensemble" : selectedArrangements.has(song.id);
+    ensembleChoice = Boolean(alternate && ensembleFamilies(alternate).every((family) => hasInstrument(family)) && ensembleSelected);
     performanceItem = ensembleChoice ? alternate : song;
     const { track, notation, grade } = trackChart(performanceItem, performanceChoice());
     performanceTrack = track;
     chart = notation;
     listenPitches = [...new Set(chart.notes.map(({ pitch }) => pitch))].sort((a, b) => b - a);
-    const edition = ensembleChoice || concertSongs.includes(song) ? track.label : "";
+    const edition = editionLabel(performanceItem, track);
     write("feature-meta", [formatTime(chart.duration), gradeLabels[grade], edition].filter(Boolean).join(" · "));
     const source = activeTrack.source ?? song.source;
     const attribution = activeTrack.attribution ?? song.attribution;
@@ -855,6 +901,15 @@
     return ensembleChoice ? "0" : $("track").value;
   }
 
+  function editionLabel(item, part) {
+    const label = part.label?.trim();
+    if (item.id === "mattino") return "Estratto · tema di Peer Gynt";
+    if (item.id === "la-follia") return "Estratto · tema e prima variazione";
+    if (label?.includes("arrangiamento breve")) return "Estratto ensemble · " + label.split(" · ")[0];
+    if (label?.startsWith("Selezione")) return label.replace(/^Selezione/, "Estratto");
+    return label && label !== "Melodia" ? label : "Edizione giocabile";
+  }
+
   function ensembleFamilies(alternate) {
     return (alternate?.parts[0]?.sections ?? []).map(({ family }) => family);
   }
@@ -883,10 +938,10 @@
     const trial = editorTrial?.item === song ? editorTrial : null;
     const practice = Boolean(trial) || $("game-format").value === "frase";
     const suggestedSpeed = level === "facile" ? trackChart(performanceItem, performanceChoice()).suggestedSpeed : gameModes[level].speed;
-    const speed = incomingChallenge ? String(incomingChallenge.speed)
-      : manuallySetSpeed.get(recordKey(performanceItem, performanceChoice(), level)) ?? String(suggestedSpeed);
+    const speed = String(incomingChallenge?.speed ?? currentConcertLeg()?.speed ??
+      manuallySetSpeed.get(recordKey(performanceItem, performanceChoice(), level)) ?? suggestedSpeed);
     $("game-speed").value = speed;
-    const part = makePlayChart(chart, level, { speed: Number(speed) });
+    const part = makePlayChart(chart, level, { speed: Number(speed), optimizeThumbs: incomingChallenge?.optimizeThumbs });
     const noteIndex = trial ? chart.notes.findIndex(({ start }) => start >= trial.from - .000001) : -1;
     const phrase = trial ? { start: part.notes[noteIndex]?.start ?? trial.from, end: trial.until }
       : phrases[Number($("game-phrase").value)];
@@ -905,9 +960,11 @@
     $("phrase-control").hidden = Boolean(trial) || !practice || $("game-phrase").options.length < 2;
     $("guide-control").hidden = !practice;
     $("loop-control").hidden = !practice;
-    const movement = song.movements && song.parts.length > 1 ? activeTrack.label : "";
     const tempo = Math.round(Number(speed) * 100) + "%";
-    write("game-meta", [movement, gameModes[level].label, tempo].filter(Boolean).join(" · "));
+    const edition = editionLabel(performanceItem, performanceTrack);
+    $("game-format").options[0].textContent = edition.startsWith("Estratto") ? "Estratto intero" : "Edizione intera";
+    write("game-meta", gameModes[level].label + " · Tempo " + tempo);
+    write("game-edition", (practice ? "Frase di prova" : edition) + " · " + formatTime(playChart.duration / Number(speed)));
     reset();
     refresh();
   }
@@ -922,11 +979,14 @@
         throw new Error("La versione di questo spartito non è disponibile.");
       }
       const part = trackChart(item, choice).notation;
-      if (![...$("game-speed").options].some((option) => Number(option.value) === speed) ||
-          !performanceEvents.matchesChallenge(challenge, makePlayChart(part, level, { speed }))) {
+      const supportedSpeed = [...$("game-speed").options].some((option) => Number(option.value) === speed);
+      const optimizeThumbs = supportedSpeed && performanceEvents.matchesChallenge(challenge, makePlayChart(part, level, { speed }));
+      const legacyFingering = supportedSpeed && !optimizeThumbs &&
+        performanceEvents.matchesChallenge(challenge, makePlayChart(part, level, { speed, optimizeThumbs: false }));
+      if (!optimizeThumbs && !legacyFingering) {
         throw new Error("La sfida usa una versione diversa dello spartito.");
       }
-      incomingChallenge = challenge;
+      incomingChallenge = { ...challenge, optimizeThumbs };
       concertRun = null;
       selectedArrangements.delete(item.id);
       prepareCourseGame(item, choice, level, "intero");
@@ -987,7 +1047,7 @@
       version: 1, records: [...records], legacyRecords: [...legacyRecords], reducedChartRecords: [...reducedChartRecords],
       library: library.slice(presets.length), profile: profile.snapshot(),
       settings: { audio, looks, courseStart, legacyHarp, scrollRate, workshop: workshopMilestones() },
-      concert: performanceEvents.loadConcert(), goals: performanceEvents.earnedGoals(),
+      concert: performanceEvents.loadConcert(), concertProgress: performanceEvents.loadConcertProgress(), goals: performanceEvents.earnedGoals(),
     };
   }
 
@@ -1258,6 +1318,7 @@
     if ($("audio-settings").open) $("audio-settings").close();
     if ($("instrument-gallery").open) $("instrument-gallery").close();
     if ($("recording-dialog").open) $("recording-dialog").close();
+    if ($("discard-concert-dialog").open) $("discard-concert-dialog").close("cancel");
     reset();
     screen = next;
     document.body.dataset.screen = screen;
@@ -1382,12 +1443,13 @@
       const looksAtStart = equippedLooks;
       const voiceFor = (voiceFamily) => looksAtStart[voiceFamily ?? family].timbre;
       const sections = part.sections?.map((section) => ({ ...section, start: section.start / speed })) ?? [];
-      const base = makeBacking({
+      const backing = makeBacking({
         songId: performanceItem.id, trackIndex: Number(performanceChoice()), track: performanceTrack,
         ticksPerBeat: performanceTrack.ticksPerBeat ?? performanceItem.ticksPerBeat,
         tempoChanges: performanceTrack.tempoChanges ?? performanceItem.tempoChanges,
         duration: part.duration, from, speed,
       }).map((event) => ({ ...event, type: "base" }));
+      const base = guided ? [...backing.map((cue) => ({ ...cue, start: previewFrom + cue.start })), ...backing] : backing;
       const cues = [...base];
       if (!playing || guided) {
         const onset = guided ? previewFrom : 0;
@@ -1800,7 +1862,7 @@
         resultChallenge = performanceEvents.createChallenge({ songId: run.item.id, choice: run.choice,
           level: run.level, speed: run.speed, chart: run.chart, round: run.round },
           new URL("./?v=" + release.dataset.version, location.href), publicSongs);
-        if (improved || !reference) performanceEvents.savePersonalChallenge(key, resultChallenge);
+        if (run.challenge?.optimizeThumbs !== false && (improved || !reference)) performanceEvents.savePersonalChallenge(key, resultChallenge);
       } catch {}
     }
     $("share-challenge").hidden = !resultChallenge;
@@ -2547,18 +2609,44 @@
   OcarinaHeroBackup.create({ getSnapshot: diarySnapshot, applySnapshot: restoreDiary });
   $("start-concert").addEventListener("click", () => {
     if ($("start-concert").disabled) return;
+    const saved = performanceEvents.loadConcertProgress();
+    const resumed = saved ? { progress: saved, saved: true } : performanceEvents.startConcertProgress(newConcertProgress());
+    if (!resumed) {
+      write("concert-status", "Non è stato possibile preparare la scaletta.");
+      return;
+    }
     incomingChallenge = null;
-    concertRun = { index: 0, results: [], returnSong: song };
+    concertRun = { checkpoint: resumed.progress, index: resumed.progress.results.length,
+      persisted: resumed.saved, returnSong: song };
     prepareConcertLeg();
+  });
+  $("discard-concert").addEventListener("click", () => {
+    const saved = performanceEvents.loadConcertProgress();
+    if (!saved) return;
+    const dialog = $("discard-concert-dialog");
+    dialog.dataset.concertId = saved.id;
+    dialog.returnValue = "";
+    dialog.showModal();
+  });
+  $("discard-concert-dialog").addEventListener("close", (event) => {
+    const dialog = event.currentTarget;
+    if (dialog.returnValue !== "discard") return;
+    const cleared = performanceEvents.clearConcertProgress(dialog.dataset.concertId);
+    renderConcert(courseProgress());
+    if (!cleared && performanceEvents.loadConcertProgress()) {
+      write("concert-status", "La scaletta è ancora disponibile per riprendere.");
+    }
+    $("start-concert").focus();
   });
   $("next-concert").addEventListener("click", () => {
     if (!concertRun) return;
-    if (concertRun.index + 1 < performanceEvents.concert.legs.length) {
-      concertRun.index++;
+    const { legs, results } = concertRun.checkpoint;
+    if (results.length < legs.length) {
+      concertRun.index = results.length;
       prepareConcertLeg();
     } else {
       concertRun = null;
-      const { id, choice, level } = performanceEvents.concert.legs[0];
+      const { id, choice, level } = legs[0];
       prepareCourseGame(presets.find((item) => item.id === id), choice, level, "frase");
     }
     $("game-toggle").focus({ preventScroll: true });
@@ -2706,6 +2794,11 @@
     });
     $(control).addEventListener("change", storeAudio);
   }
+  $("balanced-mix").addEventListener("click", () => {
+    Object.assign(audio, instrument.balancedMix);
+    applyAudio();
+    storeAudio();
+  });
   $("calibrate").addEventListener("click", startCalibration);
   $("calibration-tap").addEventListener("pointerdown", (event) => {
     if (event.button === 0) calibrationTap();
@@ -2842,6 +2935,10 @@
   });
   window.addEventListener("pageshow", checkVersion);
   window.addEventListener("storage", (event) => {
+    if (event.key === performanceEvents.concertKey) {
+      updateProfile();
+      if (screen === "percorso") renderConcert(courseProgress());
+    }
     if (event.key === recordsKey || event.key === reducedChartRecordsKey || event.key === legacyRecordsKey || event.key === null) {
       records = readRecords();
       legacyRecords = readRecords(legacyRecordsKey);

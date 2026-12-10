@@ -1,6 +1,6 @@
 "use strict";
 
-const OcarinaHeroProfileTransfer = (() => {
+const OcarinaHeroProfileTransfer = (({ validateConcertProgress }) => {
   const families = ["ocarina", "arpa", "fisarmonica"];
   const localScoreId = /^(midi|score|edit)-[a-z0-9-]{1,140}$/i;
   const identifier = /^[a-z0-9][a-z0-9._-]{0,159}$/i;
@@ -231,11 +231,16 @@ const OcarinaHeroProfileTransfer = (() => {
     };
     if (value.profile !== undefined) result.profile = profileState(value.profile);
     if (value.concert !== undefined) result.concert = concertResult(value.concert);
+    if (value.concertProgress !== undefined && value.concertProgress !== null) {
+      const progress = validateConcertProgress(value.concertProgress);
+      check(progress && progress.results.length < progress.legs.length);
+      result.concertProgress = progress;
+    }
     if (value.goals !== undefined) result.goals = list(value.goals, 128, slug);
     return result;
   }
 
   return { validate };
-})();
+})(typeof module === "object" ? require("./performance-events.js") : OcarinaHeroPerformanceEvents);
 
 if (typeof module === "object") module.exports = OcarinaHeroProfileTransfer;

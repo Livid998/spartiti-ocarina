@@ -1,6 +1,6 @@
 "use strict";
 
-const release = "strumenti-14";
+const release = "in-accordo-15";
 importScripts("guest-scores.js?v=" + release, "concert-scores.js?v=" + release, "instrument-looks.js?v=" + release);
 const root = new URL("./", self.location.href);
 const cachePrefix = "ocarina-hero-offline-";
@@ -35,6 +35,7 @@ const assets = new Set([
   "music.js?v=" + release,
   "ensemble-scores.js?v=" + release,
   "ensemble-play.js?v=" + release,
+  "harmonic-scores.js?v=" + release,
   "accompaniment.js?v=" + release,
   "instrument.js?v=" + release,
   "instrument-looks.js?v=" + release,
