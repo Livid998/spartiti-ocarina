@@ -50,7 +50,7 @@ const OcarinaHeroShop = (() => {
       button.dataset.shopVariant = option.id;
       button.dataset.status = status(state);
       button.setAttribute("aria-pressed", String(option === look));
-      icon.src = "assets/shop/variants/" + option.id + ".webp";
+      icon.src = "assets/kit/variants/" + option.id + ".webp";
       icon.alt = "";
       icon.width = 54;
       icon.height = 54;
@@ -59,6 +59,16 @@ const OcarinaHeroShop = (() => {
       caption.textContent = {
         locked: "Da sbloccare", equipped: "In uso", owned: "In collezione", offer: state.price && coinText(state.price),
       }[button.dataset.status];
+      if (button.dataset.status === "offer" || button.dataset.status === "locked") {
+        const badge = document.createElement("img");
+        badge.className = "shop-coin";
+        const iconName = button.dataset.status === "offer" ? "gettone" : "lock";
+        badge.src = "assets/kit/feedback/" + iconName + ".webp";
+        badge.alt = "";
+        badge.width = badge.height = 15;
+        badge.draggable = false;
+        caption.prepend(badge);
+      }
       button.append(icon, title, caption);
       item.append(button);
       return item;
@@ -108,7 +118,7 @@ const OcarinaHeroShop = (() => {
       }
       element("shop-audition").setAttribute("aria-pressed", "false");
       element("shop-audition-label").textContent = "Ascolta la frase";
-      element("shop-audition-icon").src = "assets/icons/play.png";
+      element("shop-audition-icon").src = "assets/kit/pictograms/play.webp";
       element("shop-phrase").hidden = true;
       for (const marker of markers) marker.className = "";
       for (const pad of pads) pad.classList.remove("is-previewed");

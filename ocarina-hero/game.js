@@ -51,38 +51,38 @@
     ["originali", "Originali"],
     ["personali", "I miei spartiti"],
   ];
-  const spotlightIds = ["a-kind-of-hope", "rondo-all-hyruliana", "the-entertainer", "scarborough-fair", "gymnopedie-1"];
+  const spotlightIds = ["danza-dei-korogu", "a-kind-of-hope", "rondo-all-hyruliana", "the-entertainer", "scarborough-fair", "gymnopedie-1"];
   const concertSongs = OcarinaHeroConcert.songs;
   const gradeOrder = { tranquillo: 0, medio: 1, impegnativo: 2 };
   const titleOrder = new Intl.Collator("it", { sensitivity: "base", numeric: true });
   const courseStartKey = "ocarinaHero.courseStart.v1";
   const requiredCourseSongs = 3;
   const courseStages = [
-    { title: "Bosco", skill: "Segui il battito", color: "#315548", targets: [
+    { title: "Bosco", crest: "bosco", skill: "Segui il battito", color: "#315548", targets: [
       ["martino", "facile"], ["greensleeves", "facile"], ["scarborough-fair", "facile"],
       ["londonderry-air", "facile"], ["lanterna-lago", "facile"],
     ] },
-    { title: "Lago", skill: "Accompagna le note lunghe", color: "#2b5568", instrument: "arpa", targets: [
+    { title: "Lago", crest: "lago", skill: "Accompagna le note lunghe", color: "#2b5568", instrument: "arpa", targets: [
       ["gymnopedie-1", "facile"], ["air-bach", "facile"], ["a-kind-of-hope", "facile"],
       ["pavane-faure", "facile"], ["mattino", "facile"],
     ] },
-    { title: "Festa di paese", skill: "Segui gli accenti della danza", color: "#8a4731", instrument: "fisarmonica", targets: [
+    { title: "Festa di paese", crest: "festa", skill: "Segui gli accenti della danza", color: "#8a4731", instrument: "fisarmonica", targets: [
       ["girotondo", "normale"], ["funiculi-funicula", "facile"], ["sicilienne-faure", "facile"],
       ["sentiero-del-mare", "normale"], ["danza-dei-korogu", "facile"],
     ] },
-    { title: "Salotto", skill: "Alterna i pollici", color: "#674153", warmup: "corde-del-vento", targets: [
+    { title: "Salotto", crest: "salotto", skill: "Alterna i pollici", color: "#674153", warmup: "corde-del-vento", targets: [
       ["ponte-rame", "normale"], ["minuetto-sol", "normale"], ["the-entertainer", "facile"],
       ["solace-joplin", "facile"], ["maple-leaf-rag", "facile"],
     ] },
-    { title: "Notturno", skill: "Dai respiro alle frasi", color: "#3d4266", targets: [
+    { title: "Notturno", crest: "notturno", skill: "Dai respiro alle frasi", color: "#3d4266", targets: [
       ["first-light", "facile"], ["valzer-di-vetro", "normale"], ["sentiero-delle-stelle", "normale"],
       ["clair-de-lune", "facile"], ["arabesque-debussy", "facile"],
     ] },
-    { title: "Orchestra", skill: "Tieni il tempo con l’ensemble", color: "#766044", targets: [
+    { title: "Orchestra", crest: "orchestra", skill: "Tieni il tempo con l’ensemble", color: "#766044", targets: [
       ["inno", "normale"], ["per-elisa", "facile"], ["primavera-vivaldi", "facile"],
       ["estate-gerudo", "normale"], ["primavera-korogu", "normale"],
     ] },
-    { title: "Concerto", skill: "Metti insieme i gesti imparati", color: "#6d343d", targets: [
+    { title: "Concerto", crest: "concerto", skill: "Metti insieme i gesti imparati", color: "#6d343d", targets: [
       ["la-follia", "facile"], ["rondo-all-hyruliana", "normale"], ["sangue-dei-gerudo", "normale"],
       ["marcia-turca", "normale"], ["sonata-n5", "facile", "2"],
     ] },
@@ -515,7 +515,7 @@
     const artwork = document.createElement("span");
     artwork.className = "course-song-art";
     const cover = document.createElement("img");
-    cover.src = coverPath(item) ?? "assets/icons/note.png";
+    cover.src = coverPath(item) ?? "assets/kit/pictograms/notes.webp";
     cover.alt = "";
     cover.width = cover.height = 44;
     cover.draggable = false;
@@ -574,11 +574,17 @@
       button.dataset.unlocked = String(open);
       button.dataset.complete = String(done && open);
       if (number === index) button.setAttribute("aria-current", "step");
+      const crest = document.createElement("img");
+      crest.className = "course-crest";
+      crest.src = "assets/kit/locations/" + scene.crest + ".webp";
+      crest.alt = "";
+      crest.width = crest.height = 42;
+      crest.draggable = false;
       const name = document.createElement("strong");
       name.textContent = scene.title;
       const detail = document.createElement("small");
       detail.textContent = open ? (done ? "Completata" : count + " su " + scene.targets.length) : "In anteprima";
-      button.append(name, detail);
+      button.append(crest, name, detail);
       button.addEventListener("click", () => {
         selectedCourseStage = number;
         renderCourse();
@@ -596,6 +602,7 @@
     panel.dataset.unlocked = String(unlocked);
     panel.dataset.complete = String(complete && unlocked);
     setCourseArt($("course-scene-art"), stage, index);
+    $("course-stage-crest").src = "assets/kit/locations/" + stage.crest + ".webp";
     write("course-stage-title", stage.title);
     write("course-skill", stage.skill);
     write("course-stage-status", unlocked ? wins + " brani su " + stage.targets.length : "Scena in anteprima");
@@ -699,9 +706,7 @@
   }
 
   function coverPath(item) {
-    if (item.id === harpPieceId) return timbres.arpa.image;
-    if (concertSongs.includes(item)) return "assets/covers/" + item.id + ".webp";
-    return presets.includes(item) ? "assets/covers/" + item.id + ".jpg" : null;
+    return presets.includes(item) ? "assets/kit/covers/" + item.id + ".webp" : null;
   }
 
   function searchText(text) {
@@ -756,7 +761,7 @@
     const symbol = document.createElement("span");
     symbol.className = "song-symbol";
     const cover = document.createElement("img");
-    cover.src = coverPath(item) ?? "assets/icons/note.png";
+    cover.src = coverPath(item) ?? "assets/kit/pictograms/notes.webp";
     cover.alt = "";
     cover.width = cover.height = 56;
     cover.decoding = "async";
@@ -807,6 +812,13 @@
       const tag = document.createElement("small");
       tag.textContent = libraryCategories.find(([category]) => category === item.category)?.[1] ?? item.author;
       button.append(art, title, tag);
+      if (id === spotlightIds[0]) {
+        const action = document.createElement("span");
+        action.className = "spotlight-action";
+        action.setAttribute("aria-hidden", "true");
+        action.textContent = "Apri brano";
+        button.append(action);
+      }
       button.addEventListener("click", () => openSong(item));
       row.append(button);
       list.append(row);
@@ -890,7 +902,7 @@
     $("open-recording").hidden = !(OcarinaHeroGuestScores.includes(song) && song.recordings?.length);
     for (const id of ["feature-title", "listen-title", "game-title"]) write(id, song.title);
     for (const id of ["feature-author", "listen-author"]) write(id, song.author);
-    $("feature-cover").src = coverPath(song) ?? "assets/ocarina-rame.png";
+    $("feature-cover").src = coverPath(song) ?? familyIcon(audio.timbre);
     chooseTrack();
   }
 
@@ -970,11 +982,11 @@
   }
 
   function familyIcon(family) {
-    return "assets/shop/families/" + family + ".webp";
+    return "assets/kit/instruments/" + family + ".webp";
   }
 
   function lookIcon(look) {
-    return "assets/shop/variants/" + look.id + ".webp";
+    return "assets/kit/variants/" + look.id + ".webp";
   }
 
   function updateArrangementControls() {
@@ -1443,7 +1455,9 @@
     reset();
     screen = next;
     document.body.dataset.screen = screen;
-    const tab = ["catalogo", "editor", "brano"].includes(screen) ? "brani" : screen === "bottega" ? "suona" : screen;
+    const tab = screen === "gioca" && concertRun ? "percorso"
+      : ["catalogo", "editor", "brano", "ascolta", "gioca"].includes(screen) ? "brani"
+        : screen === "bottega" ? "suona" : screen;
     $("import-button").hidden = screen !== "brani" && screen !== "catalogo";
     for (const id of screens) $(id).hidden = id !== screen;
     for (const link of document.querySelectorAll(".navigation a")) {
@@ -1497,8 +1511,8 @@
     document.body.dataset.round = playing ? "live" : playRun ? "paused" : result ? "result" : "ready";
     write("game-label", playing ? "Pausa" : playRun ? "Riprendi" : result ? "Rigioca" : "Inizia");
     write("listen-label", listening ? "Pausa" : listenRun ? "Riprendi" : "Riproduci");
-    $("game-icon").src = playing ? "assets/icons/pause.png" : "assets/icons/play.png";
-    $("listen-icon").src = listening ? "assets/icons/pause.png" : "assets/icons/play.png";
+    $("game-icon").src = playing ? "assets/kit/pictograms/pause.webp" : "assets/kit/pictograms/play.webp";
+    $("listen-icon").src = "assets/kit/pictograms/" + (listening ? "pause" : "play") + ".webp";
     $("game-toggle").disabled = loading || !playChart.notes.length;
     $("listen-toggle").disabled = loading || !chart.notes.length;
     $("listen-restart").disabled = loading || !listenRun;
@@ -1743,8 +1757,14 @@
         const stars = starsFor(result.accuracy ?? 0, result.coverage);
         write("results-title", run.changeTrial ? "Cambio completato" : instrumentTrial ? "Prova completata" :
           run.practice ? "Frase completata" : "Brano completato");
-        write("results-stars", starText(stars));
-        $("results-stars").setAttribute("aria-label", stars + " stelle su 3");
+        const resultStars = $("results-stars");
+        resultStars.setAttribute("aria-label", stars + " stelle su 3");
+        for (const [index, star] of [...resultStars.children].entries()) {
+          star.toggleAttribute("data-earned", index < stars);
+        }
+        const resultCover = $("results-cover");
+        resultCover.src = coverPath(run.item) ?? "assets/kit/locations/concerto.webp";
+        resultCover.hidden = false;
         write("results-summary", `${Math.floor(result.coverage)}% note riuscite · ${Math.floor(result.accuracy ?? 0)}% precisione`);
         write("results-points", scoreText(result.score));
         const previousCombo = run.practice ? 0 : recordCombo(records.get(run.record));
@@ -1756,7 +1776,9 @@
         };
         const improved = !run.practice && betterRecord(entry, records.get(run.record));
         const comparison = finishPerformance(run, entry, improved);
-        write("results-record", run.practice ? "" : saveRecord(run.record, entry));
+        const record = run.practice ? "" : saveRecord(run.record, entry);
+        write("results-record", record);
+        $("results-record").toggleAttribute("data-tokens", /\bgetton[ei]\b/u.test(record));
         showPhrases(run, comparison?.deltas);
       } else {
         write("listen-status", "Ascolto concluso.");
@@ -1910,8 +1932,9 @@
       const art = $(id);
       const current = id === "free-instrument" ? freeFamily : family;
       const look = equippedLooks[current];
-      if (art.getAttribute("src") !== look.src) art.src = look.src;
-      art.classList.toggle("instrument-with-scene", Boolean(look.scene));
+      const src = id === "results-instrument" ? lookIcon(look) : look.src;
+      if (art.getAttribute("src") !== src) art.src = src;
+      art.classList.toggle("instrument-with-scene", id !== "results-instrument" && Boolean(look.scene));
       if (id !== "results-instrument") art.alt = timbres[current].label + " · " + look.title;
     }
     for (const picker of document.querySelectorAll("[data-open-instruments]")) {
@@ -2609,19 +2632,29 @@
       const missed = last?.pads.includes(lane) && time - last.time < .36 && ["miss", "short"].includes(last.rating);
       const cue = Boolean(imminent?.pads.includes(lane));
       const guide = Boolean(guideNote?.pads.includes(lane));
+      const goldCue = Boolean(cue && run.gold?.has(imminent));
       const tint = thumbColors[Math.floor(lane / 3)];
+      const light = goldCue ? "#ffdc8d" : tint;
       const receiver = bounds.x + receiverOffsets[lane % 3] * Math.min(bounds.width * .205, 13.5);
       gamePads[lane].toggleAttribute("data-cued", cue);
       gamePads[lane].toggleAttribute("data-guide", guide);
+      gamePads[lane].toggleAttribute("data-gold-target", goldCue);
       const laneGlow = pen.createLinearGradient(0, 0, 0, height);
       laneGlow.addColorStop(0, tint + "04");
-      laneGlow.addColorStop(.85, tint + (flash ? "30" : cue ? "24" : "12"));
-      laneGlow.addColorStop(1, tint + (flash ? "71" : cue ? "52" : "1b"));
+      laneGlow.addColorStop(.85, light + (flash ? "30" : cue ? "24" : "12"));
+      laneGlow.addColorStop(1, light + (flash ? "71" : cue ? "52" : "1b"));
       pen.fillStyle = laneGlow;
       pen.fillRect(bounds.x - bounds.width / 2, 0, bounds.width, height);
-      const strip = Math.min(20, bounds.width * .27);
-      pen.fillStyle = tint + (cue || flash ? "ff" : "42");
-      rounded(pen, receiver - strip / 2, height - 3, strip, 3, 1.5);
+      pen.fillStyle = tint + "15";
+      pen.fillRect(bounds.x - bounds.width / 2, 0, 1, height);
+      pen.fillRect(bounds.x + bounds.width / 2 - 1, 0, 1, height);
+      const strip = bounds.width * .83;
+      pen.fillStyle = light + (cue || flash ? "e8" : "44");
+      rounded(pen, bounds.x - strip / 2, height - 3, strip, 3, 1.5);
+      pen.fill();
+      const receiverSize = Math.min(16, strip * .36);
+      pen.fillStyle = light + (cue || flash ? "ff" : "80");
+      rounded(pen, receiver - receiverSize / 2, height - 5, receiverSize, 3, 1.5);
       pen.fill();
       if (missed) {
         pen.strokeStyle = "#ffb5a7";
@@ -2699,7 +2732,7 @@
           pen.fill();
         }
         rounded(pen, x - brickWidth / 2, head - brickHeight, brickWidth, brickHeight, 5);
-        pen.fillStyle = note === guideNote ? "#c1e3ff" : tint;
+        pen.fillStyle = note === guideNote ? "#c1e3ff" : gold ? "#f8d482" : tint;
         pen.fill();
         pen.strokeStyle = gold ? "#ffe290" : "#fff4d4a0";
         if (gold) pen.lineWidth = 2.5;

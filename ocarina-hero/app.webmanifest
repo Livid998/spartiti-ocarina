@@ -3,13 +3,13 @@
   "name": "Ocarina Hero",
   "short_name": "Ocarina Hero",
   "lang": "it",
-  "start_url": "./?v=catalogo-dorato-17#brani",
+  "start_url": "./?v=arazzo-18#brani",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#182734",
-  "theme_color": "#182734",
+  "background_color": "#101b25",
+  "theme_color": "#101b25",
   "icons": [
-    { "src": "assets/icons/app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "assets/icons/app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+    { "src": "assets/kit/brand/launcher-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/kit/brand/launcher.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
   ]
 }

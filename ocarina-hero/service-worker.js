@@ -1,6 +1,6 @@
 "use strict";
 
-const release = "catalogo-dorato-17";
+const release = "arazzo-18";
 importScripts("guest-scores.js?v=" + release, "concert-scores.js?v=" + release, "instrument-looks.js?v=" + release);
 const root = new URL("./", self.location.href);
 const cachePrefix = "ocarina-hero-offline-";
@@ -16,6 +16,22 @@ const covers = [
   "primavera-korogu", "primavera-vivaldi", "rondo-all-hyruliana", "sangue-dei-gerudo", "sentiero-delle-stelle",
   "sonata-n5", "stellina", "vento-rovine",
 ];
+const kitImages = {
+  covers: [...covers, "corde-del-vento", ...OcarinaHeroConcert.songs.map(({ id }) => id)],
+  feedback: ["bene", "combo", "early", "gettone", "gold", "late", "lock", "medal", "milestone", "miss", "perfect", "star"],
+  instruments: Object.keys(OcarinaHeroLooks),
+  keys: ["left", "right"].flatMap((side) => ["gold", "idle", "press"].map((state) => side + "-" + state)),
+  locations: ["bosco", "concerto", "festa", "lago", "mondo", "notturno", "orchestra", "salotto"],
+  pictograms: [
+    "back", "battery", "book", "check", "chevron-left", "chevron-right", "close", "diamond", "diario", "external",
+    "game", "gear", "headphones", "import", "info", "landscape", "lock", "map", "minus", "notes", "pause", "play",
+    "plus", "portrait", "qr", "redo", "restart", "search", "share", "shop", "star", "trophy", "undo", "wifi",
+  ],
+  scene: ["bottega"],
+  studies: ["arpa-corte", "arpa-salice", "fisarmonica-cantastorie", "fisarmonica-festa", "fisarmonica-notturna", "tamburo-cornice"],
+  ui: ["tessuto"],
+  variants: Object.values(OcarinaHeroLooks).flatMap((options) => options.map(({ id }) => id)),
+};
 const recordingUrls = new Set(OcarinaHeroGuestScores.flatMap(({ recordings = [] }) =>
   recordings.map(({ src }) => new URL(src, root).href)));
 const assets = new Set([
@@ -23,6 +39,8 @@ const assets = new Set([
   "style.css?v=" + release,
   "music-workshop.css?v=" + release,
   "gold-phrases.css?v=" + release,
+  "arazzo.css?v=" + release,
+  "arazzo-gioco.css?v=" + release,
   "score-link.js?v=" + release,
   "score-qr.js?v=" + release,
   "game.js?v=" + release,
@@ -52,6 +70,12 @@ const assets = new Set([
   "assets/instrument-serif.woff2",
   "assets/shop/bottega.webp",
   "assets/shop/gettone.webp",
+  "assets/kit/alegreya-variable.ttf",
+  "assets/kit/bricolage-grotesque.woff2",
+  "assets/kit/brand/launcher.png",
+  "assets/kit/brand/launcher-180.png",
+  "assets/kit/brand/launcher-192.png",
+  ...Object.entries(kitImages).flatMap(([folder, names]) => names.map((name) => "assets/kit/" + folder + "/" + name + ".webp")),
   ...images.map((name) => "assets/icons/" + name + ".png"),
   ...covers.map((name) => "assets/covers/" + name + ".jpg"),
   ...OcarinaHeroConcert.songs.map(({ id }) => "assets/covers/" + id + ".webp"),
