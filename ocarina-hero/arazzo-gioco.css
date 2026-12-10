@@ -262,6 +262,7 @@ body[data-round="live"] .game-floor > .game-embroidery {
     linear-gradient(#101e22, #08181e 73%, #152c30);
   box-shadow: inset 0 0 0 3px #8e6e3d14;
 }
+#lane-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .game-screen .stage::before {
   inset: 3px 4px auto;
   height: 5px;
@@ -303,7 +304,7 @@ body[data-round="live"] #gioca {
   box-shadow: none;
   overflow: hidden;
   transform: none;
-  transition: box-shadow 110ms ease-out, border-color 110ms ease-out;
+  transition: none;
 }
 .game-screen .game-pads .pad:nth-child(n + 4) {
   --key-idle: url("assets/kit/keys/right-idle.webp");
@@ -317,7 +318,7 @@ body[data-round="live"] #gioca {
     radial-gradient(ellipse at 50% 25%, var(--key-glow), transparent 76%),
     var(--key-art) center / 100% 100% no-repeat;
   pointer-events: none;
-  transition: transform 110ms ease-out, filter 110ms ease-out;
+  transition: transform 110ms ease-out;
 }
 .game-screen .game-pads .pad::before {
   inset: 4px 4px 7px;
@@ -328,7 +329,9 @@ body[data-round="live"] #gioca {
 .game-screen .game-pads .pad::after {
   left: 2px;
   bottom: 3px;
-  max-width: calc(100% - 4px);
+  width: calc(100% - 4px);
+  transform: scaleX(var(--sustain, 0));
+  transform-origin: left center;
   z-index: 3;
 }
 .game-screen .game-pads .pad .pad-receiver { top: 23%; opacity: .92; z-index: 2; }
@@ -376,7 +379,7 @@ body[data-round="live"] #gioca {
 .game-screen .game-pads .pad kbd { z-index: 2; border-color: #e6cd9466; background: #111f25e0; color: #fff0cf; }
 
 body[data-round="result"] .game-screen { grid-template-rows: minmax(0, 1fr); }
-body[data-round="result"] .game-screen :is(.gamebar, .game-floor, .game-strip, #lanes) { display: none; }
+body[data-round="result"] .game-screen :is(.gamebar, .game-floor, .game-strip, #lanes, #lane-backdrop) { display: none; }
 body[data-round="result"] .game-screen .stage {
   border: 1px solid #bf985866;
   border-radius: 9px;

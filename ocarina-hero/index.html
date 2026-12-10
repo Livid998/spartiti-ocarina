@@ -5,44 +5,44 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Suona l’ocarina e segui le note a tempo.">
   <meta name="theme-color" content="#101b25">
-  <meta name="ocarina-build" content="21" data-version="verticale-21">
+  <meta name="ocarina-build" content="22" data-version="fluidita-22">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Ocarina Hero</title>
-  <link rel="manifest" href="app.webmanifest?v=verticale-21">
+  <link rel="manifest" href="app.webmanifest?v=fluidita-22">
   <link rel="apple-touch-icon" href="assets/kit/brand/launcher-180.png">
   <link rel="icon" href="assets/kit/brand/launcher-192.png">
-  <link rel="stylesheet" href="style.css?v=verticale-21">
-  <link rel="stylesheet" href="music-workshop.css?v=verticale-21">
-  <link rel="stylesheet" href="gold-phrases.css?v=verticale-21">
-  <link rel="stylesheet" href="arazzo.css?v=verticale-21">
-  <link rel="stylesheet" href="arazzo-bottega.css?v=verticale-21">
-  <link rel="stylesheet" href="arazzo-gioco.css?v=verticale-21">
-  <script src="../midi.js?v=verticale-21" defer></script>
-  <script src="base-scores.js?v=verticale-21" defer></script>
-  <script src="repertoire.js?v=verticale-21" defer></script>
-  <script src="guest-scores.js?v=verticale-21" defer></script>
-  <script src="concert-scores.js?v=verticale-21" defer></script>
-  <script src="music.js?v=verticale-21" defer></script>
-  <script src="ensemble-scores.js?v=verticale-21" defer></script>
-  <script src="ensemble-play.js?v=verticale-21" defer></script>
-  <script src="harmonic-scores.js?v=verticale-21" defer></script>
-  <script src="accompaniment.js?v=verticale-21" defer></script>
-  <script src="instrument.js?v=verticale-21" defer></script>
-  <script src="instrument-looks.js?v=verticale-21" defer></script>
-  <script src="editor.js?v=verticale-21" defer></script>
-  <script src="score-link.js?v=verticale-21" defer></script>
+  <link rel="stylesheet" href="style.css?v=fluidita-22">
+  <link rel="stylesheet" href="music-workshop.css?v=fluidita-22">
+  <link rel="stylesheet" href="gold-phrases.css?v=fluidita-22">
+  <link rel="stylesheet" href="arazzo.css?v=fluidita-22">
+  <link rel="stylesheet" href="arazzo-bottega.css?v=fluidita-22">
+  <link rel="stylesheet" href="arazzo-gioco.css?v=fluidita-22">
+  <script src="../midi.js?v=fluidita-22" defer></script>
+  <script src="base-scores.js?v=fluidita-22" defer></script>
+  <script src="repertoire.js?v=fluidita-22" defer></script>
+  <script src="guest-scores.js?v=fluidita-22" defer></script>
+  <script src="concert-scores.js?v=fluidita-22" defer></script>
+  <script src="music.js?v=fluidita-22" defer></script>
+  <script src="ensemble-scores.js?v=fluidita-22" defer></script>
+  <script src="ensemble-play.js?v=fluidita-22" defer></script>
+  <script src="harmonic-scores.js?v=fluidita-22" defer></script>
+  <script src="accompaniment.js?v=fluidita-22" defer></script>
+  <script src="instrument.js?v=fluidita-22" defer></script>
+  <script src="instrument-looks.js?v=fluidita-22" defer></script>
+  <script src="editor.js?v=fluidita-22" defer></script>
+  <script src="score-link.js?v=fluidita-22" defer></script>
   <script src="vendor/qrcode-generator.js?v=2.0.4" defer></script>
   <script src="vendor/jsQR.js?v=1.4.0" defer></script>
-  <script src="score-qr.js?v=verticale-21" defer></script>
-  <script src="performance-events.js?v=verticale-21" defer></script>
-  <script src="player-profile.js?v=verticale-21" defer></script>
-  <script src="profile-backup.js?v=verticale-21" defer></script>
-  <script src="profile-transfer.js?v=verticale-21" defer></script>
-  <script src="music-workshop.js?v=verticale-21" defer></script>
-  <script src="gold-phrases.js?v=verticale-21" defer></script>
-  <script src="bottega.js?v=verticale-21" defer></script>
-  <script src="game.js?v=verticale-21" defer></script>
+  <script src="score-qr.js?v=fluidita-22" defer></script>
+  <script src="performance-events.js?v=fluidita-22" defer></script>
+  <script src="player-profile.js?v=fluidita-22" defer></script>
+  <script src="profile-backup.js?v=fluidita-22" defer></script>
+  <script src="profile-transfer.js?v=fluidita-22" defer></script>
+  <script src="music-workshop.js?v=fluidita-22" defer></script>
+  <script src="gold-phrases.js?v=fluidita-22" defer></script>
+  <script src="bottega.js?v=fluidita-22" defer></script>
+  <script src="game.js?v=fluidita-22" defer></script>
 </head>
 <body data-screen="brani">
   <div class="app-shell">
@@ -692,6 +692,7 @@
           <span id="game-duration" class="small-time">0:00</span>
         </div>
         <div class="stage">
+          <canvas id="lane-backdrop" aria-hidden="true"></canvas>
           <canvas id="lanes" role="img" aria-label="Le note cadono verso i sei tasti"></canvas>
           <p id="guide-badge" class="guide-badge" aria-hidden="true" hidden></p>
           <p id="phrase-goal-cue" class="phrase-goal-cue" role="status" hidden></p>

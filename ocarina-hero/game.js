@@ -127,6 +127,9 @@
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const touchLandscape = window.matchMedia("(orientation: landscape) and (hover: none) and (pointer: coarse)");
   const gameField = makeSurface("lanes");
+  const gameBackdrop = makeSurface("lane-backdrop");
+  const noteFaces = new Map();
+  const noteLabels = Array.from({ length: 128 }, (_, pitch) => OcarinaMidi.noteName(pitch).replace(/-?\d+$/, ""));
   const listenField = makeSurface("listen-roll");
   const goldSteps = [...$("gold-steps").children];
   let screen;
@@ -150,6 +153,7 @@
   let suggestedPhrase;
   let calibration;
   let padBounds = [];
+  let laneAppearance = -1;
   let session;
   let preparingPassagePractice;
   let rotationPause;
@@ -160,6 +164,8 @@
   let importToken = 0;
   let frame = 0;
   let renderedJudgment;
+  let renderedScore;
+  let judgmentAnimation;
   const freePads = makePads("suona", freeLanes, $("free-pads"));
   const gamePads = makePads("gioca", gameKeys.map((key) => ({ key })), $("pads"));
   const publicSongs = new Set(presets.map(({ id }) => id));
@@ -1981,7 +1987,7 @@
     const [label = "", timing = ""] = active ? ratings[rating] ?? [] : [];
     const displayedRating = active ? rating : "";
     if (judgment.dataset.rating !== displayedRating) judgment.dataset.rating = displayedRating;
-    judgment.hidden = !label;
+    judgment.toggleAttribute("hidden", !label);
     write("judgment-label", label);
     write("judgment-timing", timing);
 
@@ -1992,8 +1998,8 @@
       const size = last.combo;
       if (size === 10 || size === 25 || (size > 0 && size % 50 === 0)) run.milestoneAt = time;
       if (!reducedMotion.matches) {
-        for (const animation of judgment.getAnimations()) animation.cancel();
-        judgment.animate([
+        judgmentAnimation?.cancel();
+        judgmentAnimation = judgment.animate([
           { transform: "translateY(2px) scale(.96)" },
           { transform: "translateY(0) scale(1.045)", offset: .36 },
           { transform: "translateY(0) scale(1)" },
@@ -2008,10 +2014,15 @@
     embroidery.toggleAttribute("data-accent",
       Boolean(accent && run.paused === null && time - accent.start < .15 && !reducedMotion.matches));
     const combo = $("combo-display");
-    combo.hidden = !run?.round.combo || preview || Boolean(count);
-    combo.toggleAttribute("data-milestone", !combo.hidden && time - run.milestoneAt < .7);
-    $("beat-display").dataset.count = String(count);
-    write("beat-display", count ? "● ".repeat(count) + "○ ".repeat(run.beatsIn - count) : "");
+    const hideCombo = !run?.round.combo || preview || Boolean(count);
+    combo.toggleAttribute("hidden", hideCombo);
+    combo.toggleAttribute("data-milestone", !hideCombo && time - run.milestoneAt < .7);
+    const beatDisplay = $("beat-display");
+    const renderedCount = String(count);
+    if (beatDisplay.dataset.count !== renderedCount) {
+      beatDisplay.dataset.count = renderedCount;
+      write("beat-display", count ? "● ".repeat(count) + "○ ".repeat(run.beatsIn - count) : "");
+    }
   }
 
   function render() {
@@ -2031,7 +2042,11 @@
       renderInstrumentCue(run, time);
       renderPhraseGoal(run, time, renderGold(run, time));
       updateProgress("game", time, duration);
-      write("score", (round?.score ?? 0).toLocaleString("it-IT"));
+      const score = round?.score ?? 0;
+      if (renderedScore !== score) {
+        renderedScore = score;
+        write("score", score.toLocaleString("it-IT"));
+      }
       write("combo", "×" + (round?.combo ?? 0));
       write("accuracy", round?.accuracy != null ? `${Math.round(round.accuracy)}%` : "—");
       const last = run?.round.last;
@@ -2041,7 +2056,7 @@
       const count = prelude ? (run.beatsIn + 1 - Math.ceil(-time / run.beat)) : 0;
       renderStrikeFeedback(run, time, last, rating, preview, count);
       const repeat = run?.previousCoverage != null && time < 0;
-      $("guide-badge").hidden = !preview && !repeat && !run?.interlude;
+      $("guide-badge").toggleAttribute("hidden", !preview && !repeat && !run?.interlude);
       write("guide-badge", preview ? "Ascolta la frase" : repeat ? run.previousCoverage + "% note riuscite · Ripeti" : run?.interlude ?? "");
       const held = run ? [...run.round.held] : [];
       const pending = run ? [...run.round.pending.keys()] : [];
@@ -2054,7 +2069,8 @@
         pad.toggleAttribute("data-release-ready", Boolean(hold && calibrated >= run.round.releaseAt(hold)));
         if (hold) {
           const progress = Math.max(0, Math.min(1, (hold.end - calibrated) / (hold.end - hold.start)));
-          pad.style.setProperty("--sustain", progress * 100 + "%");
+          const value = String(Math.round(progress * 100) / 100);
+          if (pad.style.getPropertyValue("--sustain") !== value) pad.style.setProperty("--sustain", value);
         } else if (pad.style.getPropertyValue("--sustain")) {
           pad.style.removeProperty("--sustain");
         }
@@ -2253,15 +2269,17 @@
       pads.setAttribute("aria-label", current === "fisarmonica" ? "Fisarmonica · bassi a sinistra, melodia a destra"
         : current === "arpa" ? "Arpa · sei corde" : "Ocarina · sei tasti, tre per pollice");
     }
-    cue.hidden = !sections.length || Boolean(result) || !run && !instrumentTrial && !ensemblePreview;
-    if (cue.hidden) return;
+    const hideCue = !sections.length || Boolean(result) || !run && !instrumentTrial && !ensemblePreview;
+    cue.toggleAttribute("hidden", hideCue);
+    if (hideCue) return;
     const upcoming = run && !preview ? sections[index + 1] : null;
     const remaining = upcoming ? Math.ceil((upcoming.start - position) / run.beat) : 0;
     const shifting = remaining === 1 || remaining === 2;
     const family = shifting ? upcoming.family : current;
     const look = equippedLooks[family];
-    cue.dataset.phase = shifting ? "next" : "now";
-    cue.dataset.family = family;
+    const phase = shifting ? "next" : "now";
+    if (cue.dataset.phase !== phase) cue.dataset.phase = phase;
+    if (cue.dataset.family !== family) cue.dataset.family = family;
     const art = $("game-instrument-cue-art");
     const icon = familyIcon(family);
     if (art.getAttribute("src") !== icon) art.src = icon;
@@ -2274,14 +2292,14 @@
     const hud = $("gold-hud");
     const progress = run?.gold?.state(time);
     const phase = progress?.won ? "won" : progress?.failed ? "missed" : progress ? "playing" : "idle";
-    hud.hidden = !run?.gold;
+    hud.toggleAttribute("hidden", !run?.gold);
     if (hud.dataset.phase !== phase) hud.dataset.phase = phase;
     const label = progress ? progress.won ? "Frase dorata · +" + scoreText(progress.bonus)
       : "Frase dorata · " + progress.hits + " / " + progress.total : "";
     if ($("gold-progress").textContent !== label) {
       write("gold-progress", label);
       for (const [index, step] of goldSteps.entries()) {
-        step.hidden = !progress || index >= progress.total;
+        step.toggleAttribute("hidden", !progress || index >= progress.total);
         step.classList.toggle("is-lit", index < progress?.hits);
       }
     }
@@ -2293,7 +2311,7 @@
     const cue = $("phrase-goal-cue");
     const position = run ? (time - run.round.offset) * run.speed + run.from : 0;
     const seeing = goal && !showingGold && !isPreview(run, time) && position >= Math.max(0, goal.start - .55) && position < goal.end;
-    cue.hidden = !seeing;
+    cue.toggleAttribute("hidden", !seeing);
     if (seeing) write("phrase-goal-cue", goal.title);
   }
 
@@ -2521,7 +2539,11 @@
     const at = Math.min(duration, Math.max(0, time));
     write(id + "-elapsed", formatTime(at));
     write(id + "-duration", formatTime(duration));
-    $(id + "-progress").value = duration ? at / duration : 0;
+    const bar = $(id + "-progress");
+    const value = duration ? at / duration : 0;
+    if (bar.value !== value && (value === 0 || value === 1 || Math.abs(bar.value - value) >= 1 / 480)) {
+      bar.value = value;
+    }
   }
 
   function makePads(mode, lanes, element) {
@@ -2738,10 +2760,7 @@
       const round = session.round;
       const resumed = round.suspended.size > 0;
       const note = round.press(lane, time);
-      if (!note) {
-        render();
-        return;
-      }
+      if (!note) return;
       if (!resumed && round.last?.note === note) session.timing.push(round.last.offset);
       const delay = note.start - time;
       const snap = delay > 0 && delay < .045 ? delay : 0;
@@ -2751,7 +2770,6 @@
         ...(note.pulse ? { channel: "accordion-bass", volume: .82 } : {}) });
       if (note.hold) session.voices.set(note, release);
       if (touch) navigator.vibrate?.(round.last?.rating === "perfect" ? 15 : 9);
-      render();
       return note;
     } else if (mode === "suona") {
       const token = runToken;
@@ -2784,20 +2802,22 @@
 
   function makeSurface(id) {
     const canvas = $(id);
-    return { canvas, pen: canvas.getContext("2d"), width: 0, height: 0 };
+    return { canvas, pen: canvas.getContext("2d"), width: 0, height: 0, ratio: 0 };
   }
 
   function resize(surface) {
     const { canvas, pen } = surface;
     const { width, height } = canvas.getBoundingClientRect();
     if (!width || !height) return;
-    if (width === surface.width && height === surface.height) return;
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    if (width === surface.width && height === surface.height && ratio === surface.ratio) return;
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
     surface.width = width;
     surface.height = height;
+    surface.ratio = ratio;
     pen.setTransform(ratio, 0, 0, ratio, 0, 0);
+    return true;
   }
 
   function firstAfter(notes, time, field) {
@@ -2831,6 +2851,43 @@
     pen.lineTo(x, bottom - cut);
     pen.lineTo(x, y + cut);
     pen.closePath();
+  }
+
+  function noteFace(width, height, tint, gold, guide) {
+    const ratio = gameField.ratio;
+    const w = Math.round(width * 4) / 4;
+    const h = Math.round(height * 4) / 4;
+    const key = [ratio, w, h, tint, gold, guide].join(",");
+    const cached = noteFaces.get(key);
+    if (cached) return cached;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round((w + 4) * ratio);
+    canvas.height = Math.round((h + 4) * ratio);
+    const pen = canvas.getContext("2d");
+    pen.setTransform(canvas.width / (w + 4), 0, 0, canvas.height / (h + 4), 0, 0);
+    const face = pen.createLinearGradient(0, 2, 0, h + 2);
+    face.addColorStop(0, gold ? "#fff2bc" : "#f8eaca");
+    face.addColorStop(.38, gold ? "#ffd473" : tint);
+    face.addColorStop(.83, gold ? "#f3b84e" : tint);
+    face.addColorStop(1, gold ? "#b36b25" : "#877b68");
+    if (gold) noteSeal(pen, 2, 2, w, h);
+    else rounded(pen, 2, 2, w, h, 5);
+    pen.fillStyle = face;
+    pen.fill();
+    pen.strokeStyle = guide ? "#ebf9ff" : gold ? "#fff0a5" : "#ffffe6b0";
+    pen.lineWidth = gold ? 1.65 : 1;
+    pen.stroke();
+    if (gold && h >= 12) {
+      pen.lineWidth = 1;
+      pen.strokeStyle = "#8c5228b0";
+      noteSeal(pen, 4.5, 4.5, w - 5, h - 5);
+      pen.stroke();
+    }
+
+    if (noteFaces.size >= 192) noteFaces.delete(noteFaces.keys().next().value);
+    noteFaces.set(key, canvas);
+    return canvas;
   }
 
   function drawListening(time, pitch) {
@@ -2900,16 +2957,79 @@
 
   function resizeGame() {
     resize(gameField);
+    const changed = resize(gameBackdrop);
     const field = gameField.canvas.getBoundingClientRect();
-    padBounds = gamePads.map((pad) => {
+    const nextBounds = gamePads.map((pad) => {
       const button = pad.getBoundingClientRect();
       return { x: button.left - field.left + button.width / 2, width: button.width };
     });
+    if (changed || nextBounds.some(({ x, width }, lane) => x !== padBounds[lane]?.x || width !== padBounds[lane]?.width)) {
+      laneAppearance = -1;
+    }
+    padBounds = nextBounds;
+  }
+
+  function drawRunway(run, time, imminent, guideNote) {
+    const last = run?.round.last;
+    const age = last ? time - last.time : Infinity;
+    const hit = age < .23 && (last.rating === "perfect" || last.rating === "good");
+    const failed = age < .36 && (last.rating === "miss" || last.rating === "short");
+    const golden = imminent && run?.gold?.has(imminent);
+    let appearance = 0;
+    for (const [lane, pad] of gamePads.entries()) {
+      const affected = last?.pads.includes(lane);
+      const cue = Boolean(imminent?.pads.includes(lane));
+      const goldCue = cue && Boolean(golden);
+      pad.toggleAttribute("data-cued", cue);
+      pad.toggleAttribute("data-guide", Boolean(guideNote?.pads.includes(lane)));
+      pad.toggleAttribute("data-gold-target", goldCue);
+      const laneState = (affected && hit ? 1 : 0) | (affected && failed ? 2 : 0) | (cue ? 4 : 0) | (goldCue ? 8 : 0);
+      appearance |= laneState << (lane * 4);
+    }
+    if (laneAppearance === appearance) return;
+    laneAppearance = appearance;
+    const { pen, width, height } = gameBackdrop;
+    pen.clearRect(0, 0, width, height);
+    for (const [lane, bounds] of padBounds.entries()) {
+      const state = appearance >> (lane * 4);
+      const flash = state & 1;
+      const missed = state & 2;
+      const cue = state & 4;
+      const goldCue = state & 8;
+      const tint = thumbColors[Math.floor(lane / 3)];
+      const light = goldCue ? "#ffdc8d" : tint;
+      const receiver = bounds.x + receiverOffsets[lane % 3] * Math.min(bounds.width * .205, 13.5);
+      const laneGlow = pen.createLinearGradient(0, 0, 0, height);
+      laneGlow.addColorStop(0, tint + "04");
+      laneGlow.addColorStop(.85, light + (flash ? "30" : cue ? "24" : "12"));
+      laneGlow.addColorStop(1, light + (flash ? "71" : cue ? "52" : "1b"));
+      const left = bounds.x - bounds.width / 2;
+      pen.fillStyle = laneGlow;
+      pen.fillRect(left, 0, bounds.width, height);
+      pen.fillStyle = tint + "15";
+      pen.fillRect(left, 0, 1, height);
+      pen.fillRect(left + bounds.width - 1, 0, 1, height);
+      const strip = bounds.width * .83;
+      pen.fillStyle = light + (cue || flash ? "e8" : "44");
+      rounded(pen, bounds.x - strip / 2, height - 3, strip, 3, 1.5);
+      pen.fill();
+      const receiverSize = Math.min(16, strip * .36);
+      pen.fillStyle = light + (cue || flash ? "ff" : "80");
+      rounded(pen, receiver - receiverSize / 2, height - 5, receiverSize, 3, 1.5);
+      pen.fill();
+      if (missed) {
+        pen.strokeStyle = "#ffb5a7";
+        pen.setLineDash([3, 3]);
+        rounded(pen, bounds.x - bounds.width * .35, height - 14, bounds.width * .7, 11, 3);
+        pen.stroke();
+        pen.setLineDash([]);
+      }
+    }
   }
 
   function drawGame(time) {
     const { pen, width, height } = gameField;
-    if (!width || !height || !padBounds.length) return;
+    if (!width || !height || !padBounds[0]?.width) return;
     const run = session?.mode === "gioca" ? session : null;
     const notes = run?.round.notes ?? playChart.targets;
     const preview = run && isPreview(run, time);
@@ -2933,44 +3053,7 @@
         distance = gap;
       }
     }
-    for (const [lane, bounds] of padBounds.entries()) {
-      const last = run?.round.last;
-      const flash = last?.pads.includes(lane) && time - last.time < .23 && ["perfect", "good"].includes(last.rating);
-      const missed = last?.pads.includes(lane) && time - last.time < .36 && ["miss", "short"].includes(last.rating);
-      const cue = Boolean(imminent?.pads.includes(lane));
-      const guide = Boolean(guideNote?.pads.includes(lane));
-      const goldCue = Boolean(cue && run.gold?.has(imminent));
-      const tint = thumbColors[Math.floor(lane / 3)];
-      const light = goldCue ? "#ffdc8d" : tint;
-      const receiver = bounds.x + receiverOffsets[lane % 3] * Math.min(bounds.width * .205, 13.5);
-      gamePads[lane].toggleAttribute("data-cued", cue);
-      gamePads[lane].toggleAttribute("data-guide", guide);
-      gamePads[lane].toggleAttribute("data-gold-target", goldCue);
-      const laneGlow = pen.createLinearGradient(0, 0, 0, height);
-      laneGlow.addColorStop(0, tint + "04");
-      laneGlow.addColorStop(.85, light + (flash ? "30" : cue ? "24" : "12"));
-      laneGlow.addColorStop(1, light + (flash ? "71" : cue ? "52" : "1b"));
-      pen.fillStyle = laneGlow;
-      pen.fillRect(bounds.x - bounds.width / 2, 0, bounds.width, height);
-      pen.fillStyle = tint + "15";
-      pen.fillRect(bounds.x - bounds.width / 2, 0, 1, height);
-      pen.fillRect(bounds.x + bounds.width / 2 - 1, 0, 1, height);
-      const strip = bounds.width * .83;
-      pen.fillStyle = light + (cue || flash ? "e8" : "44");
-      rounded(pen, bounds.x - strip / 2, height - 3, strip, 3, 1.5);
-      pen.fill();
-      const receiverSize = Math.min(16, strip * .36);
-      pen.fillStyle = light + (cue || flash ? "ff" : "80");
-      rounded(pen, receiver - receiverSize / 2, height - 5, receiverSize, 3, 1.5);
-      pen.fill();
-      if (missed) {
-        pen.strokeStyle = "#ffb5a7";
-        pen.setLineDash([3, 3]);
-        rounded(pen, bounds.x - bounds.width * .35, height - 14, bounds.width * .7, 11, 3);
-        pen.stroke();
-        pen.setLineDash([]);
-      }
-    }
+    drawRunway(run, time, imminent, guideNote);
 
     const labels = [];
     const first = firstAfter(notes, preview ? position : position - .28, "end");
@@ -3011,7 +3094,7 @@
       const chip = pair || brickHeight < (gold ? 21 : 16);
       const labelX = note.pads.reduce((sum, lane) => sum + padBounds[lane].x, 0) / note.pads.length;
       const labelY = Math.max(8, Math.min(height - 8, center + (!chip && brickHeight >= 21 ? 3 : 0)));
-      const name = OcarinaMidi.noteName(note.pitch).replace(/-?\d+$/, "");
+      const name = noteLabels[note.pitch];
       const labelWidth = Math.min(brickWidth, name.length * 6.7 + 7);
       const fits = head >= 10 && head <= height + 2 && !labels.some((label) =>
         Math.abs(label.x - labelX) < (label.width + labelWidth) / 2 + 2 && Math.abs(label.y - labelY) < 14);
@@ -3048,26 +3131,10 @@
             pen.fillRect(x - 1, tail + 2, 2, Math.max(0, center - tail - 1));
           }
         }
-        const face = pen.createLinearGradient(0, top, 0, head);
-        face.addColorStop(0, gold ? "#fff2bc" : "#f8eaca");
-        face.addColorStop(.38, gold ? "#ffd473" : tint);
-        face.addColorStop(.83, gold ? "#f3b84e" : tint);
-        face.addColorStop(1, gold ? "#b36b25" : "#877b68");
-        if (gold) noteSeal(pen, left, top, brickWidth, brickHeight);
-        else rounded(pen, left, top, brickWidth, brickHeight, 5);
-        pen.fillStyle = face;
-        pen.fill();
-        pen.strokeStyle = guide ? "#ebf9ff" : gold ? "#fff0a5" : "#ffffe6b0";
-        pen.lineWidth = gold ? 1.65 : 1;
-        pen.stroke();
-        pen.lineWidth = 1;
+        const face = noteFace(brickWidth, brickHeight, tint, gold, guide);
+        pen.drawImage(face, left - 2, top - 2, brickWidth + 4, brickHeight + 4);
         const labelOnBrick = fits && !chip;
         if (gold) {
-          if (brickHeight >= 12) {
-            pen.strokeStyle = "#8c5228b0";
-            noteSeal(pen, left + 2.5, top + 2.5, brickWidth - 5, brickHeight - 5);
-            pen.stroke();
-          }
           const diamondY = labelOnBrick ? top + 5.5 : center;
           const diamond = Math.min(labelOnBrick ? 2.8 : 5, brickHeight * .3);
           pen.beginPath();
@@ -3555,7 +3622,7 @@
   const resizeObserver = new ResizeObserver(() => {
     resizeGame();
     resize(listenField);
-    render();
+    if (session?.mode !== "gioca" || session.paused !== null) render();
   });
   resizeObserver.observe(gameField.canvas);
   resizeObserver.observe($("pads"));

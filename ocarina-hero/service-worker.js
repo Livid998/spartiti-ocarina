@@ -1,6 +1,6 @@
 "use strict";
 
-const release = "verticale-21";
+const release = "fluidita-22";
 importScripts("guest-scores.js?v=" + release, "concert-scores.js?v=" + release, "instrument-looks.js?v=" + release);
 const root = new URL("./", self.location.href);
 const cachePrefix = "ocarina-hero-offline-";
