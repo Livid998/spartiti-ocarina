@@ -52,6 +52,7 @@ const OcarinaMidi = (() => {
 
     const parts = [];
     const tempoChanges = [];
+    let meter;
     for (let track = 1; track <= trackCount;) {
       const type = readText(4);
       const length = number(4);
@@ -85,6 +86,13 @@ const OcarinaMidi = (() => {
           } else if (meta === 0x51 && size === 3) {
             const microseconds = number(2) * 256 + number(1);
             if (microseconds) tempoChanges.push({ tick, microseconds });
+          } else if (meta === 0x58 && size === 4 && tick === 0 && !meter) {
+            const numerator = number(1);
+            const denominatorPower = number(1);
+            position += 2;
+            if (numerator > 0 && numerator <= 32 && denominatorPower <= 5) {
+              meter = [numerator, 2 ** denominatorPower];
+            }
           } else {
             position += size;
           }
@@ -135,7 +143,7 @@ const OcarinaMidi = (() => {
     }
 
     if (!parts.length) throw new Error("Il MIDI non contiene tracce melodiche riconoscibili.");
-    return { ticksPerBeat, parts, tempoChanges };
+    return { ticksPerBeat, parts, tempoChanges, ...(meter ? { meter } : {}) };
   }
 
   function melodyIntervals(notes) {

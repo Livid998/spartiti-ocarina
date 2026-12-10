@@ -1,6 +1,6 @@
 "use strict";
 
-const OcarinaHeroAccompaniment = (({ tempoTimeline }, ensembleScores) => {
+const OcarinaHeroAccompaniment = (({ tempoTimeline }, ensembleScores, concertScores) => {
   // Riduzioni delle parti di accompagnamento delle edizioni Mutopia
   // di pubblico dominio (108, 931 e 528). Ogni riga indica l'attacco
   // e la durata in tick, seguiti dalle altezze MIDI da pizzicare.
@@ -316,7 +316,8 @@ const OcarinaHeroAccompaniment = (({ tempoTimeline }, ensembleScores) => {
         duration <= 0 || !Number.isFinite(duration) || !Number.isFinite(speed) || speed <= 0) return [];
     const { secondsAt, tickAt } = tempoTimeline(ticksPerBeat, tempoChanges);
     const until = from + duration;
-    const ensemble = ensembleScores[songId + ":" + trackIndex];
+    const trackKey = songId + ":" + trackIndex;
+    const ensemble = ensembleScores[trackKey] ?? concertScores.backing[trackKey];
     if (ensemble) return makeEnsemble(ensemble, { from, until, speed, secondsAt });
     if (songId === "rondo-all-hyruliana" && trackIndex === 0) {
       return makeEnsemble(rondoArrangement(ticksPerBeat), { from, until, speed, secondsAt, dynamic: true });
@@ -378,6 +379,7 @@ const OcarinaHeroAccompaniment = (({ tempoTimeline }, ensembleScores) => {
 
   return { makeBacking };
 })(typeof module === "object" ? require("./music.js") : OcarinaHeroMusic,
-  typeof module === "object" ? require("./ensemble-scores.js") : OcarinaHeroEnsembleScores);
+  typeof module === "object" ? require("./ensemble-scores.js") : OcarinaHeroEnsembleScores,
+  typeof module === "object" ? require("./concert-scores.js") : OcarinaHeroConcert);
 
 if (typeof module === "object") module.exports = OcarinaHeroAccompaniment;

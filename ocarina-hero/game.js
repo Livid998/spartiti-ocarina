@@ -3,7 +3,7 @@
 (() => {
   const { makeChart, monophonicTrack, arrangeTrack, makeKeyboard, makePlayChart, practicePhrase, phraseWindows,
     gameKeys, gameModes, gradeLabels, evaluateDifficulty, starsFor, validScore, builtInSongs,
-    RhythmRound, formatTime } = OcarinaHeroMusic;
+    RhythmRound, formatTime, tempoTimeline } = OcarinaHeroMusic;
   const instrument = OcarinaHeroInstrument;
   const { makeBacking } = OcarinaHeroAccompaniment;
   const $ = (id) => document.getElementById(id);
@@ -21,6 +21,7 @@
   const reducedChartRecordsKey = "ocarinaHero.records.v2";
   const recordsKey = "ocarinaHero.records.v3";
   const audioKey = "ocarinaHero.audio.v1";
+  const looksKey = "ocarinaHero.looks.v1";
   const scrollRateKey = "ocarinaHero.scrollRate.v1";
   const scrollRates = [0.8, 1, 1.25, 1.5];
   const harpPieceId = "corde-del-vento";
@@ -37,20 +38,45 @@
   const libraryCategories = [
     ["tradizionali", "Tradizionali"],
     ["classica", "Classica"],
+    ["contemporanea", "Contemporanea"],
+    ["ragtime", "Ragtime"],
     ["originali", "Originali"],
     ["personali", "I miei spartiti"],
   ];
+  const spotlightIds = ["a-kind-of-hope", "rondo-all-hyruliana", "the-entertainer", "scarborough-fair", "gymnopedie-1"];
+  const concertSongs = OcarinaHeroConcert.songs;
   const gradeOrder = { tranquillo: 0, medio: 1, impegnativo: 2 };
   const titleOrder = new Intl.Collator("it", { sensitivity: "base", numeric: true });
+  const courseStartKey = "ocarinaHero.courseStart.v1";
+  const requiredCourseSongs = 3;
   const courseStages = [
-    { title: "Primi passi", threshold: 0, targets: [
-      ["martino", "facile"], ["inno", "facile"], ["lanterna-lago", "facile"],
+    { title: "Bosco", skill: "Segui il battito", color: "#315548", targets: [
+      ["martino", "facile"], ["greensleeves", "facile"], ["scarborough-fair", "facile"],
+      ["londonderry-air", "facile"], ["lanterna-lago", "facile"],
     ] },
-    { title: "Cambi di ritmo", threshold: 5, targets: [
-      ["sentiero-delle-stelle", "facile"], ["minuetto-sol", "normale"], ["pioggia", "normale"],
+    { title: "Lago", skill: "Accompagna le note lunghe", color: "#2b5568", targets: [
+      ["gymnopedie-1", "facile"], ["air-bach", "facile"], ["a-kind-of-hope", "facile"],
+      ["pavane-faure", "facile"], ["mattino", "facile"],
     ] },
-    { title: "Concerto", threshold: 12, targets: [
-      ["primavera-vivaldi", "facile"], ["rondo-all-hyruliana", "normale"], ["danza-dei-korogu", "normale"],
+    { title: "Festa di paese", skill: "Segui gli accenti della danza", color: "#8a4731", targets: [
+      ["girotondo", "normale"], ["funiculi-funicula", "facile"], ["sicilienne-faure", "facile"],
+      ["sentiero-del-mare", "normale"], ["danza-dei-korogu", "facile"],
+    ] },
+    { title: "Salotto", skill: "Alterna i pollici", color: "#674153", warmup: "corde-del-vento", targets: [
+      ["ponte-rame", "normale"], ["minuetto-sol", "normale"], ["the-entertainer", "facile"],
+      ["solace-joplin", "facile"], ["maple-leaf-rag", "facile"],
+    ] },
+    { title: "Notturno", skill: "Dai respiro alle frasi", color: "#3d4266", targets: [
+      ["first-light", "facile"], ["valzer-di-vetro", "normale"], ["sentiero-delle-stelle", "normale"],
+      ["clair-de-lune", "facile"], ["arabesque-debussy", "facile"],
+    ] },
+    { title: "Orchestra", skill: "Tieni il tempo con l’ensemble", color: "#766044", targets: [
+      ["inno", "normale"], ["per-elisa", "facile"], ["primavera-vivaldi", "facile"],
+      ["estate-gerudo", "normale"], ["primavera-korogu", "normale"],
+    ] },
+    { title: "Concerto", skill: "Metti insieme i gesti imparati", color: "#6d343d", targets: [
+      ["la-follia", "facile"], ["rondo-all-hyruliana", "normale"], ["sangue-dei-gerudo", "normale"],
+      ["marcia-turca", "normale"], ["sonata-n5", "facile", "2"],
     ] },
   ];
   const ratings = {
@@ -59,12 +85,16 @@
     short: ["Rilascio", "Troppo presto"], miss: ["Mancata"], extra: ["Fuori tempo"],
   };
   const freeLanes = makeKeyboard([60, 62, 64, 65, 67, 69, 71, 72]);
-  const presets = [...builtInSongs(), ...OcarinaHeroGuestScores];
+  const presets = [...builtInSongs(), ...OcarinaHeroGuestScores, ...concertSongs];
   let storedSongs = readLibrary() ?? [];
   let records = readRecords();
+  const courseStart = readCourseStart(records);
+  let selectedCourseStage;
   let legacyRecords = readRecords(legacyRecordsKey);
   let reducedChartRecords = readRecords(reducedChartRecordsKey);
   const audio = readAudio();
+  const looks = readLooks();
+  let galleryFamily = audio.timbre;
   let scrollRate = readScrollRate();
   const manuallySetSpeed = new Map();
   const sessionSongs = new Map();
@@ -96,7 +126,13 @@
   let renderedJudgment;
   const freePads = makePads("suona", freeLanes, $("free-pads"));
   const gamePads = makePads("gioca", gameKeys.map((key) => ({ key })), $("pads"));
-  const editor = OcarinaHeroEditor({ onSave: saveEditorScore, onPreview: previewEditorNote });
+  let editorTrial;
+  const editor = OcarinaHeroEditor({
+    onSave: saveEditorScore, onTry: tryEditorScore, onPlay: prepareEditorAudio,
+    onPreview: (pitch, when, duration) => playLead(pitch, when, duration, { channel: "editor" }),
+    onStop: () => { if (screen === "editor") instrument.stop(); },
+    now: () => instrument.time,
+  });
 
   function write(id, text) {
     const node = $(id);
@@ -134,6 +170,15 @@
       if (scrollRates.includes(saved)) return saved;
     } catch {}
     return 1;
+  }
+
+  function readLooks() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(looksKey) ?? "{}");
+      return { ocarina: saved?.ocarina, arpa: saved?.arpa };
+    } catch {
+      return {};
+    }
   }
 
   function playLead(pitch, when, duration, options) {
@@ -218,7 +263,7 @@
         updated = true;
       }
     }
-    const before = courseStars(current);
+    const before = courseProgress(current);
     const previous = current.get(key);
     const improved = betterRecord(entry, previous);
     const merged = mergeRecord(entry, previous);
@@ -237,47 +282,91 @@
         saved = false;
       }
     }
-    const after = courseStars(current);
-    const gained = after - before;
-    const opened = courseStages.filter(({ threshold }) => before < threshold && threshold <= after);
+    const after = courseProgress(current);
+    const gained = after.stars - before.stars;
+    const opened = after.stages.filter(({ unlocked }, index) => unlocked && !before.stages[index].unlocked);
+    const rewardsBefore = courseRewards(before);
+    const rewardsAfter = courseRewards(after);
     const summary = saved ? improved ? "Nuovo record" : "Record personale · " + scoreText(merged.score)
       : "Record disponibile per questa sessione";
     return [
       summary,
       gained > 0 ? "+" + courseStarText(gained) + " nel Percorso" : "",
-      ...opened.map(({ title }) => "Nuova tappa " + title),
+      ...opened.map(({ stage }) => "Nuova scena " + stage.title),
+      ...[["meridiana", "Meridiana"], ["arpa-luna", "Arpa di luna"]]
+        .filter(([id]) => rewardsAfter.has(id) && !rewardsBefore.has(id))
+        .map(([, label]) => "Nuova veste " + label),
     ].filter(Boolean).join(" · ");
   }
 
-  function courseStars(source) {
-    const levels = Object.keys(gameModes);
-    let total = 0;
-    for (const item of presets) {
-      const choices = item.parts.map((_, index) => String(index));
-      if (choices.length > 1 && !item.movements) choices.push("arrangement");
-      let best = 0;
-      for (const choice of choices) {
-        for (const level of levels) {
-          best = Math.max(best, source.get(recordKey(item, choice, level))?.stars ?? 0);
-        }
+  function bestCourseStars(source, item, movement) {
+    const choices = movement === undefined ? item.parts.map((_, index) => String(index)) : [movement];
+    if (choices.length > 1 && !item.movements) choices.push("arrangement");
+    let best = 0;
+    for (const choice of choices) {
+      for (const level of Object.keys(gameModes)) {
+        best = Math.max(best, source.get(recordKey(item, choice, level))?.stars ?? 0);
       }
-      total += best;
     }
-    return total;
+    return best;
+  }
+
+  function readCourseStart(source) {
+    try {
+      const saved = localStorage.getItem(courseStartKey);
+      if (saved === "0" || saved === "1" || saved === "2") return Number(saved);
+    } catch {}
+
+    // The former three scenes opened at 0, 5 and 12 stars.
+    const oldSongs = [...builtInSongs(), ...OcarinaHeroGuestScores];
+    const stars = oldSongs.reduce((total, item) => total + bestCourseStars(source, item), 0);
+    const start = stars >= 12 ? 2 : stars >= 5 ? 1 : 0;
+    try {
+      localStorage.setItem(courseStartKey, String(start));
+    } catch {}
+    return start;
+  }
+
+  function courseProgress(source = records) {
+    const byId = new Map(presets.map((item) => [item.id, item]));
+    let previousCleared = false;
+    let bestCounts = 0;
+    const stages = courseStages.map((stage, index) => {
+      const unlocked = index <= courseStart || previousCleared;
+      const entries = stage.targets.flatMap(([id, level, movement = "0"]) => {
+        const item = byId.get(id);
+        if (!item?.parts[Number(movement)]) return [];
+        return [{ item, level, movement, stars: bestCourseStars(source, item, movement) }];
+      });
+      const wins = entries.filter(({ stars }) => stars > 0).length;
+      const complete = wins >= requiredCourseSongs;
+      previousCleared = unlocked && complete;
+      bestCounts += entries.filter(({ stars }) => stars === 3).length;
+      return { stage, entries, unlocked, complete, wins };
+    });
+    const stars = presets.reduce((total, item) => total + bestCourseStars(source, item), 0);
+    return { stages, stars, bestCounts };
+  }
+
+  function courseRewards(progress = courseProgress()) {
+    const rewards = new Set(["foglia"]);
+    if (courseStart >= 1 || progress.stages[0].complete) rewards.add("meridiana");
+    if (progress.bestCounts >= 3) rewards.add("arpa-luna");
+    return rewards;
   }
 
   function courseStarText(count) {
     return count + (count === 1 ? " stella" : " stelle");
   }
 
-  function prepareCourseGame(item, level, format) {
+  function prepareCourseGame(item, movement, level, format) {
     $("game-mode").value = level;
     $("game-format").value = format;
-    selectedTracks.set(item.id, "0");
+    selectedTracks.set(item.id, movement);
     if (song !== item) {
       selectSong(item);
-    } else if ($("track").value !== "0") {
-      $("track").value = "0";
+    } else if ($("track").value !== movement) {
+      $("track").value = movement;
       chooseTrack();
     } else {
       configureGame();
@@ -285,70 +374,114 @@
     location.hash = "gioca";
   }
 
+  function courseSongRow({ item, level, movement, stars }, unlocked) {
+    const row = document.createElement("li");
+    const artwork = document.createElement("span");
+    artwork.className = "course-song-art";
+    const cover = document.createElement("img");
+    cover.src = coverPath(item) ?? "assets/icons/note.png";
+    cover.alt = "";
+    cover.width = cover.height = 44;
+    cover.draggable = false;
+    artwork.append(cover);
+    const details = document.createElement("div");
+    const label = document.createElement("strong");
+    label.textContent = item.title;
+    const info = document.createElement("span");
+    const track = item.parts[Number(movement)];
+    const quoted = item.movements || track.label !== "Melodia" ? track.label + " · " : "";
+    const { notation } = trackChart(item, movement);
+    info.textContent = quoted + formatTime(notation.duration) + " · " + gameModes[level].label;
+    const best = document.createElement("span");
+    best.className = "course-best";
+    best.textContent = starText(stars);
+    best.setAttribute("role", "img");
+    best.setAttribute("aria-label", courseStarText(stars) + " su 3");
+    details.append(label, info, best);
+    const action = document.createElement("button");
+    action.type = "button";
+    action.className = "button " + (unlocked ? "primary" : "secondary");
+    action.dataset.courseSong = item.id;
+    action.textContent = unlocked ? "Gioca" : "Prova frase";
+    action.setAttribute("aria-label", (unlocked ? "Gioca " : "Prova una frase di ") + item.title);
+    action.addEventListener("click", () => prepareCourseGame(item, movement, level, unlocked ? "intero" : "frase"));
+    row.append(artwork, details, action);
+    return row;
+  }
+
+  function setCourseArt(element, stage, index) {
+    element.style.setProperty("--scene-tone", stage.color);
+    element.style.setProperty("--scene-position", (index / (courseStages.length - 1) * 100) + "%");
+  }
+
   function renderCourse() {
-    const total = courseStars(records);
-    const next = courseStages.find(({ threshold }) => threshold > total);
-    write("course-stars", courseStarText(total));
-    write("course-next", next ? "Ancora " + courseStarText(next.threshold - total) + " per " + next.title
-      : "Tutte le tappe sbloccate");
-    const progress = $("course-progress");
-    progress.hidden = !next;
-    if (next) {
-      progress.max = next.threshold;
-      progress.value = total;
-    }
-    const stages = courseStages.map(({ title, threshold, targets }) => {
-      const unlocked = total >= threshold;
-      const stage = document.createElement("section");
-      stage.className = "course-stage";
-      stage.dataset.unlocked = String(unlocked);
-      const heading = document.createElement("div");
-      heading.className = "course-stage-heading";
-      const name = document.createElement("h2");
-      name.textContent = title;
-      const requirement = document.createElement("span");
-      requirement.textContent = unlocked ? "Disponibile" : "Si apre con " + courseStarText(threshold);
-      heading.append(name, requirement);
-      const list = document.createElement("ul");
-      for (const [id, level] of targets) {
-        const item = presets.find((entry) => entry.id === id);
-        if (!item) continue;
-        const row = document.createElement("li");
-        const details = document.createElement("div");
-        const label = document.createElement("strong");
-        label.textContent = item.title;
-        const info = document.createElement("span");
-        const movement = item.movements ? item.parts[0].label + " · " : "";
-        info.textContent = movement + gameModes[level].label;
-        const stars = records.get(recordKey(item, "0", level))?.stars ?? 0;
-        const best = document.createElement("span");
-        best.className = "course-best";
-        best.textContent = starText(stars);
-        best.setAttribute("role", "img");
-        best.setAttribute("aria-label", courseStarText(stars) + " su 3");
-        best.hidden = !unlocked;
-        details.append(label, info, best);
-        const action = document.createElement("button");
-        action.type = "button";
-        action.className = "button " + (unlocked ? "primary" : "secondary");
-        action.dataset.courseSong = item.id;
-        action.textContent = unlocked ? "Gioca" : "Prova frase";
-        action.setAttribute("aria-label", (unlocked ? "Gioca " : "Prova una frase di ") + item.title);
-        action.addEventListener("click", () => prepareCourseGame(item, level, unlocked ? "intero" : "frase"));
-        row.append(details, action);
-        list.append(row);
-      }
-      stage.append(heading, list);
-      return stage;
+    const progress = courseProgress();
+    const { stages } = progress;
+    const defaultScene = stages.findIndex(({ unlocked, complete }) => unlocked && !complete);
+    const index = selectedCourseStage ?? (defaultScene < 0 ? stages.length - 1 : defaultScene);
+    const { stage, entries, unlocked, complete, wins } = stages[index];
+    const next = stages.find(({ unlocked: open, complete: done }) => open && !done);
+    write("course-stars", courseStarText(progress.stars));
+    const finished = stages.filter(({ unlocked: open, complete: done }) => open && done).length;
+    write("course-next", finished + " scene completate su " + stages.length);
+    $("course-progress").max = stages.length;
+    $("course-progress").value = finished;
+
+    const map = $("course-map");
+    const scroll = map.scrollLeft;
+    const focus = document.activeElement?.dataset;
+    const sceneButtons = stages.map(({ stage: scene, unlocked: open, complete: done, wins: count }, number) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "course-map-scene";
+      button.dataset.courseScene = String(number);
+      button.dataset.unlocked = String(open);
+      button.dataset.complete = String(done && open);
+      if (number === index) button.setAttribute("aria-current", "step");
+      const name = document.createElement("strong");
+      name.textContent = scene.title;
+      const detail = document.createElement("small");
+      detail.textContent = open ? (done ? "Completata" : count + " su " + scene.targets.length) : "In anteprima";
+      button.append(name, detail);
+      button.addEventListener("click", () => {
+        selectedCourseStage = number;
+        renderCourse();
+      });
+      return button;
     });
-    const course = $("course-stages");
-    const focused = course.contains(document.activeElement) ? document.activeElement.dataset.courseSong : null;
-    course.replaceChildren(...stages);
-    if (focused) course.querySelector('button[data-course-song="' + focused + '"]')?.focus({ preventScroll: true });
+    $("course-scenes").replaceChildren(...sceneButtons);
+    map.scrollLeft = scroll;
+    const selectedButton = sceneButtons[index];
+    if (selectedButton.offsetLeft < scroll || selectedButton.offsetLeft + selectedButton.offsetWidth > scroll + map.clientWidth) {
+      map.scrollLeft = Math.max(0, selectedButton.offsetLeft - (map.clientWidth - selectedButton.offsetWidth) / 2);
+    }
+
+    const panel = $("course-stage");
+    panel.dataset.unlocked = String(unlocked);
+    panel.dataset.complete = String(complete && unlocked);
+    setCourseArt($("course-scene-art"), stage, index);
+    write("course-stage-title", stage.title);
+    write("course-skill", stage.skill);
+    write("course-stage-status", unlocked ? wins + " brani su " + stage.targets.length : "Scena in anteprima");
+    const previous = stages[index - 1];
+    write("course-scene-instruction", !unlocked
+      ? "Completa " + previous.stage.title + " per suonare questa scena. Puoi già provare le frasi."
+      : complete
+        ? index === stages.length - 1 && !next ? "Arazzo completato" : "Scena completata"
+        : "Completa tre brani a scelta con almeno una stella.");
+    const warmup = $("course-warmup");
+    const extra = stage.warmup && presets.find(({ id }) => id === stage.warmup);
+    const practice = extra ? { item: extra, movement: "0", level: "facile" } : entries[0];
+    warmup.hidden = !unlocked || !practice;
+    warmup.onclick = practice ? () => prepareCourseGame(practice.item, practice.movement, practice.level, "frase") : null;
+    $("course-songs").replaceChildren(...entries.map((entry) => courseSongRow(entry, unlocked)));
+    if (focus?.courseScene !== undefined) sceneButtons[Number(focus.courseScene)]?.focus({ preventScroll: true });
+    else if (focus?.courseSong) panel.querySelector('button[data-course-song="' + focus.courseSong + '"]')?.focus({ preventScroll: true });
   }
 
   function coverPath(item) {
     if (item.id === harpPieceId) return timbres.arpa.image;
+    if (concertSongs.includes(item)) return "assets/covers/" + item.id + ".webp";
     return presets.includes(item) ? "assets/covers/" + item.id + ".jpg" : null;
   }
 
@@ -371,13 +504,19 @@
         : Math.max(0, item.parts.findIndex(({ label }) => /melodia|melody|lead|canto|solo/i.test(label)));
       track = arrangeTrack(item.parts, primary, item.ticksPerBeat);
     }
-    const notation = makeChart(track, track.ticksPerBeat ?? item.ticksPerBeat, track.tempoChanges ?? item.tempoChanges);
+    const notation = makeChart(track, track.ticksPerBeat ?? item.ticksPerBeat,
+      track.tempoChanges ?? item.tempoChanges, track.meter ?? item.meter);
     const result = { track, notation, ...evaluateDifficulty(notation) };
     choices.set(choice, result);
     return result;
   }
 
-  function libraryRow({ item, choice, grade }, level) {
+  function openSong(item) {
+    selectSong(item);
+    location.hash = "brano";
+  }
+
+  function libraryRow({ item, choice, grade, duration }, level) {
     const row = document.createElement("li");
     const button = document.createElement("button");
     button.type = "button";
@@ -404,7 +543,7 @@
     author.textContent = item.author;
     const metadata = document.createElement("small");
     metadata.className = "song-meta";
-    metadata.textContent = gradeLabels[grade];
+    metadata.textContent = [gradeLabels[grade], formatTime(duration)].join(" · ");
     description.append(title, author, metadata);
     const record = records.get(recordKey(item, choice, level));
     if (record) {
@@ -415,12 +554,36 @@
       description.append(score);
     }
     button.append(symbol, description);
-    button.addEventListener("click", () => {
-      selectSong(item);
-      location.hash = "brano";
-    });
+    button.addEventListener("click", () => openSong(item));
     row.append(button);
     return row;
+  }
+
+  function renderSpotlight(show) {
+    const section = $("library-spotlight");
+    section.hidden = !show;
+    const list = $("spotlight-songs");
+    if (!show || list.childElementCount) return;
+    for (const id of spotlightIds) {
+      const item = presets.find((entry) => entry.id === id);
+      if (!item) continue;
+      const row = document.createElement("li");
+      const button = document.createElement("button");
+      button.className = "spotlight-song";
+      button.type = "button";
+      const art = document.createElement("img");
+      art.src = coverPath(item);
+      art.alt = "";
+      art.draggable = false;
+      const title = document.createElement("strong");
+      title.textContent = item.title;
+      const tag = document.createElement("small");
+      tag.textContent = libraryCategories.find(([category]) => category === item.category)?.[1] ?? item.author;
+      button.append(art, title, tag);
+      button.addEventListener("click", () => openSong(item));
+      row.append(button);
+      list.append(row);
+    }
   }
 
   function renderLibrary() {
@@ -428,6 +591,7 @@
     const genre = $("genre-filter").value;
     const difficulty = $("grade-filter").value;
     const terms = searchText($("library-search").value).trim().split(/\s+/).filter(Boolean);
+    renderSpotlight(!genre && !difficulty && !terms.length);
     for (const chip of $("brani").querySelectorAll("[data-genre]")) {
       chip.setAttribute("aria-pressed", String(chip.dataset.genre === genre));
     }
@@ -436,13 +600,13 @@
       const category = presets.includes(item) && groups.has(item.category) ? item.category : "personali";
       if (genre && category !== genre) continue;
       if (terms.length) {
-        const searchable = searchText(item.title + " " + item.author);
+        const searchable = searchText([item.title, item.author, item.genre].filter(Boolean).join(" "));
         if (!terms.every((term) => searchable.includes(term))) continue;
       }
       const choice = trackChoice(item);
-      const { grade, effort } = trackChart(item, choice);
+      const { grade, effort, notation } = trackChart(item, choice);
       if (difficulty && difficulty !== grade) continue;
-      groups.get(category).push({ item, choice, grade, effort });
+      groups.get(category).push({ item, choice, grade, effort, duration: notation.duration });
     }
     const level = $("game-mode").value;
     const sections = [];
@@ -492,7 +656,8 @@
     if (track.selectedIndex < 0) track.selectedIndex = 0;
     $("track-control").hidden = !multiTrack;
     write("track-label", song.movements ? "Versione o movimento" : "Traccia MIDI");
-    $("edit-score").hidden = !song.id.startsWith("edit-");
+    $("edit-score").hidden = Boolean(editorTrial);
+    write("edit-score", song.id.startsWith("edit-") ? "Modifica" : "Modifica una copia");
     $("delete-score").hidden = presets.includes(song);
     $("open-recording").hidden = !(OcarinaHeroGuestScores.includes(song) && song.recordings?.length);
     for (const id of ["feature-title", "listen-title", "game-title"]) write(id, song.title);
@@ -508,7 +673,8 @@
     activeTrack = track;
     chart = notation;
     listenPitches = [...new Set(chart.notes.map(({ pitch }) => pitch))].sort((a, b) => b - a);
-    write("feature-meta", `${formatTime(chart.duration)} · ${gradeLabels[grade]}`);
+    const edition = concertSongs.includes(song) ? track.label : "";
+    write("feature-meta", [formatTime(chart.duration), gradeLabels[grade], edition].filter(Boolean).join(" · "));
     const source = activeTrack.source ?? song.source;
     const attribution = activeTrack.attribution ?? song.attribution;
     const showCredit = typeof attribution === "string" && typeof source === "string" && /^https:\/\//.test(source);
@@ -516,6 +682,14 @@
     if (showCredit) {
       $("edition-source").href = source;
       write("edition-source", attribution);
+    }
+    const license = activeTrack.license ?? song.license;
+    const licenseName = activeTrack.licenseName ?? song.licenseName;
+    const showLicense = typeof licenseName === "string" && typeof license === "string" && /^https:\/\//.test(license);
+    $("edition-license").hidden = !showLicense;
+    if (showLicense) {
+      $("edition-license-link").href = license;
+      write("edition-license-link", licenseName);
     }
     phrases = phraseWindows(chart);
     const preferred = activeTrack.practiceFrom ?? 0;
@@ -531,14 +705,20 @@
 
   function configureGame() {
     const level = $("game-mode").value;
-    const practice = $("game-format").value === "frase";
+    const trial = editorTrial?.item === song ? editorTrial : null;
+    const practice = Boolean(trial) || $("game-format").value === "frase";
     const suggestedSpeed = level === "facile" ? trackChart(song, $("track").value).suggestedSpeed : gameModes[level].speed;
     const speed = manuallySetSpeed.get(recordKey(song, $("track").value, level)) ?? String(suggestedSpeed);
     $("game-speed").value = speed;
     const part = makePlayChart(chart, level, { speed: Number(speed) });
-    const phrase = phrases[Number($("game-phrase").value)];
+    const noteIndex = trial ? chart.notes.findIndex(({ start }) => start >= trial.from - .000001) : -1;
+    const phrase = trial ? { start: part.notes[noteIndex]?.start ?? trial.from, end: trial.until }
+      : phrases[Number($("game-phrase").value)];
     playChart = practice && phrase ? practicePhrase(part, phrase.start, phrase.end) : part;
-    $("phrase-control").hidden = !practice || $("game-phrase").options.length < 2;
+    $("game-format").closest("label").hidden = Boolean(trial);
+    $("editor-trial-back").hidden = !trial;
+    $("editor-trial-result-back").hidden = !trial;
+    $("phrase-control").hidden = Boolean(trial) || !practice || $("game-phrase").options.length < 2;
     $("guide-control").hidden = !practice;
     $("loop-control").hidden = !practice;
     const movement = song.movements && song.parts.length > 1 ? activeTrack.label : "";
@@ -559,6 +739,10 @@
     for (const [id, item] of sessionSongs) local.set(id, item);
     const previousIndex = library.indexOf(song);
     library.splice(presets.length, library.length - presets.length, ...local.values());
+    if (editorTrial) {
+      renderLibrary();
+      return;
+    }
     const current = presets.includes(song) ? song : local.get(song.id);
     if (!current) {
       selectedTracks.delete(song.id);
@@ -647,10 +831,40 @@
     return item.id;
   }
 
-  async function previewEditorNote(pitch) {
+  async function prepareEditorAudio() {
     const token = runToken;
     await instrument.prepare();
-    if (screen === "editor" && token === runToken) instrument.note(pitch, instrument.time, .42);
+    return screen === "editor" && token === runToken;
+  }
+
+  function tryEditorScore(draft, { from, until }) {
+    const { secondsAt } = tempoTimeline(draft.ticksPerBeat, draft.tempoChanges);
+    const item = { ...draft, id: "editor-trial" };
+    editorTrial = {
+      item, songId: song.id, from: secondsAt(from), until: secondsAt(until),
+      format: $("game-format").value, phrase: $("game-phrase").value,
+      guide: $("game-guide").value, loop: $("game-loop").checked,
+    };
+    $("game-format").value = "frase";
+    $("game-guide").value = "0";
+    $("game-loop").checked = false;
+    selectSong(item);
+    location.hash = "gioca";
+    route();
+    start("gioca");
+  }
+
+  function restoreAfterEditorTrial() {
+    const trial = editorTrial;
+    editorTrial = null;
+    $("game-format").value = trial.format;
+    $("game-guide").value = trial.guide;
+    $("game-loop").checked = trial.loop;
+    selectSong(library.find(({ id }) => id === trial.songId) ?? library[0]);
+    if ([...$("game-phrase").options].some(({ value }) => value === trial.phrase)) {
+      $("game-phrase").value = trial.phrase;
+      configureGame();
+    }
   }
 
   async function importScores(files) {
@@ -736,7 +950,10 @@
     }
     const next = requested === "gioco" ? "gioca" : screens.includes(requested) ? requested : "brani";
     if (next === screen) return;
+    if (screen === "editor") editor.leave();
+    if (next !== "gioca" && editorTrial) restoreAfterEditorTrial();
     if ($("audio-settings").open) $("audio-settings").close();
+    if ($("instrument-gallery").open) $("instrument-gallery").close();
     if ($("recording-dialog").open) $("recording-dialog").close();
     reset();
     screen = next;
@@ -750,6 +967,10 @@
     }
     window.scrollTo(0, 0);
     if (screen === "brano") $("feature-title").focus({ preventScroll: true });
+    if (screen === "editor") {
+      editor.enter();
+      $("editor-heading").focus({ preventScroll: true });
+    }
     if (screen === "percorso") {
       renderCourse();
       $("course-title").focus({ preventScroll: true });
@@ -834,13 +1055,13 @@
         notes: part.notes.map((note) => ({ ...note, start: note.start / speed, end: note.end / speed })),
       };
       const level = $("game-mode").value;
-      const practice = playing && $("game-format").value === "frase";
+      const practice = playing && ($("game-format").value === "frase" || editorTrial?.item === song);
       const repeat = previousCoverage !== null;
       const guide = practice && !repeat ? $("game-guide").value : "0";
       const guideVolume = guide === "1" ? .75 : guide === "2" ? .44 : 0;
       const guided = guideVolume > 0;
-      const beat = Math.min(1.25, Math.max(.22, ((part.beats?.[1] - part.beats?.[0]) || 60 / chart.bpm) / speed));
-      const beatsIn = repeat ? 2 : 4;
+      const beat = Math.min(1.25, Math.max(.22, ((part.beats?.[1] - part.beats?.[0]) || part.beatDuration) / speed));
+      const beatsIn = repeat ? 2 : Math.max(1, Math.min(8, part.beatsPerMeasure || 4));
       const lead = playing ? Math.max(part.mode.look / scrollRate + .12, beat * beatsIn + .12) : .15;
       const previewFrom = guided ? -lead - round.duration - .42 : 0;
       const from = practice ? part.from ?? 0 : 0;
@@ -869,7 +1090,7 @@
         mode, round, speed, lead, beat, from, started: instrument.time + (guided ? -previewFrom + .14 : lead), paused: null,
         cues, base, nextCue: 0, crossed: 0, voices: new Map(), timing: [], practice, guided, guideVolume, previewFrom, beatsIn,
         loop: practice && $("game-loop").checked, previousCoverage, phraseIndex: Number($("game-phrase").value),
-        record: playing ? recordKey(song, $("track").value, level) : null,
+        record: playing && !practice ? recordKey(song, $("track").value, level) : null,
       };
       loading = false;
       write(status, mode === "gioca" ? "Preparati" : "Ascolto in corso");
@@ -1134,15 +1355,67 @@
   }
 
   function applyTimbre() {
-    const { label, image } = timbres[audio.timbre];
+    const { label } = timbres[audio.timbre];
+    const look = activeLook(audio.timbre);
     for (const id of ["free-timbre", "audio-timbre"]) $(id).value = audio.timbre;
-    for (const id of ["free-instrument", "listen-instrument"]) {
+    for (const id of ["free-instrument", "listen-instrument", "results-instrument"]) {
       const art = $(id);
-      if (art.getAttribute("src") !== image) art.src = image;
-      art.alt = label;
+      if (art.getAttribute("src") !== look.src) art.src = look.src;
+      art.classList.toggle("instrument-with-scene", Boolean(look.scene));
+      if (id !== "results-instrument") art.alt = label + " · " + look.title;
     }
     $("free-pads").setAttribute("aria-label", "Tasti · " + label);
     $("harp-practice").hidden = audio.timbre !== "arpa";
+  }
+
+  function activeLook(family, rewards = courseRewards()) {
+    const options = OcarinaHeroLooks[family];
+    return options.find((look) => look.id === looks[family] && (!look.reward || rewards.has(look.id))) ?? options[0];
+  }
+
+  function renderGallery(focus) {
+    const dialog = $("instrument-gallery");
+    const rewards = courseRewards();
+    const selected = activeLook(galleryFamily, rewards);
+    for (const button of dialog.querySelectorAll("[data-gallery-timbre]")) {
+      button.setAttribute("aria-pressed", String(button.dataset.galleryTimbre === galleryFamily));
+    }
+    const rows = OcarinaHeroLooks[galleryFamily].map((look) => {
+      const unlocked = !look.reward || rewards.has(look.id);
+      const active = audio.timbre === galleryFamily && look.id === selected.id;
+      const row = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "gallery-look";
+      button.dataset.look = look.id;
+      button.setAttribute("aria-pressed", String(active));
+      button.disabled = !unlocked;
+      const art = document.createElement("img");
+      art.src = look.src;
+      art.alt = "";
+      art.classList.toggle("instrument-with-scene", Boolean(look.scene));
+      art.draggable = false;
+      const title = document.createElement("strong");
+      title.textContent = look.title;
+      button.append(art, title);
+      if (active || !unlocked) {
+        const detail = document.createElement("small");
+        detail.textContent = active ? "In uso" : look.reward;
+        button.append(detail);
+      }
+      button.addEventListener("click", () => {
+        looks[galleryFamily] = look.id;
+        try { localStorage.setItem(looksKey, JSON.stringify(looks)); } catch {}
+        changeTimbre(galleryFamily);
+        write("gallery-status", look.title + " selezionata");
+        renderGallery(look.id);
+      });
+      row.append(button);
+      return row;
+    });
+    const list = $("gallery-looks");
+    list.replaceChildren(...rows);
+    if (focus) list.querySelector('[data-look="' + focus + '"]')?.focus({ preventScroll: true });
   }
 
   function changeTimbre(value) {
@@ -1735,7 +2008,9 @@
     event.target.value = "";
   });
   $("new-score").addEventListener("click", () => editor.load());
-  $("edit-score").addEventListener("click", () => editor.load(song));
+  $("edit-score").addEventListener("click", () => editor.load(song, {
+    copy: !song.id.startsWith("edit-"), part: activeTrack, choice: $("track").value,
+  }));
   const deleteDialog = $("delete-dialog");
   let pendingDelete;
   $("delete-score").addEventListener("click", () => {
@@ -1757,6 +2032,7 @@
       ...song, preferredTrack: undefined,
       ticksPerBeat: activeTrack.ticksPerBeat ?? song.ticksPerBeat,
       tempoChanges: activeTrack.tempoChanges ?? song.tempoChanges,
+      meter: activeTrack.meter ?? song.meter,
       source: activeTrack.source ?? song.source,
       attribution: activeTrack.attribution ?? song.attribution,
       license: activeTrack.license ?? song.license,
@@ -1809,6 +2085,22 @@
       if (screen === "suona") refresh();
     });
   }
+  $("open-instrument-gallery").addEventListener("click", () => {
+    if (inputs.size) {
+      reset();
+      refresh();
+    }
+    galleryFamily = audio.timbre;
+    write("gallery-status", "");
+    renderGallery();
+    $("instrument-gallery").showModal();
+  });
+  $("instrument-gallery").addEventListener("click", (event) => {
+    const tab = event.target.closest("[data-gallery-timbre]");
+    if (!tab) return;
+    galleryFamily = tab.dataset.galleryTimbre;
+    renderGallery();
+  });
   $("harp-practice").addEventListener("click", () => {
     selectSong(presets.find(({ id }) => id === harpPieceId));
     $("game-mode").value = "facile";
@@ -1966,7 +2258,7 @@
   window.addEventListener("hashchange", route);
   window.addEventListener("keydown", (event) => {
     if (screen !== "gioca" && screen !== "suona") return;
-    if ($("audio-settings").open || event.ctrlKey || event.altKey || event.metaKey ||
+    if ($("audio-settings").open || $("instrument-gallery").open || event.ctrlKey || event.altKey || event.metaKey ||
       event.target.closest?.("input, select, textarea, [contenteditable]")) return;
     const key = event.key.toUpperCase();
     const lane = screen === "gioca" ? gameKeys.indexOf(key) : freeLanes.findIndex((entry) => entry.key === key);
@@ -1981,6 +2273,7 @@
     else for (const key of inputs.keys()) lift(key);
   });
   document.addEventListener("visibilitychange", () => {
+    if (document.hidden && screen === "editor") editor.stop();
     if (document.hidden && calibration) {
       stopCalibration();
       write("calibration-status", calibrationResult());

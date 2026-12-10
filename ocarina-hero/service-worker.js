@@ -1,7 +1,7 @@
 "use strict";
 
-const release = "tocco";
-importScripts("guest-scores.js?v=" + release);
+const release = "arazzo";
+importScripts("guest-scores.js?v=" + release, "concert-scores.js?v=" + release, "instrument-looks.js?v=" + release);
 const root = new URL("./", self.location.href);
 const cachePrefix = "ocarina-hero-offline-";
 const cacheName = cachePrefix + release;
@@ -21,25 +21,28 @@ const recordingUrls = new Set(OcarinaHeroGuestScores.flatMap(({ recordings = [] 
 const assets = new Set([
   "app.webmanifest?v=" + release,
   "style.css?v=" + release,
-  "score-link.js?v=due-pollici",
+  "score-link.js?v=" + release,
   "score-qr.js?v=qr-offline",
   "game.js?v=" + release,
   "vendor/qrcode-generator.js?v=2.0.4",
   "vendor/jsQR.js?v=1.4.0",
-  "../midi.js?v=hero",
+  "../midi.js?v=" + release,
   "base-scores.js?v=" + release,
   "repertoire.js?v=" + release,
   "guest-scores.js?v=" + release,
+  "concert-scores.js?v=" + release,
   "music.js?v=" + release,
   "ensemble-scores.js?v=" + release,
   "accompaniment.js?v=" + release,
   "instrument.js?v=" + release,
-  "editor.js?v=spartiti",
-  "assets/ocarina-rame.png",
-  "assets/arpa.webp",
+  "instrument-looks.js?v=" + release,
+  "editor.js?v=" + release,
+  "assets/percorso.webp",
   "assets/instrument-serif.woff2",
   ...images.map((name) => "assets/icons/" + name + ".png"),
   ...covers.map((name) => "assets/covers/" + name + ".jpg"),
+  ...OcarinaHeroConcert.songs.map(({ id }) => "assets/covers/" + id + ".webp"),
+  ...Object.values(OcarinaHeroLooks).flatMap((options) => options.map(({ src }) => src)),
 ].map((asset) => new URL(asset, root).href));
 
 async function prepareOffline() {

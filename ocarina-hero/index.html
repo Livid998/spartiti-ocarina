@@ -5,28 +5,30 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Suona l’ocarina e segui le note a tempo.">
   <meta name="theme-color" content="#182734">
-  <meta name="ocarina-build" content="11" data-version="tocco">
+  <meta name="ocarina-build" content="12" data-version="arazzo">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Ocarina Hero</title>
-  <link rel="manifest" href="app.webmanifest?v=tocco">
+  <link rel="manifest" href="app.webmanifest?v=arazzo">
   <link rel="apple-touch-icon" href="assets/icons/app-180.png">
   <link rel="icon" href="assets/icons/app-192.png">
-  <link rel="stylesheet" href="style.css?v=tocco">
-  <script src="../midi.js?v=hero" defer></script>
-  <script src="base-scores.js?v=tocco" defer></script>
-  <script src="repertoire.js?v=tocco" defer></script>
-  <script src="guest-scores.js?v=tocco" defer></script>
-  <script src="music.js?v=tocco" defer></script>
-  <script src="ensemble-scores.js?v=tocco" defer></script>
-  <script src="accompaniment.js?v=tocco" defer></script>
-  <script src="instrument.js?v=tocco" defer></script>
-  <script src="editor.js?v=spartiti" defer></script>
-  <script src="score-link.js?v=due-pollici" defer></script>
+  <link rel="stylesheet" href="style.css?v=arazzo">
+  <script src="../midi.js?v=arazzo" defer></script>
+  <script src="base-scores.js?v=arazzo" defer></script>
+  <script src="repertoire.js?v=arazzo" defer></script>
+  <script src="guest-scores.js?v=arazzo" defer></script>
+  <script src="concert-scores.js?v=arazzo" defer></script>
+  <script src="music.js?v=arazzo" defer></script>
+  <script src="ensemble-scores.js?v=arazzo" defer></script>
+  <script src="accompaniment.js?v=arazzo" defer></script>
+  <script src="instrument.js?v=arazzo" defer></script>
+  <script src="instrument-looks.js?v=arazzo" defer></script>
+  <script src="editor.js?v=arazzo" defer></script>
+  <script src="score-link.js?v=arazzo" defer></script>
   <script src="vendor/qrcode-generator.js?v=2.0.4" defer></script>
   <script src="vendor/jsQR.js?v=1.4.0" defer></script>
   <script src="score-qr.js?v=qr-offline" defer></script>
-  <script src="game.js?v=tocco" defer></script>
+  <script src="game.js?v=arazzo" defer></script>
 </head>
 <body data-screen="brani">
   <div class="app-shell">
@@ -51,6 +53,13 @@
           <a id="new-score" href="#editor" class="button primary"><img src="assets/icons/note.png" class="dark-icon" alt="" draggable="false"> Nuovo spartito</a>
         </div>
         <p id="file-status" class="notice" role="status" hidden></p>
+        <section id="library-spotlight" class="library-spotlight" aria-labelledby="spotlight-title">
+          <div class="spotlight-heading">
+            <h2 id="spotlight-title">In evidenza</h2>
+            <a href="#percorso">Apri il Percorso</a>
+          </div>
+          <ul id="spotlight-songs" class="spotlight-songs"></ul>
+        </section>
         <label class="library-search">
           <span class="sr-only">Cerca per titolo o autore</span>
           <input id="library-search" type="search" placeholder="Cerca per titolo o autore" autocomplete="off">
@@ -59,6 +68,8 @@
           <button type="button" data-genre="" aria-pressed="true" aria-controls="library">Tutti</button>
           <button type="button" data-genre="tradizionali" aria-pressed="false" aria-controls="library">Tradizionali</button>
           <button type="button" data-genre="classica" aria-pressed="false" aria-controls="library">Classica</button>
+          <button type="button" data-genre="contemporanea" aria-pressed="false" aria-controls="library">Contemporanea</button>
+          <button type="button" data-genre="ragtime" aria-pressed="false" aria-controls="library">Ragtime</button>
           <button type="button" data-genre="originali" aria-pressed="false" aria-controls="library">Originali</button>
           <button type="button" data-genre="personali" aria-pressed="false" aria-controls="library">I miei spartiti</button>
         </div>
@@ -66,6 +77,8 @@
           <option value="">Tutti</option>
           <option value="tradizionali">Tradizionali</option>
           <option value="classica">Classica</option>
+          <option value="contemporanea">Contemporanea</option>
+          <option value="ragtime">Ragtime</option>
           <option value="originali">Originali</option>
           <option value="personali">I miei spartiti</option>
         </select>
@@ -97,10 +110,25 @@
         </div>
         <div class="course-progress">
           <p id="course-next" role="status"></p>
-          <progress id="course-progress" aria-label="Stelle per la prossima tappa" max="5" value="0"></progress>
-          <p class="meta">Conta il miglior risultato di ciascun brano del catalogo.</p>
+          <progress id="course-progress" aria-label="Scene completate" max="7" value="0"></progress>
         </div>
-        <div id="course-stages" class="course-stages"></div>
+        <nav id="course-map" class="course-map" aria-label="Scene dell’arazzo">
+          <div id="course-scenes" class="course-panorama"></div>
+        </nav>
+        <section id="course-stage" class="course-stage" aria-labelledby="course-stage-title">
+          <header id="course-scene-art" class="course-scene-art">
+            <div class="course-stage-heading">
+              <p id="course-skill"></p>
+              <h2 id="course-stage-title"></h2>
+            </div>
+            <span id="course-stage-status"></span>
+          </header>
+          <div class="course-scene-intro">
+            <p id="course-scene-instruction" class="meta"></p>
+            <button type="button" class="button secondary" id="course-warmup" hidden>Riscaldamento</button>
+          </div>
+          <ul id="course-songs"></ul>
+        </section>
       </section>
 
       <section id="brano" class="screen detail-screen" aria-labelledby="feature-title" hidden>
@@ -134,52 +162,96 @@
             <button type="button" class="button secondary" id="delete-score" hidden>Elimina</button>
           </div>
         </div>
-        <p id="edition-credit" class="meta edition-credit" hidden><a id="edition-source" target="_blank" rel="noopener noreferrer"></a></p>
+        <p id="edition-credit" class="meta edition-credit" hidden>
+          <a id="edition-source" target="_blank" rel="noopener noreferrer"></a>
+          <span id="edition-license" hidden> · <a id="edition-license-link" target="_blank" rel="noopener noreferrer"></a></span>
+        </p>
       </section>
 
       <section id="editor" class="screen editor-screen" aria-labelledby="editor-heading" hidden>
-        <h1 id="editor-heading">Nuovo spartito</h1>
+        <div class="editor-heading">
+          <a class="detail-back" href="#brani">Brani</a>
+          <h1 id="editor-heading" tabindex="-1">Nuovo spartito</h1>
+        </div>
         <form id="score-editor" novalidate>
           <div class="editor-fields editor-details">
             <label class="editor-field">Titolo
               <input id="editor-title" type="text" maxlength="100" placeholder="Titolo del brano" autocomplete="off">
             </label>
             <label class="editor-field">Tempo (BPM)
-              <input id="editor-bpm" type="number" min="1" step="1" value="100" inputmode="numeric">
+              <input id="editor-bpm" type="number" min="0.01" step="any" value="100" inputmode="decimal">
+            </label>
+            <label class="editor-field">Metro
+              <select id="editor-meter">
+                <option>2/4</option>
+                <option>3/4</option>
+                <option selected>4/4</option>
+                <option>6/8</option>
+              </select>
             </label>
           </div>
+          <p id="editor-variable-tempo" class="meta" hidden>Il BPM modifica il tempo iniziale. I cambi di tempo successivi restano nello spartito.</p>
 
           <div class="editor-timeline">
             <div class="editor-timeline-heading">
-              <h2>Note e pause</h2>
-              <output id="editor-length" class="meta"></output>
+              <output id="editor-cursor"></output>
+              <div class="editor-page-controls">
+                <label>
+                  <span class="sr-only">Ingrandimento della griglia</span>
+                  <select id="editor-zoom">
+                    <option value="1">100%</option>
+                    <option value="1.5">150%</option>
+                    <option value="2">200%</option>
+                  </select>
+                </label>
+                <button id="editor-prev" class="button secondary" type="button" aria-label="Battute precedenti">‹</button>
+                <span id="editor-page" aria-label="Battute visibili"></span>
+                <button id="editor-next" class="button secondary" type="button" aria-label="Battute successive">›</button>
+              </div>
             </div>
-            <p id="editor-empty" class="meta">Aggiungi una nota per iniziare.</p>
-            <ol id="editor-events" class="editor-events" aria-label="Sequenza dello spartito"></ol>
+            <div id="editor-roll-scroll" class="editor-roll-scroll">
+              <div id="editor-roll" class="editor-roll">
+                <span class="editor-roll-corner" aria-hidden="true">Nota</span>
+                <nav id="editor-ruler" class="editor-ruler" aria-label="Battute"></nav>
+                <div id="editor-pitches" class="editor-pitches" aria-hidden="true"></div>
+                <div id="editor-grid" class="editor-grid" tabindex="0" role="group" aria-label="Griglia delle note. Usa le frecce per muovere il cursore e Invio per inserire una nota.">
+                  <span id="editor-cursor-line" class="editor-cursor-line" aria-hidden="true"></span>
+                  <span id="editor-playhead" class="editor-playhead" aria-hidden="true" hidden></span>
+                  <div id="editor-blocks"></div>
+                </div>
+              </div>
+            </div>
           </div>
 
           <div class="editor-tools">
-            <div class="editor-fields editor-notes">
+            <div class="editor-note-row">
               <label class="editor-field">Nota
                 <select id="editor-pitch"></select>
               </label>
-              <label class="editor-field">Durata (battiti)
-                <input id="editor-duration" type="number" value="1" step="any" min="0.01" inputmode="decimal">
-              </label>
-              <button id="editor-preview" class="icon-button secondary" type="button" aria-label="Ascolta nota" title="Ascolta nota">
-                <img src="assets/icons/headphones.png" alt="" draggable="false">
-              </button>
+              <div class="editor-duration" role="group" aria-label="Durata in battiti">
+                <button class="button secondary" type="button" data-duration="0.25" aria-label="Un quarto di battito">¼</button>
+                <button class="button secondary" type="button" data-duration="0.5" aria-label="Mezzo battito">½</button>
+                <button class="button secondary" type="button" data-duration="1" aria-label="Un battito">1</button>
+                <button class="button secondary" type="button" data-duration="2" aria-label="Due battiti">2</button>
+              </div>
             </div>
             <div class="editor-actions">
-              <button id="editor-add" class="button secondary" type="button">Aggiungi</button>
+              <button id="editor-add" class="button secondary" type="button">Aggiungi nota</button>
               <button id="editor-rest" class="button secondary" type="button">Pausa</button>
-              <button id="editor-apply" class="button secondary" type="button">Aggiorna</button>
-              <button id="editor-remove" class="button secondary" type="button">Rimuovi</button>
+              <button id="editor-lower" class="button secondary" type="button" aria-label="Abbassa la nota di un semitono">♭</button>
+              <button id="editor-raise" class="button secondary" type="button" aria-label="Alza la nota di un semitono">♯</button>
+              <button id="editor-remove" class="button secondary" type="button">Elimina nota</button>
+              <button id="editor-undo" class="button secondary" type="button">Annulla</button>
+              <button id="editor-redo" class="button secondary" type="button">Ripristina</button>
             </div>
           </div>
 
           <p id="editor-status" class="notice" role="status"></p>
-          <button id="editor-save" class="button primary" type="submit">Salva spartito</button>
+          <div class="editor-footer">
+            <button id="editor-play" class="button secondary" type="button">Ascolta da qui</button>
+            <button id="editor-try" class="button secondary" type="button">Prova in gioco</button>
+            <button id="editor-save" class="button primary" type="submit">Salva spartito</button>
+          </div>
         </form>
       </section>
 
@@ -282,13 +354,16 @@
             <h1 id="free-title">Suona</h1>
             <p id="free-status" class="notice" role="status">Tocca o scorri sui tasti.</p>
           </div>
-          <label class="select-control">
-            <span class="sr-only">Strumento</span>
-            <select id="free-timbre">
-              <option value="ocarina">Ocarina</option>
-              <option value="arpa">Arpa</option>
-            </select>
-          </label>
+          <div class="free-selectors">
+            <label class="select-control">
+              <span class="sr-only">Strumento</span>
+              <select id="free-timbre">
+                <option value="ocarina">Ocarina</option>
+                <option value="arpa">Arpa</option>
+              </select>
+            </label>
+            <button id="open-instrument-gallery" class="button secondary" type="button">Vesti</button>
+          </div>
         </div>
         <div class="instrument-scene free-art">
           <img id="free-instrument" src="assets/ocarina-rame.png" alt="Ocarina" draggable="false">
@@ -309,6 +384,7 @@
             <div class="score accuracy-score"><span>Precisione</span><strong id="accuracy">—</strong></div>
           </div>
           <div class="controls game-controls">
+            <a id="editor-trial-back" href="#editor" class="button secondary" aria-label="Torna all’editor" hidden>Editor</a>
             <button id="game-stop" type="button" class="icon-button secondary" aria-label="Ferma" title="Ferma" hidden>
               <img class="light-icon" src="assets/icons/stop.png" alt="" draggable="false">
             </button>
@@ -386,6 +462,7 @@
           <section id="results" class="results" aria-labelledby="results-title" hidden>
             <div class="result-card">
               <div class="result-main">
+                <img id="results-instrument" class="results-instrument" src="assets/ocarina-rame.png" alt="">
                 <h2 id="results-title">Brano completato</h2>
                 <div class="result-verdict">
                   <p id="results-stars" class="result-stars" role="img"></p>
@@ -398,6 +475,7 @@
               </div>
               <nav id="results-phrases" class="result-phrases" aria-label="Passaggi del brano" hidden></nav>
               <div class="actions result-actions">
+                <a id="editor-trial-result-back" class="button primary" href="#editor" hidden>Torna all’editor</a>
                 <button id="results-back" class="button secondary" type="button">Impostazioni</button>
                 <button id="retry-phrase" class="button secondary" type="button" hidden>Riprova il passaggio</button>
                 <button id="replay" class="button primary" type="button"><img class="dark-icon" src="assets/icons/play.png" alt="" draggable="false"> Riprova</button>
@@ -431,6 +509,18 @@
       <a href="#gioca"><img src="assets/icons/game.png" alt="" draggable="false"><span>Gioca</span></a>
     </nav>
   </div>
+  <dialog id="instrument-gallery" class="sheet instrument-gallery" aria-labelledby="gallery-title">
+    <div class="gallery-heading">
+      <h2 id="gallery-title">Vesti degli strumenti</h2>
+      <form method="dialog"><button class="button secondary" autofocus>Chiudi</button></form>
+    </div>
+    <div class="gallery-families" role="group" aria-label="Famiglia di strumenti">
+      <button class="button secondary" type="button" data-gallery-timbre="ocarina" aria-pressed="true">Ocarine</button>
+      <button class="button secondary" type="button" data-gallery-timbre="arpa" aria-pressed="false">Arpe</button>
+    </div>
+    <p id="gallery-status" role="status" class="sr-only"></p>
+    <ul id="gallery-looks" class="gallery-looks"></ul>
+  </dialog>
   <dialog id="audio-settings" class="sheet audio-sheet" aria-labelledby="audio-heading">
     <h2 id="audio-heading">Audio</h2>
     <label class="audio-setting">

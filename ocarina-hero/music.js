@@ -60,16 +60,20 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
     return { secondsAt, tickAt, bpm, variable: segments.length > 1 };
   }
 
-  function makeChart(track, ticksPerBeat, tempoChanges) {
+  function makeChart(track, ticksPerBeat, tempoChanges, meter = track.meter) {
     const { secondsAt, bpm, variable } = tempoTimeline(ticksPerBeat, tempoChanges);
+    const [numerator, denominator] = validMeter(meter) ? meter : [4, 4];
+    const compound = denominator >= 8 && numerator >= 6 && numerator % 3 === 0;
+    const beatLength = ticksPerBeat * 4 / denominator * (compound ? 3 : 1);
+    const beatsPerMeasure = compound ? numerator / 3 : numerator;
     const { intervals, polyphonic } = midi.melodyIntervals(track.notes);
     const notes = intervals.flatMap(({ note, start, end }) => {
       if (!note) return [];
       const onset = secondsAt(start);
       const finish = secondsAt(end);
-      const beat = Math.round(start / ticksPerBeat);
-      const accent = Math.abs(start - beat * ticksPerBeat) < ticksPerBeat * .08;
-      return [{ pitch: note.pitch, start: onset, end: finish, accent, downbeat: accent && beat % 4 === 0,
+      const beat = Math.round(start / beatLength);
+      const accent = Math.abs(start - beat * beatLength) < beatLength * .08;
+      return [{ pitch: note.pitch, start: onset, end: finish, accent, downbeat: accent && beat % beatsPerMeasure === 0,
         hold: end - start >= ticksPerBeat * 1.5 && finish - onset >= .4 }];
     });
 
@@ -77,8 +81,9 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
     const high = notes.reduce((maximum, note) => Math.max(maximum, note.pitch), 0);
     const lastTick = Math.max(intervals.at(-1)?.end ?? 0, track.endTick ?? 0);
     const duration = secondsAt(lastTick);
-    const beats = Array.from({ length: Math.min(32768, Math.ceil(lastTick / ticksPerBeat)) }, (_, beat) => secondsAt(beat * ticksPerBeat));
-    return { notes, duration, beats, low, high, bpm, variable, polyphonic };
+    const beats = Array.from({ length: Math.min(32768, Math.ceil(lastTick / beatLength)) }, (_, beat) => secondsAt(beat * beatLength));
+    const beatDuration = secondsAt(beatLength);
+    return { notes, duration, beats, beatsPerMeasure, beatDuration, low, high, bpm, variable, polyphonic };
   }
 
   function monophonicTrack(track) {
@@ -435,6 +440,11 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
     return { label: "Melodia", notes, endTick: start };
   }
 
+  function validMeter(meter) {
+    return Array.isArray(meter) && meter.length === 2 && Number.isInteger(meter[0]) &&
+      meter[0] >= 1 && meter[0] <= 32 && [1, 2, 4, 8, 16, 32].includes(meter[1]);
+  }
+
   function validTiming(ticksPerBeat, tempoChanges) {
     return Number.isInteger(ticksPerBeat) && ticksPerBeat > 0 &&
       Array.isArray(tempoChanges) && tempoChanges.every((tempo) => Number.isInteger(tempo?.tick) &&
@@ -445,9 +455,11 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
     return typeof item?.id === "string" && item.id.length > 0 &&
       typeof item.title === "string" && item.title.trim().length > 0 && typeof item.author === "string" &&
       (item.palette === undefined || typeof item.palette === "string") &&
+      (item.meter === undefined || validMeter(item.meter)) &&
       validTiming(item.ticksPerBeat, item.tempoChanges) &&
       Array.isArray(item.parts) && item.parts.length > 0 && item.parts.every((part) =>
         typeof part?.label === "string" && Array.isArray(part.notes) && part.notes.length > 0 &&
+        (part.meter === undefined || validMeter(part.meter)) &&
         validTiming(part.ticksPerBeat ?? item.ticksPerBeat, part.tempoChanges ?? item.tempoChanges) &&
         (part.endTick === undefined || (Number.isFinite(part.endTick) && part.endTick > 0)) &&
         part.notes.every((note) => Number.isInteger(note?.pitch) && note.pitch >= 0 && note.pitch <= 127 &&
@@ -772,7 +784,7 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
     return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
   }
 
-  return { tempoTimeline, makeChart, monophonicTrack, arrangeTrack, makeKeyboard, makePlayChart, practicePhrase, phraseWindows,
+  return { tempoTimeline, validMeter, makeChart, monophonicTrack, arrangeTrack, makeKeyboard, makePlayChart, practicePhrase, phraseWindows,
     evaluateDifficulty, estimateDifficulty, gradeLabels, gameModes, gameKeys, starsFor, makeTrack, validScore, builtInSongs, RhythmRound, formatTime };
 })(
   typeof module === "object" ? require("../midi.js") : OcarinaMidi,
