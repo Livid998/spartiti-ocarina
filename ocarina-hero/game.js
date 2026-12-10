@@ -9,7 +9,7 @@
   const { mixedSong, accordionSong, accordionSourceId, lanternSong, lanternSourceId, harpRehearsal,
     legacyMixedId, legacyAccordionId, trials, authoredEditions } = OcarinaHeroEnsemblePlay;
   const performanceEvents = OcarinaHeroPerformanceEvents;
-  const { concert: lanternConcert, chamberConcert, concerts, concertEditions } = performanceEvents;
+  const { concert: lanternConcert, chamberConcert, pluckedConcert, festivalConcert, concerts, concertEditions } = performanceEvents;
   const groupProgram = "gruppo-lanterne";
   const groupSet = ["lanterna-lago", "danza-dei-korogu", "rondo-all-hyruliana"];
   const groupProgress = OcarinaHeroGroupProgress.create();
@@ -19,6 +19,10 @@
   const screens = ["brani", "brano", "editor", "catalogo", "percorso", "profilo", "ascolta", "suona", "bottega", "gioca"];
   const release = document.querySelector('meta[name="ocarina-build"]');
   const build = Number(release.content);
+  const bardboundCatalog = typeof BardboundRepertoire !== "undefined" ? BardboundRepertoire : null;
+  const campaign = typeof BardboundCampaign !== "undefined"
+    ? BardboundCampaign.create({ editionAvailable: (leg) => Boolean(campaignScore(leg)) }) : null;
+  const bardboundLegacyAccessKey = "ocarinaHero.bardboundLegacyAccess.v1";
   const catalogEntries = new Map(
     [...document.querySelectorAll(".catalog-list a[data-midi]")].map((link) => [
       link.dataset.midi.normalize("NFC").toLowerCase(),
@@ -115,7 +119,8 @@
     violoncello: [43, 48, 52, 55, 59, 62],
     pianoforte: [48, 55, 57, 60, 64, 67],
   };
-  const presets = [...builtInSongs(), ...OcarinaHeroGuestScores, ...concertSongs];
+  const legacyPresets = [...builtInSongs(), ...OcarinaHeroGuestScores, ...concertSongs];
+  const presets = [...legacyPresets, ...(bardboundCatalog?.presets ?? [])];
   const harpWarmup = harpRehearsal(presets.find(({ id }) => id === harpPieceId));
   const ensembles = new Map([["danza-dei-korogu", mixedSong], [accordionSourceId, accordionSong], [lanternSourceId, lanternSong]].flatMap(([id, arrange]) => {
     const source = presets.find((item) => item.id === id);
@@ -128,7 +133,7 @@
     const written = repertoire.get(source.id);
     const base = written?.base ?? (source.id === harpPieceId ? harpWarmup : source) ?? source;
     const scoreList = [base, ...(base === source ? [] : [source]), ensembles.get(source.id),
-      ...(written?.alternatives ?? [])].filter(Boolean);
+      ...(written?.alternatives ?? []), ...(bardboundCatalog?.editionsFor(source) ?? [])].filter(Boolean);
     return [source.id, [...new Map(scoreList.map((score) => [score.id, score])).values()]];
   }));
   const scoreById = new Map();
@@ -197,6 +202,12 @@
   let trialReturnSong;
   let equippedLooks;
   let concertRun;
+  let campaignRun;
+  let campaignSolo;
+  let campaignMigration;
+  let journey;
+  let inheritedCatalog = false;
+  const campaignQualificationScans = new Map();
   let concertSelection = lanternConcert.id;
   let groupRun;
   let groupConcert;
@@ -374,11 +385,17 @@
       practice.includes("loop") && { id: "workshop-loop", coins: 2 },
       practice.includes("ear") && { id: "ear-training", coins: 2 },
     ].filter(Boolean);
-    return profile.update({ records, legacy: [legacyRecords, reducedChartRecords], stages: courseProgress().stages,
+    const firstProfileStages = courseProgress().stages;
+    const campaignStages = ["bosco", "lago", "borgo", "torre", "passo", "castello", "deserto"];
+    const stages = journey && !campaignMigration
+      ? campaignStages.map((id) => ({ complete: Boolean(campaign.view(id)?.best) }))
+      : firstProfileStages;
+    return profile.update({ records, legacy: [legacyRecords, reducedChartRecords], stages,
       songIds: profileSongIds, instruments: Object.keys(trials).filter((family) => hasInstrument(family)), milestones });
   }
 
   function renderProfile() {
+    renderCampaignDiary();
     const rewards = courseRewards();
     const collection = Object.entries(OcarinaHeroLooks).flatMap(([family, options]) =>
       options.filter((look) => ownsLook(family, look, rewards)).map((look) => {
@@ -401,22 +418,31 @@
       }));
     $("profile-collection").replaceChildren(...collection);
 
-    const progress = courseProgress().stages;
-    const goal = progress.findIndex(({ stage }) => stage.instrument && !hasInstrument(stage.instrument));
     const link = $("profile-goal");
-    const { level, next } = profile.totals();
-    link.hidden = goal < 0 && level === 5;
-    if (goal < 0) {
-      write("profile-next", next);
-      link.onclick = () => { selectedCourseStage = undefined; };
+    if (journey) {
+      const stages = BardboundCampaign.chapters.map(({ id }) => campaign.view(id));
+      const target = stages.find(({ active }) => active) ?? stages.find(({ unlocked, best }) => unlocked && !best);
+      link.hidden = !target;
+      write("profile-next", target ? (target.active ? "Riprendi l’Esibizione · " : "Percorso · ") + target.chapter.title
+        : "Hai concluso la Ballata delle sette terre.");
+      link.onclick = target ? () => journey.choose(target.chapter.id) : null;
     } else {
-      const { stage, unlocked } = progress[goal];
-      const nextStop = unlocked ? goal : progress.slice(0, goal).findLastIndex((entry) => entry.unlocked);
-      const venue = progress[Math.max(0, nextStop)].stage.title;
-      write("profile-next", unlocked
-        ? "Ottieni una stella nella prova «" + stage.title + "» per sbloccare " + timbres[stage.instrument].label + "."
-        : "Completa «" + venue + "» per avvicinarti alla prova «" + stage.title + "».");
-      link.onclick = () => { selectedCourseStage = Math.max(0, nextStop); };
+      const progress = courseProgress().stages;
+      const goal = progress.findIndex(({ stage }) => stage.instrument && !hasInstrument(stage.instrument));
+      const { level, next } = profile.totals();
+      link.hidden = goal < 0 && level === 5;
+      if (goal < 0) {
+        write("profile-next", next);
+        link.onclick = () => { selectedCourseStage = undefined; };
+      } else {
+        const { stage, unlocked } = progress[goal];
+        const nextStop = unlocked ? goal : progress.slice(0, goal).findLastIndex((entry) => entry.unlocked);
+        const venue = progress[Math.max(0, nextStop)].stage.title;
+        write("profile-next", unlocked
+          ? "Ottieni una stella nella prova «" + stage.title + "» per sbloccare " + timbres[stage.instrument].label + "."
+          : "Completa «" + venue + "» per avvicinarti alla prova «" + stage.title + "».");
+        link.onclick = () => { selectedCourseStage = Math.max(0, nextStop); };
+      }
     }
 
     const best = new Map();
@@ -439,7 +465,7 @@
         if (source !== item && canPlayEdition(source, item)) selectEdition(source, item);
         else openSong(source);
       });
-      name.textContent = source.title + (source !== item ? " · " +
+      name.textContent = songTitle(source) + (source !== item ? " · " +
         (scoreById.has(item.id) ? editionName(source, item) : "Ensemble precedente") : "");
       stars.textContent = starText(record.stars);
       stars.setAttribute("aria-label", record.stars + " stelle su 3");
@@ -450,6 +476,186 @@
     });
     $("profile-records").replaceChildren(...rows);
     $("profile-records-empty").hidden = Boolean(rows.length);
+  }
+
+  function renderCampaignDiary() {
+    if (!journey) return;
+    const name = profile.snapshot().name;
+    const host = $("bardbound-diary");
+    host.hidden = !name;
+    if (!name) return;
+    write("bardbound-diary-title", "Diario di " + name);
+    const entries = BardboundCampaign.chapters.flatMap((chapter) => {
+      const state = campaign.view(chapter.id);
+      if (!state.unlocked) return [];
+      const details = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = chapter.title + " · " + chapter.mentor;
+      const intro = document.createElement("p");
+      intro.textContent = "«" + name + ", " + chapter.intro[0].toLocaleLowerCase("it") + chapter.intro.slice(1) + "»";
+      details.append(summary, intro);
+      if (state.best) {
+        const closing = document.createElement("p");
+        closing.textContent = chapter.closing;
+        const patch = document.createElement("p");
+        patch.className = "bardbound-eyebrow";
+        patch.textContent = chapter.patch + " · " + state.best.label;
+        details.append(closing, patch);
+      }
+      if (state.active) {
+        const review = document.createElement("a");
+        review.href = "#percorso";
+        review.textContent = "Vai all’Esibizione in corso";
+        review.onclick = () => journey.choose(chapter.id);
+        details.append(review);
+      }
+      return [details];
+    });
+    const list = $("bardbound-diary-scenes");
+    const open = [...list.querySelectorAll("details")].filter((detail) => detail.open)
+      .map((detail) => detail.firstElementChild.textContent);
+    for (const entry of entries) entry.open = open.includes(entry.firstElementChild.textContent);
+    list.replaceChildren(...entries);
+    const rewards = currentRewards();
+    $("bardbound-diary-rewards").replaceChildren(...[
+      ["Quest", rewards.quests], ["Trofei", rewards.trophies],
+    ].map(([label, achievements]) => {
+      const section = document.createElement("section");
+      const heading = document.createElement("h3");
+      heading.textContent = label;
+      const list = document.createElement("ul");
+      list.className = "bardbound-songs";
+      for (const achievement of achievements) {
+        const row = document.createElement("li");
+        const title = document.createElement("strong");
+        title.textContent = achievement.title;
+        const progress = document.createElement("p");
+        progress.className = "meta";
+        progress.textContent = achievement.unlocked ? "Sbloccato" : achievement.details;
+        row.append(title, progress);
+        for (const step of achievement.progress) {
+          const meter = document.createElement("progress");
+          meter.max = step.objective;
+          meter.value = step.current;
+          meter.setAttribute("aria-label", step.label);
+          const label = document.createElement("small");
+          label.textContent = step.label + " · " + step.current + " / " + step.objective;
+          row.append(label, meter);
+        }
+        list.append(row);
+      }
+      section.append(heading, list);
+      return section;
+    }));
+  }
+
+  function readRewards() {
+    try {
+      const raw = localStorage.getItem(BardboundRewards.key);
+      return raw ? BardboundRewards.validateSnapshot(JSON.parse(raw)) : BardboundRewards.emptySnapshot();
+    } catch { return null; }
+  }
+
+  function currentRewards(snapshot = readRewards()) {
+    const { experienceLevel: level, balance } = profile.totals();
+    const chapters = BardboundCampaign.chapters.map(({ id }) => {
+      const best = campaign.view(id).best;
+      return { id, complete: Boolean(best), medal: best?.medal ?? 0 };
+    });
+    const fixedSets = concerts.map(({ id }) => ({ id, medal: performanceEvents.loadConcert(id)?.medal ?? 0 }));
+    return BardboundRewards.evaluate({ level, balance, purchases: profile.snapshot().purchases,
+      legacyAccess: inheritedCatalog ? true : [], chapters, concerts: fixedSets, snapshot });
+  }
+
+  function catalogAccess(item, evaluation) {
+    if (!journey || !presets.includes(item)) return { unlocked: true };
+    if (inheritedCatalog && legacyPresets.includes(item)) return { unlocked: true };
+    const reward = (evaluation ?? currentRewards()).bySong.get(item.id);
+    if (reward) return reward;
+    const access = campaign.hasCatalogAccess(item.id);
+    return { unlocked: access !== false, details: "Raggiungi la tappa o ottieni la prima stella nel Percorso." };
+  }
+
+  function renderCatalogDetail() {
+    if (!song) return;
+    const state = catalogAccess(song);
+    const button = $("feature-buy-song");
+    const note = $("feature-unlock");
+    $("play-song").hidden = !state.unlocked;
+    note.hidden = state.unlocked;
+    note.textContent = state.unlocked ? "" : state.details;
+    button.hidden = state.unlocked || !state.purchaseId;
+    button.disabled = !state.ready;
+    button.textContent = state.ready ? "Acquista · " + state.price + " gettoni" : "Servono " + state.price + " gettoni";
+  }
+
+  function renderSongShop() {
+    const host = $("bardbound-shop");
+    host.hidden = !journey;
+    if (!journey) return;
+    const evaluation = currentRewards();
+    $("bardbound-shop-songs").replaceChildren(...[...evaluation.bySong.values()]
+      .filter(({ type }) => type === "shop").map((reward) => {
+        const item = presets.find(({ id }) => id === reward.song);
+        const row = document.createElement("li");
+        row.className = "bardbound-song";
+        const text = document.createElement("div");
+        text.className = "bardbound-song-copy";
+        const title = document.createElement("strong");
+        title.textContent = reward.title;
+        const label = document.createElement("small");
+        const state = item ? catalogAccess(item, evaluation) : reward;
+        label.textContent = item ? state.unlocked ? "In libreria" : reward.details : "Partitura in preparazione";
+        text.append(title, label);
+        row.append(text);
+        if (item) {
+          const open = document.createElement("button");
+          open.type = "button";
+          open.className = "button secondary";
+          open.textContent = "Apri brano";
+          open.onclick = () => openSong(item);
+          row.append(open);
+        }
+        return row;
+      }));
+  }
+
+  function saveRewardEvidence(run, entry) {
+    if (!journey || run.practice || run.challenge) return;
+    const source = run.group?.group.item ?? sourceById.get(run.item.id);
+    if (!source) return;
+    const families = editionFamilies(run.item);
+    const kind = run.group ? "group" : families.length > 1 ? "ensemble" : "solo";
+    const successfulSwitch = run.sections.slice(1).some(({ start, family }) => {
+      const note = run.round.notes.find((candidate) => candidate.family === family && candidate.start >= start - .001);
+      return note?.result === "perfect" || note?.result === "good";
+    });
+    const data = {
+      song: source.id, edition: run.item.id, kind, family: families[0], role: run.group?.role.id, stars: entry.stars,
+      meter: run.item.parts[Number(run.choice) || 0]?.meter ?? run.item.meter,
+      successfulSwitch, goldenTamburo: families.length === 1 && families[0] === "tamburo" && (run.gold?.summary()?.won ?? 0) > 0,
+      qualifyingSolo: kind === "solo" && !run.campaign && !run.fixedConcert && run.choice === "0",
+      revision: "score-" + performanceEvents.chartFingerprint(trackChart(run.item, "0").notation),
+    };
+    saveRewards((snapshot) => BardboundRewards.recordPerformance(snapshot, data)).then((saved) => {
+      if (saved && data.qualifyingSolo) scanCampaignQualifications();
+    });
+  }
+
+  function saveRewards(update) {
+    const writeEvidence = () => {
+      const current = readRewards();
+      const updated = current && update(current);
+      if (!updated) return false;
+      const awarded = BardboundRewards.award(updated, currentRewards(updated));
+      if (!awarded) return false;
+      try {
+        localStorage.setItem(BardboundRewards.key, JSON.stringify(awarded));
+        return true;
+      } catch { return false; }
+    };
+    if (navigator.locks?.request) return navigator.locks.request(BardboundRewards.key, writeEvidence).catch(() => false);
+    return Promise.resolve(writeEvidence());
   }
 
   function workshopMilestones() {
@@ -704,7 +910,7 @@
     return [
       summary,
       gained > 0 ? "+" + courseStarText(gained) + " nel Percorso" : "",
-      ...opened.map(({ stage }) => "Nuova scena " + stage.title),
+      ...(journey ? [] : opened.map(({ stage }) => "Nuova scena " + stage.title)),
       opensEditions ? "Nuove edizioni sbloccate" : "",
       ...Object.keys(trials).filter((family) => hasInstrument(family, current) && !instrumentsBefore.has(family))
         .map((family) => "Nuovo strumento · " + timbres[family].label),
@@ -759,12 +965,12 @@
     return start;
   }
 
-  function courseProgress(source = records) {
+  function courseProgress(source = records, startingStage = courseStart) {
     const byId = new Map(presets.map((item) => [item.id, item]));
     let previousCleared = false;
     const mastered = new Set();
     const stages = courseStages.map((stage, index) => {
-      const unlocked = index <= courseStart || previousCleared;
+      const unlocked = index <= startingStage || previousCleared;
       const entries = stage.targets.flatMap(([id, level, movement = "0"]) => {
         const item = byId.get(id);
         if (!item?.parts[Number(movement)]) return [];
@@ -802,6 +1008,160 @@
       chooseTrack();
     }
     location.hash = "gioca";
+  }
+
+  function campaignScore(ref) {
+    const score = scoreById.get(ref?.edition);
+    const item = sourceById.get(ref?.edition);
+    if (!score?.parts[0]?.notes.length || item?.id !== ref?.song) return null;
+    const { notation, grade } = trackChart(score, "0");
+    const revision = "score-" + performanceEvents.chartFingerprint(notation);
+    if (ref.revision && ref.revision !== revision) return null;
+    return { item, score, notation, grade, revision };
+  }
+
+  function openCampaignSolo(chapterId, ref) {
+    if (!campaign.view(chapterId).solos.some(({ song, unlocked }) => unlocked && song === ref.song)) return;
+    const resolved = campaignScore(ref);
+    if (!resolved) return;
+    campaignRun = null;
+    campaignSolo = { chapterId, ref, ...resolved };
+    prepareCourseGame(resolved.item, "0", "facile", "intero");
+  }
+
+  function prepareCampaignLeg() {
+    const leg = campaignRun?.active.legs[campaignRun.index];
+    const resolved = campaignScore(leg);
+    if (!resolved) return false;
+    campaignRun.pending = null;
+    campaignRun.review = false;
+    campaignRun.summary = null;
+    prepareCourseGame(resolved.item, "0", leg.level, "intero");
+    return true;
+  }
+
+  function resumeCampaign(active) {
+    if (!campaignScore(active.legs[active.results.length])) return false;
+    campaignSolo = null;
+    campaignRun = { active, index: active.results.length };
+    return prepareCampaignLeg();
+  }
+
+  async function beginCampaign(chapterId, refs) {
+    const legs = refs.map((ref) => {
+      const resolved = campaignScore(ref);
+      return resolved && { song: ref.song, edition: ref.edition, revision: resolved.revision, level: ref.level, speed: ref.speed };
+    });
+    if (legs.includes(null)) return { ok: false, message: "Una partitura della scaletta è in preparazione." };
+    const outcome = await campaign.start(chapterId, legs);
+    return outcome.ok && outcome.saved && resumeCampaign(outcome.active) ? { ok: true }
+      : { ok: false, message: "La scaletta non è stata salvata. Puoi riprovare dal Percorso." };
+  }
+
+  function currentCampaignLeg() {
+    const leg = campaignRun?.active.legs[campaignRun.index];
+    return leg?.song === song?.id ? leg : null;
+  }
+
+  function listenCampaign(ref) {
+    const resolved = campaignScore(ref);
+    if (!resolved) return;
+    selectSong(resolved.item);
+    listeningEdition = resolved.score;
+    chooseTrack();
+    location.hash = "ascolta";
+  }
+
+  function scanCampaignQualifications() {
+    if (!campaign) return;
+    const facts = readRewards()?.performances ?? [];
+    for (const chapter of BardboundCampaign.chapters) {
+      const state = campaign.view(chapter.id);
+      if (!state.unlocked || state.qualified.length === 3) continue;
+      const refs = new Map(chapter.solos.map((ref) => [ref.edition, ref]));
+      const entries = facts.filter((entry) => entry.qualifyingSolo && entry.stars && refs.get(entry.edition)?.song === entry.song
+        && campaignScore(entry));
+      if (!entries.length) continue;
+      const scanned = JSON.stringify(entries);
+      if (campaignQualificationScans.get(chapter.id) === scanned) continue;
+      campaignQualificationScans.set(chapter.id, scanned);
+      campaign.qualifyFromRecords(chapter.id, entries).then((outcome) => {
+        if (!outcome.ok) campaignQualificationScans.delete(chapter.id);
+        if (outcome.added && outcome.saved && screen === "percorso") renderCourse();
+      });
+    }
+  }
+
+  function importLegacyQualificationRecords(snapshot, source) {
+    const refs = new Map(BardboundCampaign.chapters.flatMap(({ solos }) => solos.map((ref) => [ref.edition, ref])));
+    const used = new Set();
+    for (const [key, result] of source) {
+      if (!result.stars || !key.startsWith("[")) continue;
+      let edition;
+      let movement;
+      try { [edition, movement] = JSON.parse(key); } catch { continue; }
+      const ref = refs.get(edition);
+      if (!ref || movement !== "0" || used.has(edition)) continue;
+      const resolved = campaignScore(ref);
+      if (!resolved) continue;
+      const next = BardboundRewards.recordPerformance(snapshot, { song: ref.song, edition, kind: "solo", family: ref.family,
+        stars: result.stars, revision: resolved.revision, qualifyingSolo: true });
+      if (!next) return null;
+      snapshot = next;
+      used.add(edition);
+    }
+    return snapshot;
+  }
+
+  async function saveCampaignRound(active) {
+    const outcome = await campaign.finish(active.active.id, active.index, active.pending);
+    if (outcome.firstCompletion && outcome.saved) updateProfile();
+    if (campaignRun !== active || !result) return;
+    const next = $("next-concert");
+    next.disabled = false;
+    if (!outcome.ok || !outcome.saved) {
+      next.textContent = "Riprova il salvataggio";
+      write("results-concert", "Il checkpoint non è stato salvato. Puoi riprovare oppure riprendere dal Percorso.");
+      return;
+    }
+    active.active = outcome.progress;
+    active.summary = outcome.summary;
+    active.pending = null;
+    next.textContent = outcome.summary ? "Torna al viaggio" : "Prossimo brano";
+    write("results-concert", outcome.summary ? outcome.summary.label + " · Ricamo conquistato"
+      : "Esibizione · " + active.active.results.length + " / 3 · Salvata");
+  }
+
+  function createJourney() {
+    return BardboundJourney.create({
+      chapters: BardboundCampaign.chapters,
+      elements: { host: $("bardbound-journey"), map: $("course-map"), scenes: $("course-scenes"),
+        counter: $("course-next"), progress: $("course-progress"), stars: $("course-stars") },
+      capabilities: {
+        view: (id) => campaign.view(id),
+        playerName: () => profile.snapshot().name,
+        setName: (name) => profile.setName(name),
+        scoreInfo: (ref) => {
+          const resolved = campaignScore(ref);
+          if (!resolved) return null;
+          const families = editionFamilies(resolved.score);
+          const names = families.map((family) => timbres[family].label).join(" e ");
+          const loan = families.some((family) => !hasInstrument(family)) ? "in prestito" : "";
+          return { art: coverPath(resolved.item) ?? familyIcon(families[0]),
+            description: [names, formatTime(resolved.notation.duration), gradeLabels[resolved.grade], loan].filter(Boolean).join(" · ") };
+        },
+        play: openCampaignSolo, listen: listenCampaign, start: beginCampaign, resume: resumeCampaign,
+        discard: (id) => campaign.discard(id), switchAttempt: (id) => campaign.switchAttempt(id),
+        trial: (family) => trials[family] && { label: timbres[family].label, play: () => {
+          trialReturnSong = song;
+          prepareCourseGame(trials[family], "0", "facile", "intero");
+        } },
+        suggestedSpeed: (ref, level) => recommendedSpeed(campaignScore(ref).score, "0", level),
+        speedOptions: [...$("game-speed").options].map(({ value }) => Number(value)),
+        totalStars: () => profile.snapshot().stars.reduce((total, [, count]) => total + count, 0),
+        legacyArrival: () => campaign.snapshot()?.legacyThrough ?? 0,
+      },
+    });
   }
 
   function renderInstrumentTrial(stage, unlocked, previous) {
@@ -882,6 +1242,15 @@
 
   function renderCourse() {
     const progress = courseProgress();
+    if (journey) {
+      $("course-stage").hidden = true;
+      $("bardbound-journey").hidden = false;
+      if (campaignMigration) campaignMigration.then(scanCampaignQualifications);
+      else scanCampaignQualifications();
+      journey.render();
+      renderConcert(progress);
+      return;
+    }
     const { stages } = progress;
     const defaultScene = stages.findIndex(({ unlocked, complete }) => unlocked && !complete);
     const index = selectedCourseStage ?? (defaultScene < 0 ? stages.length - 1 : defaultScene);
@@ -963,22 +1332,29 @@
     if (saved && card.nextElementSibling !== stage) stage.before(card);
     if (!saved && card.previousElementSibling !== stage) stage.after(card);
     card.hidden = false;
-    const program = concerts.find(({ id }) => id === (saved ? saved.program ?? lanternConcert.id : concertSelection));
     const select = $("concert-program");
+    const available = (program) => program.legs.every(({ id }) => concertEditions[id].some((edition) => scoreById.has(edition)));
+    const programs = concerts.filter((program, index) => index < 2 || saved?.program === program.id || (journey && available(program)));
+    const program = programs.find(({ id }) => id === (saved ? saved.program ?? lanternConcert.id : concertSelection)) ?? lanternConcert;
+    concertSelection = program.id;
+    select.replaceChildren(...programs.map(({ id, title }) => new Option(title, id)));
     select.value = program.id;
     select.disabled = Boolean(saved);
     write("concert-title", program.title);
     const legs = saved?.legs ?? concertLineup(program);
     const next = saved?.results.length;
-    const open = Boolean(saved) || (program === chamberConcert ? progress.stages[5].unlocked
-      : progress.stages[0].complete || courseStart >= 1);
+    const newChapter = program === pluckedConcert ? "lago" : program === festivalConcert ? "borgo" : null;
+    const open = available(program) && (Boolean(saved) || (newChapter ? Boolean(campaign?.view(newChapter).best)
+      : program === chamberConcert ? progress.stages[5].unlocked : progress.stages[0].complete || courseStart >= 1));
     const best = performanceEvents.loadConcert(program.id);
     const start = $("start-concert");
-    const title = (id) => presets.find((item) => item.id === id).title;
+    const title = (id) => presets.find((item) => item.id === id)?.title ?? bardboundCatalog?.metadataFor(id)?.title ?? id;
     start.disabled = !open;
     start.textContent = saved ? "Riprendi · " + title(legs[next].id) : "Inizia";
     $("discard-concert").hidden = !saved;
-    write("concert-status", saved ? (next === 1 ? "1 brano concluso" : next + " brani conclusi") + " su " + legs.length
+    write("concert-status", !available(program) ? "Serve una partitura in preparazione."
+      : saved ? (next === 1 ? "1 brano concluso" : next + " brani conclusi") + " su " + legs.length
+      : !open && newChapter ? "Completa l’Esibizione di " + campaign.view(newChapter).chapter.title + "."
       : !open ? (program === chamberConcert ? "Raggiungi Orchestra per aprire il concerto." : "Completa il Bosco per aprire il concerto.")
       : best?.medal ? "Medaglia " + best.label + " · " + scoreText(best.score) : "Tre brani · Una medaglia per la scaletta.");
     $("concert-list").replaceChildren(...legs.map(({ id, arrangement, edition }, index) => {
@@ -1017,8 +1393,9 @@
 
   function renderGroupRoles() {
     const group = groupArrangement(song, $("track").value);
-    $("group-roles").hidden = !group;
-    if (!group) return;
+    const available = Boolean(group && catalogAccess(song).unlocked);
+    $("group-roles").hidden = !available;
+    if (!available) return;
     const selected = groupChoices.get(group.key) ?? group.roles[0].id;
     const list = $("group-role-list");
     list.replaceChildren(...group.roles.map((role) => {
@@ -1060,6 +1437,7 @@
       : best ? `${best.label} · ${scoreText(best.score)}` : "Scegli una parte per ciascun brano.");
     write("group-concert-action-label", saved ? "Riprendi il concerto" : "Inizia il concerto");
     $("group-concert-discard").hidden = !saved;
+    $("group-concert-switch").hidden = !groupProgress.alternateConcert();
     $("group-concert-songs").replaceChildren(...groupSet.map((id, index) => {
       const item = presets.find((entry) => entry.id === id);
       const group = groupArrangement(item);
@@ -1250,9 +1628,11 @@
   function concertLineup(program) {
     return program.legs.map((leg) => {
       const item = presets.find(({ id }) => id === leg.id);
+      if (!item) return { ...leg };
       const preferred = preferredEdition(item);
       const allowed = concertEditions[leg.id];
-      const score = allowed.includes(preferred.id) ? preferred : scoreById.get(allowed[0]);
+      const score = allowed.includes(preferred.id) ? preferred : allowed.map((id) => scoreById.get(id)).find(Boolean);
+      if (!score) return { ...leg };
       const choice = score === item ? leg.choice : "0";
       const speed = Number(manuallySetSpeed.get(recordKey(score, choice, leg.level)) ?? recommendedSpeed(score, choice, leg.level));
       return { ...leg, speed, edition: score.id };
@@ -1303,7 +1683,14 @@
 
   function coverPath(item) {
     const source = sourceById.get(item.id);
-    return source ? "assets/kit/covers/" + source.id + ".webp" : null;
+    if (!source) return null;
+    if (!legacyPresets.includes(source)) return familyIcon(editionFamilies(editions.get(source.id)?.[0] ?? source)[0]);
+    return "assets/kit/covers/" + source.id + ".webp";
+  }
+
+  function songTitle(item) {
+    const source = sourceById.get(item.id) ?? item;
+    return bardboundCatalog?.metadataFor(source.id)?.title ?? item.title;
   }
 
   function searchText(text) {
@@ -1413,7 +1800,7 @@
     return img;
   }
 
-  function libraryRow({ item, choice, grade, duration }, level) {
+  function libraryRow({ item, choice, grade, duration }, level, evaluation) {
     const row = document.createElement("li");
     const button = document.createElement("button");
     button.type = "button";
@@ -1435,12 +1822,14 @@
     const description = document.createElement("span");
     description.className = "song-description";
     const title = document.createElement("strong");
-    title.textContent = item.title;
+    title.textContent = songTitle(item);
     const author = document.createElement("small");
     author.textContent = item.author;
     const metadata = document.createElement("small");
     metadata.className = "song-meta";
     metadata.textContent = [gradeLabels[grade], formatTime(duration)].join(" · ");
+    const access = catalogAccess(item, evaluation);
+    if (!access.unlocked) metadata.append(document.createTextNode(" · " + access.details));
     const illustrations = editionIcons(item);
     if (illustrations) metadata.append(illustrations);
     description.append(title, author, metadata);
@@ -1479,7 +1868,7 @@
       art.alt = "";
       art.draggable = false;
       const title = document.createElement("strong");
-      title.textContent = item.title;
+      title.textContent = songTitle(item);
       const tag = document.createElement("small");
       tag.textContent = libraryCategories.find(([category]) => category === item.category)?.[1] ?? item.author;
       button.append(art, title, tag);
@@ -1499,11 +1888,14 @@
   }
 
   function renderLibrary() {
+    const evaluation = journey ? currentRewards() : null;
     const focused = document.activeElement?.dataset.song;
     const genre = $("genre-filter").value;
     const difficulty = $("grade-filter").value;
+    const readyOnly = Boolean(journey && $("library-ready-only").checked);
     const terms = searchText($("library-search").value).trim().split(/\s+/).filter(Boolean);
-    renderSpotlight(!genre && !difficulty && !terms.length);
+    $("library-available").hidden = !journey;
+    renderSpotlight(!genre && !difficulty && !terms.length && !readyOnly);
     for (const chip of $("brani").querySelectorAll("[data-genre]")) {
       chip.setAttribute("aria-pressed", String(chip.dataset.genre === genre));
     }
@@ -1511,8 +1903,9 @@
     for (const item of library) {
       const category = presets.includes(item) && groups.has(item.category) ? item.category : "personali";
       if (genre && category !== genre) continue;
+      if (readyOnly && !catalogAccess(item, evaluation).unlocked) continue;
       if (terms.length) {
-        const searchable = searchText([item.title, item.author, item.genre].filter(Boolean).join(" "));
+        const searchable = searchText([songTitle(item), item.title, item.author, item.genre].filter(Boolean).join(" "));
         if (!terms.every((term) => searchable.includes(term))) continue;
       }
       const choice = trackChoice(item);
@@ -1529,7 +1922,7 @@
       const entries = groups.get(category);
       if (!entries.length) continue;
       entries.sort((a, b) => gradeOrder[a.grade] - gradeOrder[b.grade] ||
-        a.effort - b.effort || titleOrder.compare(a.item.title, b.item.title));
+        a.effort - b.effort || titleOrder.compare(songTitle(a.item), songTitle(b.item)));
       const section = document.createElement("section");
       section.className = "library-section";
       section.dataset.category = category;
@@ -1541,7 +1934,7 @@
       const list = document.createElement("ul");
       list.className = "song-list";
       const rows = entries.map((entry) => {
-        const row = libraryRow(entry, level);
+        const row = libraryRow(entry, level, evaluation);
         if (entry.item.id === focused) nextFocus = row.firstElementChild;
         return row;
       });
@@ -1574,7 +1967,7 @@
     write("edit-score", song.id.startsWith("edit-") ? "Modifica" : "Modifica una copia");
     $("delete-score").hidden = trial || presets.includes(song);
     $("open-recording").hidden = !(OcarinaHeroGuestScores.includes(song) && song.recordings?.length);
-    for (const id of ["feature-title", "listen-title", "game-title"]) write(id, song.title);
+    for (const id of ["feature-title", "listen-title", "game-title"]) write(id, songTitle(song));
     for (const id of ["feature-author", "listen-author"]) write(id, song.author);
     $("feature-cover").src = coverPath(song) ?? familyIcon(audio.timbre);
     chooseTrack();
@@ -1588,7 +1981,9 @@
     const concertLeg = currentConcertLeg();
     const pinned = concertLeg ? (concertLeg.edition ? scoreById.get(concertLeg.edition)
       : concertLeg.arrangement === "ensemble" ? ensembles.get(song.id) : song) : null;
-    performanceItem = groupRun?.role.score ?? ensemblePreview?.score ?? scoreById.get(incomingChallenge?.songId) ?? pinned ?? listeningEdition ?? preferredEdition(song);
+    const campaignScoreId = currentCampaignLeg()?.edition ?? (campaignSolo?.item === song ? campaignSolo.ref.edition : undefined);
+    performanceItem = groupRun?.role.score ?? ensemblePreview?.score ?? scoreById.get(incomingChallenge?.songId)
+      ?? scoreById.get(campaignScoreId) ?? pinned ?? listeningEdition ?? preferredEdition(song);
     ensembleChoice = editionFamilies(performanceItem).length > 1;
     const { track, notation, grade } = trackChart(performanceItem, performanceChoice());
     performanceTrack = track;
@@ -1630,6 +2025,7 @@
     applyTimbre();
     updateRecordDisplay();
     if (!groupRun) renderGroupRoles();
+    renderCatalogDetail();
     renderLibrary();
   }
 
@@ -1669,7 +2065,7 @@
   function updateArrangementControls() {
     const scores = editions.get(song.id);
     for (const control of document.querySelectorAll("[data-arrangement-control]")) {
-      control.hidden = !scores || Boolean(ensemblePreview || concertRun || incomingChallenge);
+      control.hidden = !scores || Boolean(ensemblePreview || concertRun || campaignRun || campaignSolo || incomingChallenge);
       if (control.hidden) continue;
       const focus = control.contains(document.activeElement) ? document.activeElement.dataset.editionSelect : null;
       control.replaceChildren(...scores.map(renderEdition));
@@ -1740,7 +2136,7 @@
   }
 
   function previewEnsemble(score) {
-    if (concertRun || incomingChallenge || ensemblePreview) return;
+    if (concertRun || campaignRun || campaignSolo || incomingChallenge || ensemblePreview) return;
     const source = song;
     const choice = score === source ? $("track").value : "0";
     const { track: part, notation } = trackChart(score, choice);
@@ -1781,9 +2177,12 @@
   function configureGame() {
     const level = $("game-mode").value;
     const trial = editorTrial?.item === song ? editorTrial : null;
+    const locked = !campaignSolo && !campaignRun && !concertRun && !groupRun && !catalogAccess(song).unlocked;
+    if (locked) $("game-format").value = "frase";
     const practice = Boolean(trial || ensemblePreview) || song === harpWarmup || $("game-format").value === "frase";
     const suggestedSpeed = recommendedSpeed(performanceItem, performanceChoice(), level);
-    const speed = String(groupRun?.leg?.speed ?? incomingChallenge?.speed ?? currentConcertLeg()?.speed ??
+    const leg = currentCampaignLeg();
+    const speed = String(groupRun?.leg?.speed ?? incomingChallenge?.speed ?? leg?.speed ?? currentConcertLeg()?.speed ??
       manuallySetSpeed.get(recordKey(performanceItem, performanceChoice(), level)) ?? suggestedSpeed);
     $("game-speed").value = speed;
     const optimizeThumbs = incomingChallenge?.optimizeThumbs ?? adaptiveFingering;
@@ -1794,12 +2193,14 @@
     phraseGoal = performanceEvents.getGoal(performanceItem.id, chart);
     $("game-phrase-goal").hidden = !phraseGoal || Boolean(ensemblePreview);
     write("game-phrase-goal", phraseGoal ? phraseGoal.title + " · " + phraseGoal.hint : "");
-    $("game-challenge").hidden = !incomingChallenge && !concertRun;
+    $("game-challenge").hidden = !incomingChallenge && !concertRun && !campaignRun;
     $("leave-challenge").hidden = !incomingChallenge;
     write("game-challenge", incomingChallenge ? "Sfida · Stesso spartito, livello e velocità."
+      : campaignRun ? "Esibizione · " + (campaignRun.index + 1) + " / 3"
       : concertRun ? concerts.find(({ id }) => id === (concertRun.checkpoint.program ?? lanternConcert.id)).title +
         " · " + (concertRun.index + 1) + " / " + concertRun.checkpoint.legs.length : "");
-    $("game-format").closest("label").hidden = Boolean(trial || instrumentTrial || ensemblePreview || groupRun?.leg) || song === harpWarmup;
+    $("game-format").closest("label").hidden = Boolean(locked || trial || instrumentTrial || ensemblePreview || groupRun?.leg
+      || campaignRun || campaignSolo) || song === harpWarmup;
     $("editor-trial-back").hidden = !trial;
     $("editor-trial-result-back").hidden = !trial;
     $("instrument-trial-result-back").hidden = !instrumentTrial;
@@ -1937,7 +2338,10 @@
       settings: { audio, looks, courseStart, legacyHarp, scrollRate,
         workshop: workshopMilestones(), editions: editionSettings },
       concert: performanceEvents.loadConcert(), chamberConcert: performanceEvents.loadConcert(chamberConcert.id),
+      concertSummaries: performanceEvents.loadConcertSummaries(),
       concertProgress: performanceEvents.loadConcertProgress(), goals: performanceEvents.earnedGoals(),
+      ...(campaign ? { bardboundCampaign: campaign.snapshot(), bardboundRewards: readRewards(), bardboundLegacy: inheritedCatalog } : {}),
+      ...(OcarinaHeroGroupProgress.readSnapshot ? { group: OcarinaHeroGroupProgress.readSnapshot() } : {}),
     };
   }
 
@@ -1966,6 +2370,14 @@
   }
 
   function restoreDiary(raw) {
+    const lock = navigator.locks;
+    const apply = () => applyDiary(raw);
+    if (!lock?.request || typeof BardboundCampaign === "undefined") return apply();
+    return lock.request(BardboundCampaign.key, () => lock.request(OcarinaHeroProfile.key,
+      () => lock.request(BardboundRewards.key, apply)));
+  }
+
+  function applyDiary(raw) {
     const incoming = OcarinaHeroProfileTransfer.validate(raw, { validScore, looks: OcarinaHeroLooks });
     const settings = incoming.settings;
     const nextRecords = mergeDiaryRecords(recordsKey, records, incoming.records);
@@ -1979,7 +2391,8 @@
     const nextCourseStart = Math.max(courseStart, settings.courseStart ?? 0);
     const nextLegacyHarp = legacyHarp || Boolean(settings.legacyHarp);
     const nextScrollRate = settings.scrollRate ?? scrollRate;
-    const nextProfile = OcarinaHeroProfile.mergeSnapshots(profile.snapshot(), incoming.profile);
+    const previousProfile = profile.snapshot();
+    const nextProfile = OcarinaHeroProfile.mergeSnapshots(previousProfile, incoming.profile);
     const nextWorkshop = [...new Set([...workshopMilestones(), ...(settings.workshop ?? [])])];
     const importedEditions = settings.editions ?? (settings.arrangements &&
       migrateArrangements(settings.arrangements, new Map(incoming.records), Boolean(settings.legacyHarp)));
@@ -1988,6 +2401,35 @@
       unlocked: [...editionSettings.unlocked, ...(importedEditions?.unlocked ?? [])],
     });
     const nextLibrary = [...songs.values()];
+    const extra = [];
+    let conflicts = 0;
+    const legacyDiary = incoming.bardboundLegacy === undefined && !incoming.bardboundCampaign &&
+      Boolean(incoming.profile?.name || incoming.records.length);
+    const oldStage = legacyDiary ? courseProgress(nextRecords, nextCourseStart).stages.findLastIndex(({ unlocked }) => unlocked) : -1;
+    const importedCampaign = incoming.bardboundCampaign ?? (legacyDiary
+      ? { version: 1, legacyThrough: BardboundCampaign.legacyArrivalFor(oldStage), progress: {} } : null);
+    if (importedCampaign) {
+      const localCampaign = campaign ?? BardboundCampaign.create();
+      const merged = BardboundCampaign.mergeSnapshots(localCampaign.snapshot(), importedCampaign);
+      if (!merged) throw new Error("Non è stato possibile unire le Esibizioni di Bardbound.");
+      conflicts += merged.skipped.length;
+      extra.push([BardboundCampaign.key, JSON.stringify(merged.snapshot)]);
+    }
+    if (incoming.bardboundRewards || legacyDiary) {
+      const rewards = readRewards();
+      const merged = legacyDiary ? importLegacyQualificationRecords(rewards, incoming.records)
+        : BardboundRewards.mergeSnapshots(rewards, incoming.bardboundRewards);
+      if (!merged) throw new Error("Non è stato possibile unire quest e trofei.");
+      extra.push([BardboundRewards.key, JSON.stringify(merged)]);
+    }
+    if (incoming.bardboundLegacy || legacyDiary) extra.push([bardboundLegacyAccessKey, "1"]);
+    if (incoming.group) {
+      const merged = OcarinaHeroGroupProgress.mergeSnapshots(OcarinaHeroGroupProgress.readSnapshot(), incoming.group);
+      const entries = merged && OcarinaHeroGroupProgress.storageEntries(merged.snapshot);
+      if (!entries) throw new Error("Non è stato possibile unire i dati delle esecuzioni in gruppo.");
+      conflicts += merged.skipped.length;
+      extra.push(...entries);
+    }
     writeDiaryEntries([
       [recordsKey, JSON.stringify([...nextRecords])], [legacyRecordsKey, JSON.stringify([...nextLegacy])],
       [reducedChartRecordsKey, JSON.stringify([...nextReduced])], [libraryKey, JSON.stringify(nextLibrary)],
@@ -1995,7 +2437,7 @@
       [courseStartKey, String(nextCourseStart)], [legacyHarpKey, nextLegacyHarp ? "1" : "0"],
       [scrollRateKey, String(nextScrollRate)], [workshopKey, JSON.stringify(nextWorkshop)],
       [editionsKey, JSON.stringify(nextEditions)],
-      [OcarinaHeroProfile.key, JSON.stringify(nextProfile)], ...performanceEvents.restoredPerformanceEntries(incoming),
+      [OcarinaHeroProfile.key, JSON.stringify(nextProfile)], ...performanceEvents.restoredPerformanceEntries(incoming), ...extra,
     ]);
     records = nextRecords;
     legacyRecords = nextLegacy;
@@ -2009,11 +2451,18 @@
     if (!hasInstrument(audio.timbre)) audio.timbre = "ocarina";
     $("game-scroll").value = String(scrollRate);
     profile.merge(nextProfile);
+    if (incoming.bardboundLegacy || legacyDiary) inheritedCatalog = true;
     updateProfile();
     syncLibrary(nextLibrary);
     applyAudio();
     updateRecordDisplay();
     chooseTrack();
+    if (screen === "profilo") renderGroupDiary();
+    return ["Copia unita al Diario di questo dispositivo.",
+      previousProfile.name !== nextProfile.name ? "Nel Diario ora compare " + nextProfile.name + "." : "",
+      conflicts === 1 ? "È stata conservata una voce locale in conflitto."
+        : conflicts > 1 ? "Sono state conservate " + conflicts + " voci locali in conflitto." : "",
+    ].filter(Boolean).join(" ");
   }
 
   function showLibraryStatus(text, isError = false) {
@@ -2034,7 +2483,10 @@
       if (!Number.isSafeInteger(latest?.build) || latest.build <= build ||
           typeof latest.version !== "string" || !/^[a-z0-9-]+$/.test(latest.version)) return;
       const update = $("app-update");
-      update.href = "./?v=" + latest.version + "#brani";
+      const target = new URL(location.href);
+      target.searchParams.set("v", latest.version);
+      if (!target.hash) target.hash = "#brani";
+      update.href = target.href;
       update.hidden = false;
     } catch {
       // The app remains usable when the update check can't reach the server.
@@ -2068,8 +2520,9 @@
   function saveEditorScore(draft) {
     const item = { ...draft, id: draft.id ?? localId("edit") };
     const saved = persistLibrary([item]);
+    if (!saved) return "";
     selectSong(item);
-    showLibraryStatus(saved ? "Spartito salvato nella libreria." : "Spartito disponibile per questa sessione.");
+    showLibraryStatus("Spartito salvato nella libreria.");
     location.hash = "brani";
     return item.id;
   }
@@ -2225,6 +2678,11 @@
       groupTakeId = undefined;
       chooseTrack();
     }
+    if (next !== "gioca" && (campaignRun || campaignSolo)) {
+      campaignRun = null;
+      campaignSolo = null;
+      chooseTrack();
+    }
     if (next !== "gioca" && (incomingChallenge || concertRun)) {
       const previous = concertRun?.returnSong;
       incomingChallenge = null;
@@ -2239,7 +2697,7 @@
     reset();
     screen = next;
     document.body.dataset.screen = screen;
-    const tab = screen === "gioca" && (concertRun || groupConcert) ? "percorso"
+    const tab = screen === "gioca" && (concertRun || groupConcert || campaignRun || campaignSolo) ? "percorso"
       : ["catalogo", "editor", "brano", "ascolta", "gioca"].includes(screen) ? "brani"
         : screen;
     $("import-button").hidden = screen !== "brani" && screen !== "catalogo";
@@ -2267,6 +2725,7 @@
     if (screen === "suona") applyTimbre();
     if (screen === "bottega") {
       shop.enter(audio.timbre);
+      renderSongShop();
       $("bottega-title").focus({ preventScroll: true });
     }
     resizeGame();
@@ -2316,12 +2775,13 @@
     const stopLabel = practice ? "Esci dall’allenamento" : "Ferma";
     $("game-stop").setAttribute("aria-label", stopLabel);
     $("game-stop").title = stopLabel;
-    $("replay").disabled = loading;
+    $("replay").disabled = loading || Boolean(campaignRun?.review);
     $("results").hidden = !result;
     renderGroupResult();
     for (const control of $("gioca").querySelectorAll(".game-settings select, .game-settings input")) {
       control.disabled = Boolean(playRun) || loading ||
-        Boolean((concertRun || groupConcert || incomingChallenge || ensemblePreview) && ["game-mode", "game-speed", "game-format"].includes(control.id));
+        Boolean((concertRun || groupConcert || campaignRun || incomingChallenge || ensemblePreview)
+          && ["game-mode", "game-speed", "game-format"].includes(control.id));
     }
     $("listen-speed").disabled = Boolean(listenRun) || loading;
     $("game-instrument-picker").disabled = Boolean(playRun) || loading || Boolean(instrumentTrial);
@@ -2427,7 +2887,9 @@
   }
 
   async function start(mode, { previousCoverage = null, passagePractice = null } = {}) {
-    if (mode !== screen || (mode === "gioca" && touchLandscape.matches && !passagePractice)) return;
+    if (mode !== screen || (mode === "gioca" && (campaignRun?.review || (touchLandscape.matches && !passagePractice)))) return;
+    if (mode === "gioca" && $("game-format").value !== "frase" && !campaignSolo && !campaignRun && !concertRun &&
+        !groupRun && !catalogAccess(song).unlocked) return;
     reset();
     const part = mode === "gioca" ? passagePractice?.part ?? playChart : chart;
     if (!part?.notes.length) {
@@ -2511,7 +2973,8 @@
         overlaps: playing ? overlappingNotes(round.notes) : null,
         family, voiceFor, sections, beats: sections.length ? part.beats.map((start) => start / speed) : [],
         goal: practice ? null : phraseGoal, challenge: incomingChallenge, chart: part,
-        group: playingGroup, counterpart, take, takeEvents: playingGroup && !practice ? [] : null,
+        group: playingGroup, campaign: playing && !practice ? campaignRun : null, fixedConcert: Boolean(concertRun),
+        counterpart, take, takeEvents: playingGroup && !practice ? [] : null,
         takeHolds: playingGroup && !practice ? new Map() : null,
         gold: playing && !practice && isCatalogEdition()
           ? OcarinaHeroGoldPhrases.create(performanceItem.id, part, round, speed, { backing, notation: chart }) : null,
@@ -2677,6 +3140,9 @@
         const stars = starsFor(result.accuracy ?? 0, result.coverage);
         write("results-title", run.changeTrial ? "Cambio completato" : instrumentTrial ? "Prova completata" :
           run.practice ? "Frase completata" : "Brano completato");
+        const name = journey ? profile.snapshot().name : "";
+        $("results-player").hidden = !name;
+        write("results-player", name);
         const resultStars = $("results-stars");
         resultStars.setAttribute("aria-label", stars + " stelle su 3");
         for (const [index, star] of [...resultStars.children].entries()) {
@@ -2701,6 +3167,7 @@
         write("results-record", record);
         $("results-record").toggleAttribute("data-tokens", /\bgetton[ei]\b/u.test(record));
         showPhrases(run, comparison?.deltas);
+        saveRewardEvidence(run, entry);
       } else {
         write("listen-status", "Ascolto concluso.");
       }
@@ -3152,10 +3619,17 @@
     write("results-phrase-goal", goal ? run.goal.title + " · " + (goal.complete ? "Frase conquistata" : goal.percent + "%") : "");
 
     const concert = !run.practice && concertRun;
-    $("next-concert").hidden = !concert;
-    $("leave-concert").hidden = !concert;
+    const active = run.campaign;
+    $("next-concert").hidden = !concert && !active;
+    $("leave-concert").hidden = !concert && !active;
+    $("next-concert").disabled = Boolean(active);
     $("next-concert").textContent = "Prossimo brano";
-    write("results-concert", concert ? addConcertResult(entry) : "");
+    write("results-concert", concert ? addConcertResult(entry) : active ? "Salvataggio dell’Esibizione…" : "");
+    if (active) {
+      active.pending = { ...active.active.legs[active.index], ...entry };
+      active.review = true;
+      saveCampaignRound(active);
+    }
 
     let comparison;
     let personal = false;
@@ -4330,6 +4804,20 @@
     $("start-concert").focus();
   });
   $("next-concert").addEventListener("click", () => {
+    if (campaignRun) {
+      if (campaignRun.pending) {
+        $("next-concert").disabled = true;
+        write("results-concert", "Salvataggio dell’Esibizione…");
+        saveCampaignRound(campaignRun);
+      } else if (campaignRun.summary) {
+        location.hash = "percorso";
+      } else {
+        campaignRun.index = campaignRun.active.results.length;
+        if (prepareCampaignLeg()) $("game-toggle").focus({ preventScroll: true });
+        else write("results-concert", "La partitura successiva non è disponibile in questa build.");
+      }
+      return;
+    }
     if (!concertRun) return;
     const { legs, results } = concertRun.checkpoint;
     if (results.length < legs.length) {
@@ -4365,6 +4853,7 @@
     if (group) groupChoices.set(group.key, event.target.value);
   });
   $("group-play").addEventListener("click", () => {
+    if (!catalogAccess(song).unlocked) return;
     const group = groupArrangement(song, $("track").value);
     if (group) openGroupRole(group, groupChoices.get(group.key) ?? group.roles[0].id);
   });
@@ -4377,6 +4866,13 @@
     if (!progress || !confirm("Abbandonare il concerto in corso?")) return;
     groupProgress.discardConcert(progress.id);
     renderGroupConcert();
+  });
+  $("group-concert-switch").addEventListener("click", () => {
+    const alternate = groupProgress.alternateConcert();
+    if (!alternate) return;
+    const outcome = groupProgress.switchConcert(alternate.id);
+    renderGroupConcert();
+    if (!outcome.ok) write("group-concert-status", "Impossibile aprire l’altra scaletta.");
   });
   $("group-stage-take").addEventListener("change", (event) => { groupTakeId = event.target.value || undefined; });
   $("group-change-role").addEventListener("click", () => { location.hash = "brano"; });
@@ -4408,15 +4904,36 @@
   }
   $("genre-filter").addEventListener("change", renderLibrary);
   $("grade-filter").addEventListener("change", renderLibrary);
+  $("library-ready-only").addEventListener("change", renderLibrary);
   $("game-mode").addEventListener("change", () => {
     configureGame();
     renderLibrary();
   });
   $("game-format").addEventListener("change", configureGame);
   $("game-phrase").addEventListener("change", configureGame);
-  $("play-song").addEventListener("click", () => {
+  $("play-song").addEventListener("click", (event) => {
+    if (!catalogAccess(song).unlocked) {
+      event.preventDefault();
+      return;
+    }
     $("game-format").value = "intero";
     configureGame();
+  });
+  $("feature-buy-song").addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    const item = song;
+    const state = catalogAccess(item);
+    if (!state.purchaseId || state.unlocked || !state.ready) return;
+    button.disabled = true;
+    const outcome = await profile.buy(state.purchaseId);
+    if (item === song) {
+      configureGame();
+      renderCatalogDetail();
+      renderGroupRoles();
+      if (!outcome.ok) write("feature-unlock", outcome.reason === "funds" ? "Gettoni insufficienti." : "Acquisto non salvato. Riprova.");
+    }
+    renderSongShop();
+    renderLibrary();
   });
   $("try-phrase").addEventListener("click", () => {
     $("game-format").value = "frase";
@@ -4697,6 +5214,13 @@
   touchLandscape.addEventListener("change", renderPracticeOrientation);
   window.addEventListener("pageshow", checkVersion);
   window.addEventListener("storage", (event) => {
+    if (campaign && event.key === BardboundCampaign.key && screen === "percorso") renderCourse();
+    if (journey && (event.key === BardboundRewards.key || event.key === OcarinaHeroProfile.key)) {
+      renderCatalogDetail();
+      if (screen === "profilo") renderCampaignDiary();
+      if (screen === "bottega") renderSongShop();
+      renderLibrary();
+    }
     const groupKeys = OcarinaHeroGroupProgress.keys;
     if (screen === "percorso" && (event.key === groupKeys.concerts || event.key === null)) renderGroupConcert();
     if (screen === "profilo" && (event.key === groupKeys.takes || event.key === null)) renderGroupDiary();
@@ -4725,6 +5249,21 @@
     if (saved) syncLibrary(saved);
   });
 
+  if (campaign) {
+    try {
+      const legacy = localStorage.getItem(bardboundLegacyAccessKey);
+      inheritedCatalog = legacy === "1" || (legacy === null && (records.size > 0 || Boolean(profile.snapshot().name)));
+      if (legacy === null) localStorage.setItem(bardboundLegacyAccessKey, inheritedCatalog ? "1" : "0");
+    } catch {}
+    const legacyReached = courseProgress().stages.findLastIndex(({ unlocked }) => unlocked);
+    const pending = inheritedCatalog && campaign.snapshot()?.legacyThrough === null
+      ? saveRewards((snapshot) => importLegacyQualificationRecords(snapshot, records)) : Promise.resolve(true);
+    campaignMigration = pending.then((saved) => saved && campaign.migrateLegacy(legacyReached)).then(() => {
+      campaignMigration = null;
+      if (screen === "percorso") renderCourse();
+    });
+    journey = createJourney();
+  }
   updateProfile();
   applyAudio();
   selectSong(library[0]);

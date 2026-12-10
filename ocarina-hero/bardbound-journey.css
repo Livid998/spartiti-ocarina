@@ -1,0 +1,216 @@
+.bardbound-journey {
+  display: grid;
+  gap: .9rem;
+  min-width: 0;
+  margin-block: 1rem;
+}
+
+.bardbound-name-card,
+.bardbound-set {
+  display: grid;
+  justify-items: start;
+  gap: .75rem;
+  padding: clamp(1rem, 3vw, 1.6rem);
+  border: 1px solid #ba9b6b66;
+  border-radius: .85rem;
+  background: #192d38;
+}
+
+.bardbound-name-card {
+  justify-items: stretch;
+  max-width: 36rem;
+}
+
+.bardbound-name-card label {
+  display: grid;
+  gap: .6rem;
+  font: 1.65rem var(--display-font, Georgia, serif);
+}
+
+.bardbound-name-card input {
+  box-sizing: border-box;
+  min-height: 48px;
+  width: 100%;
+  font: 1rem system-ui, sans-serif;
+}
+
+.bardbound-name-card p,
+.bardbound-set :is(h3, p),
+.bardbound-zone-copy :is(p, h2) {
+  margin: 0;
+}
+
+.bardbound-zone-art {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: end;
+  align-items: end;
+  gap: .8rem;
+  min-height: clamp(13rem, 55vw, 22rem);
+  padding: 1rem;
+  overflow: hidden;
+  border: 1px solid #ba9b6b66;
+  border-radius: .85rem;
+  background: linear-gradient(110deg, var(--scene-tone), #1c3442);
+}
+
+.bardbound-zone-scene,
+.bardbound-zone-art::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.bardbound-zone-scene {
+  z-index: -2;
+  object-fit: cover;
+  object-position: center 45%;
+}
+
+.bardbound-zone-art::after {
+  z-index: -1;
+  background: linear-gradient(180deg, #0d172000 35%, #0d1720f5 100%);
+  content: "";
+}
+
+.bardbound-zone-copy {
+  flex: 1 1 12rem;
+}
+
+.bardbound-eyebrow,
+.bardbound-tag {
+  font-weight: 700;
+  color: #ffda95;
+}
+
+.bardbound-patch {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  margin: 0;
+}
+
+.bardbound-eyebrow {
+  letter-spacing: .04em;
+}
+
+.bardbound-tag {
+  padding: .2rem .65rem;
+  border: 1px solid #ffda9577;
+  border-radius: 2rem;
+}
+
+.bardbound-dialogue {
+  margin: 0;
+  padding: .65rem 1rem;
+  border-inline-start: 2px solid #e8bc78;
+  font-size: 1.07rem;
+  line-height: 1.55;
+}
+
+.bardbound-section-title {
+  margin: .15rem 0 0;
+}
+
+.bardbound-songs,
+.bardbound-lineup {
+  display: grid;
+  gap: .5rem;
+  width: 100%;
+  margin: 0;
+}
+
+.bardbound-songs {
+  padding: 0;
+  list-style: none;
+}
+
+.bardbound-song,
+.bardbound-leg {
+  padding: .65rem;
+  border: 1px solid #93a6aa44;
+  border-radius: .6rem;
+  background: #172a35;
+}
+
+.bardbound-song {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+}
+
+.bardbound-song-copy,
+.bardbound-leg > strong {
+  display: grid;
+  gap: .2rem;
+}
+
+.bardbound-song-copy {
+  flex: 1;
+}
+
+.bardbound-lineup {
+  box-sizing: border-box;
+  padding-inline-start: 1.4rem;
+}
+
+.bardbound-actions,
+.bardbound-picks,
+.bardbound-leg-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .5rem;
+}
+
+.bardbound-leg-controls {
+  margin-block-start: .45rem;
+}
+
+.bardbound-leg-controls label {
+  display: grid;
+  gap: .2rem;
+}
+
+.bardbound-journey :is(.button, select) {
+  min-height: 44px;
+}
+
+.bardbound-song-icon,
+.bardbound-zone-crest {
+  flex-shrink: 0;
+  object-fit: cover;
+  border-radius: .4rem;
+}
+
+.bardbound-journey > .button {
+  justify-self: start;
+}
+
+.bardbound-diary details {
+  margin-block: .4rem;
+  padding: .6rem .8rem;
+  border: 1px solid #ba9b6b66;
+  border-radius: .6rem;
+}
+
+.bardbound-diary summary {
+  padding-block: .4rem;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.bardbound-filter {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: .35rem;
+}
+
+.bardbound-filter input {
+  accent-color: #eaca89;
+}

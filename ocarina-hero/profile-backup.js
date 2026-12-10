@@ -91,11 +91,12 @@ const OcarinaHeroBackup = (() => {
       exportButton.disabled = true;
       try {
         const data = decode(await source.text());
-        if ((await applySnapshot(data)) === false) {
+        const outcome = await applySnapshot(data);
+        if (outcome === false) {
           show("I dati della copia non sono riconosciuti.", true);
           return false;
         }
-        show("Copia unita al Diario di questo dispositivo.");
+        show(typeof outcome === "string" ? outcome : "Copia unita al Diario di questo dispositivo.");
         return true;
       } catch (error) {
         show(error?.message === invalidMessage ? invalidMessage : "Impossibile importare la copia del Diario.", true);

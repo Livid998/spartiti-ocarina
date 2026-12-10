@@ -446,25 +446,32 @@ const OcarinaHeroAccompaniment = (({ tempoTimeline }, ensembleScores, concertSco
         duration <= 0 || !Number.isFinite(duration) || !Number.isFinite(speed) || speed <= 0) return [];
     const { secondsAt, tickAt } = tempoTimeline(ticksPerBeat, tempoChanges);
     const until = from + duration;
-    const trackKey = songId + ":" + trackIndex;
+    const repertoire = typeof module === "object" ? require("./bardbound-repertoire.js") :
+      typeof BardboundRepertoire === "undefined" ? null : BardboundRepertoire;
+    const sourceId = repertoire?.backingSourceFor(songId) ?? songId;
+    const trackKey = sourceId + ":" + trackIndex;
     const render = (rows, options) => makeEnsemble(rows, { from, until, speed, secondsAt,
       mix: scoreMix(track, secondsAt, speed), trim: backingTrims[trackKey] ?? 1, ...options });
-    const performance = performances.backingFor(songId, concertScores.backing, harmonicScores, ticksPerBeat);
-    if (Array.isArray(performance)) return render(performance, { dynamic: true, separateLead: true });
+    const writtenEdition = repertoire?.backingFor(songId);
+    const renderWritten = (rows, separateLead = true) => render(writtenEdition ? [...rows, ...writtenEdition] : rows,
+      { dynamic: true, separateLead });
+    if (sourceId === songId && writtenEdition) return renderWritten([]);
+    const performance = performances.backingFor(sourceId, concertScores.backing, harmonicScores, ticksPerBeat);
+    if (Array.isArray(performance)) return renderWritten(performance);
     const ensemble = ensembleScores[trackKey] ?? concertScores.backing[trackKey];
-    if (ensemble) return render(ensemble);
-    if (songId === "rondo-all-hyruliana" && trackIndex === 0) {
-      return render(rondoArrangement(ticksPerBeat), { dynamic: true });
+    if (ensemble) {
+      return writtenEdition
+        ? renderWritten(ensemble.map(([at, length, role, ...pitches]) => [at, length, role, .83, ...pitches]))
+        : render(ensemble);
+    }
+    if (sourceId === "rondo-all-hyruliana" && trackIndex === 0) {
+      return renderWritten(rondoArrangement(ticksPerBeat), sourceId !== songId);
     }
     const harmonic = harmonicScores[trackKey];
-    if (harmonic) {
-      return render(harmonic, { dynamic: true, separateLead: true });
-    }
+    if (harmonic) return renderWritten(harmonic);
     const written = writtenParts[trackKey];
-    if (written) {
-      const rows = orchestrateWritten(written, ticksPerBeat, songId === "inno");
-      return render(rows, { dynamic: true });
-    }
+    if (written) return renderWritten(orchestrateWritten(written, ticksPerBeat, sourceId === "inno"), sourceId !== songId);
+    if (writtenEdition) return renderWritten([]);
 
     const events = [];
     const firstBeat = Math.max(0, Math.floor(tickAt(from) / ticksPerBeat));

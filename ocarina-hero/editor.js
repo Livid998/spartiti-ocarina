@@ -4,6 +4,7 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
   const { melodyIntervals, noteName } = OcarinaMidi;
   const { tempoTimeline, validMeter } = OcarinaHeroMusic;
   const $ = (id) => document.getElementById(id);
+  const form = $("score-editor");
   const title = $("editor-title");
   const tempo = $("editor-bpm");
   const meter = $("editor-meter");
@@ -20,12 +21,13 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
   const status = $("editor-status");
   const barsPerPage = 8;
   const quarterWidth = 42;
-  const zoomLevels = [1, 1.5, 2];
-  const rowHeight = 24;
+  const zoomLevels = [.75, 1, 1.5, 2, 3];
+  const rowHeight = 30;
   const draftPrefix = "ocarinaHero.editorDraft.v2.";
   const maxDurationBeats = 32768;
   const beatFormatter = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 7, useGrouping: false });
-  const durationButtons = [...$("score-editor").querySelectorAll("[data-duration]")];
+  const positionFormatter = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 2, useGrouping: false });
+  const durationButtons = [...form.querySelectorAll("[data-duration]")];
   const undoStack = [];
   const redoStack = [];
   let state;
@@ -33,12 +35,44 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
   let draftKey;
   let nextId = 0;
   let draftDirty = false;
+  let draftSaved = false;
   let persistTimer;
   let playbackToken = 0;
   let audioFrame = 0;
   let playing = false;
+  let playbackOrigin;
   let interaction;
   let lastDrag;
+
+  zoom.replaceChildren(...zoomLevels.map((level) => new Option(level * 100 + "%", String(level))));
+  const rests = document.createElement("div");
+  rests.className = "editor-rests";
+  rests.setAttribute("aria-hidden", "true");
+  grid.prepend(rests);
+  const draftBadge = document.createElement("span");
+  draftBadge.className = "editor-draft-state";
+  draftBadge.setAttribute("role", "status");
+  $("editor-status").before(draftBadge);
+  const navigator = document.createElement("div");
+  navigator.className = "editor-note-navigation";
+  navigator.setAttribute("role", "group");
+  navigator.setAttribute("aria-label", "Selezione e posizione della nota");
+  function editorButton(label, symbol, action) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "button secondary";
+    button.setAttribute("aria-label", label);
+    button.title = label;
+    button.textContent = symbol;
+    button.addEventListener("click", action);
+    navigator.append(button);
+    return button;
+  }
+  const previous = editorButton("Seleziona la nota precedente", "‹ Nota", () => selectNeighbor(-1));
+  const following = editorButton("Seleziona la nota successiva", "Nota ›", () => selectNeighbor(1));
+  const left = editorButton("Sposta la nota a sinistra", "←", () => nudge(-1));
+  const right = editorButton("Sposta la nota a destra", "→", () => nudge(1));
+  $("editor-add").parentElement.before(navigator);
 
   pitch.replaceChildren(...Array.from({ length: 128 }, (_, note) => new Option(noteName(note), String(note))));
   $("editor-pitches").replaceChildren(...Array.from({ length: 128 }, (_, row) => {
@@ -93,6 +127,8 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
   function clearDraft() {
     clearTimeout(persistTimer);
     draftDirty = false;
+    draftSaved = false;
+    draftBadge.textContent = "";
     try { localStorage.removeItem(draftKey); } catch {}
   }
 
@@ -103,13 +139,27 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
       localStorage.setItem(draftKey, JSON.stringify({
         state: { ...state, title: title.value.trim() },
         view,
+        tempo: tempo.value,
       }));
-    } catch {}
+      draftDirty = false;
+      draftSaved = true;
+      draftBadge.textContent = "Bozza salvata sul dispositivo";
+      draftBadge.classList.remove("is-error");
+    } catch {
+      draftBadge.textContent = "La bozza è aperta in questa sessione. Il salvataggio locale è fallito.";
+      draftBadge.classList.add("is-error");
+    }
   }
 
   function schedulePersist() {
+    if (!draftDirty || playing) return;
     clearTimeout(persistTimer);
     persistTimer = setTimeout(persist, 220);
+  }
+
+  function trackView() {
+    if (draftSaved && !playing) draftDirty = true;
+    schedulePersist();
   }
 
   function readDraft() {
@@ -161,7 +211,10 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
     };
     const saved = readDraft();
     state = saved ? { ...saved.state, id: initial.id } : initial;
-    draftDirty = Boolean(saved);
+    draftDirty = false;
+    draftSaved = Boolean(saved);
+    draftBadge.textContent = saved ? "Bozza salvata sul dispositivo" : "";
+    draftBadge.classList.remove("is-error");
     nextId = state.notes.reduce((high, { id }) => Math.max(high, id), 0);
     const first = state.notes[0];
     view = { tick: Math.max(0, Number(saved?.view?.tick) || 0), pitch: first?.pitch ?? 60,
@@ -178,6 +231,7 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
     undoStack.length = redoStack.length = 0;
     message(saved ? "Bozza ripristinata" : "");
     updateDetails();
+    if (saved && typeof saved.tempo === "string" && saved.tempo.length <= 20) tempo.value = saved.tempo;
     render();
   }
 
@@ -223,6 +277,7 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
     stop();
     to.push(snapshot());
     ({ state, view } = item);
+    draftDirty = true;
     message("");
     updateDetails();
     enter();
@@ -235,6 +290,26 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
     element.style.left = pixels(tick - first) + "px";
   }
 
+  function renderRests(pageStart, pageEnd) {
+    const ranges = [];
+    let tick = pageStart;
+    function gap(until) {
+      if (until - tick < step()) return;
+      const span = document.createElement("span");
+      span.style.left = pixels(tick - pageStart) + "px";
+      span.style.width = pixels(until - tick) + "px";
+      ranges.push(span);
+    }
+    for (const { start, end } of state.notes) {
+      if (start >= pageEnd) break;
+      if (end <= pageStart) continue;
+      gap(start);
+      tick = end;
+    }
+    gap(Math.min(pageEnd, state.endTick));
+    rests.replaceChildren(...ranges);
+  }
+
   function render() {
     const pageStart = view.page * pageTicks();
     const pageEnd = pageStart + pageTicks();
@@ -242,6 +317,7 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
     scroll.style.setProperty("--roll-width", pixels(pageTicks()) + "px");
     roll.style.setProperty("--beat-width", pixels(state.ticksPerBeat * 4 / state.meter[1]) + "px");
     roll.style.setProperty("--bar-width", pixels(barTicks()) + "px");
+    renderRests(pageStart, pageEnd);
     ruler.replaceChildren(...Array.from({ length: barsPerPage }, (_, bar) => {
       const button = document.createElement("button");
       button.type = "button";
@@ -261,11 +337,19 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
       button.tabIndex = note.id === view.selected ? 0 : -1;
       button.dataset.note = String(note.id);
       button.setAttribute("aria-pressed", String(note.id === view.selected));
-      button.setAttribute("aria-label", noteName(note.pitch) + ", battuta " + (Math.floor(note.start / barTicks()) + 1));
+      button.setAttribute("aria-label", noteName(note.pitch) + ", " + timeLabel(note.start));
       button.textContent = noteName(note.pitch);
       button.style.left = pixels(Math.max(note.start, pageStart) - pageStart) + "px";
       button.style.top = (127 - note.pitch) * rowHeight + "px";
-      button.style.width = Math.max(2, pixels(Math.min(note.end, pageEnd) - Math.max(note.start, pageStart))) + "px";
+      const width = Math.max(2, pixels(Math.min(note.end, pageEnd) - Math.max(note.start, pageStart)));
+      button.style.width = width + "px";
+      if (note.id === view.selected && note.end <= pageEnd && width >= 28) {
+        const handle = document.createElement("span");
+        handle.className = "editor-length-handle";
+        handle.dataset.resize = "";
+        handle.setAttribute("aria-hidden", "true");
+        button.append(handle);
+      }
       notes.push(button);
     }
     shelf.replaceChildren(...notes);
@@ -274,6 +358,10 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
     zoom.value = String(view.zoom);
     renderDuration(selected);
     for (const id of ["editor-remove", "editor-lower", "editor-raise"]) $(id).disabled = !selected;
+    left.disabled = !selected || selected.start === 0;
+    right.disabled = !selected;
+    previous.disabled = !neighbor(-1);
+    following.disabled = !neighbor(1);
     $("editor-undo").disabled = !undoStack.length;
     $("editor-redo").disabled = !redoStack.length;
     $("editor-prev").disabled = view.page === 0;
@@ -283,7 +371,14 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
     $("editor-play").disabled = !playing && !canPlay;
     $("editor-try").disabled = !canPlay;
     $("editor-save").disabled = !state.notes.length;
-    $("editor-cursor").textContent = "Battuta " + (Math.floor(view.tick / barTicks()) + 1) + " · " + noteName(view.pitch);
+    $("editor-cursor").textContent = timeLabel(view.tick) + " · " + noteName(view.pitch);
+  }
+
+  function timeLabel(tick) {
+    const offset = tick % barTicks();
+    const unit = state.ticksPerBeat * 4 / state.meter[1];
+    return "Battuta " + (Math.floor(tick / barTicks()) + 1) + " · " +
+      positionFormatter.format(1 + offset / unit);
   }
 
   function navigate(tick = view.tick, note = view.pitch) {
@@ -299,16 +394,37 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
     const y = (127 - view.pitch) * rowHeight;
     if (x < scroll.scrollLeft || x > scroll.scrollLeft + scroll.clientWidth - 90) scroll.scrollLeft = x;
     if (y < scroll.scrollTop || y > scroll.scrollTop + scroll.clientHeight - 55) scroll.scrollTop = Math.max(0, y - 4 * rowHeight);
-    schedulePersist();
+    trackView();
   }
 
   function select(id, focus = false) {
     const note = state.notes.find((entry) => entry.id === id);
     if (!note) return;
+    stop();
     view.selected = note.id;
     message("");
     navigate(note.start, note.pitch);
     if (focus) shelf.querySelector(`[data-note="${id}"]`)?.focus({ preventScroll: true });
+  }
+
+  function neighbor(direction) {
+    const note = selectedNote();
+    const tick = note?.start ?? view.tick;
+    if (direction < 0) return state.notes.findLast(({ start }) => start < tick);
+    return state.notes.find(({ start }) => note ? start > tick : start >= tick);
+  }
+
+  function selectNeighbor(direction) {
+    const target = neighbor(direction);
+    if (!target) return;
+    select(target.id);
+    audition(target.pitch);
+  }
+
+  function nudge(direction) {
+    const note = selectedNote();
+    if (!note) return;
+    moveSelected(Math.max(0, note.start + direction * step()), note.pitch);
   }
 
   function replace(note, nextView) {
@@ -337,7 +453,13 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
   function remove(asRest) {
     const note = selectedNote();
     if (!note && !asRest) return;
-    const end = note ? note.end : view.tick + Math.max(1, Math.round(state.ticksPerBeat * view.duration));
+    if (asRest && !note && state.notes.some(({ start, end }) => start <= view.tick && end > view.tick)) {
+      message("Seleziona la nota per trasformarla in pausa.", true);
+      return;
+    }
+    const next = state.notes.find(({ start }) => start > view.tick);
+    const end = note?.end ?? Math.min(view.tick + Math.max(1, Math.round(state.ticksPerBeat * view.duration)),
+      next?.start ?? Infinity);
     const notes = note ? state.notes.filter(({ id }) => id !== note.id) : state.notes;
     const tail = asRest ? Math.max(state.endTick, end)
       : state.endTick > (state.notes.at(-1)?.end ?? 0) ? state.endTick : 0;
@@ -384,6 +506,7 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
   function moveSelected(tick, tone, end) {
     const note = selectedNote();
     if (!note || tick < 0 || tone < 0 || tone > 127) return;
+    if (tick === note.start && tone === note.pitch && (end === undefined || end === note.end)) return;
     if (replace({ ...note, start: tick, end: end ?? tick + note.end - note.start, pitch: tone },
       { tick, pitch: tone })) {
       navigate(tick, tone);
@@ -396,6 +519,13 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
     cancelAnimationFrame(audioFrame);
     onStop();
     playing = false;
+    if (playbackOrigin) {
+      const { page, x, y } = playbackOrigin;
+      playbackOrigin = undefined;
+      Object.assign(view, { page, x, y });
+      scroll.scrollLeft = x;
+      scroll.scrollTop = y;
+    }
     playhead.hidden = true;
     $("editor-play").textContent = "Ascolta da qui";
   }
@@ -433,6 +563,7 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
       const duration = secondsAt(state.endTick) - from;
       const start = now() + .04;
       let next = 0;
+      playbackOrigin = { page: view.page, x: scroll.scrollLeft, y: scroll.scrollTop };
       playing = true;
       $("editor-play").textContent = "Ferma ascolto";
       function frame() {
@@ -509,10 +640,10 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
   }
 
   scroll.addEventListener("scroll", () => {
-    if (!scroll.clientWidth) return;
+    if (!scroll.clientWidth || playing) return;
     view.x = scroll.scrollLeft;
     view.y = scroll.scrollTop;
-    schedulePersist();
+    trackView();
   });
   ruler.addEventListener("click", (event) => {
     const button = event.target.closest("[data-tick]");
@@ -536,27 +667,41 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
   grid.addEventListener("pointerdown", (event) => {
     const button = event.target.closest("[data-note]");
     if (!button || event.button !== 0 || interaction) return;
-    interaction = { button, pointer: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
+    const mode = event.target.closest("[data-resize]") ? "length" : "position";
+    interaction = {
+      button, mode, width: button.getBoundingClientRect().width, pointer: event.pointerId,
+      x: event.clientX, y: event.clientY, moved: false,
+    };
     button.setPointerCapture(event.pointerId);
   });
   grid.addEventListener("pointermove", (event) => {
     if (interaction?.pointer !== event.pointerId) return;
     const dx = event.clientX - interaction.x;
     const dy = event.clientY - interaction.y;
-    interaction.moved ||= Math.hypot(dx, dy) >= 5;
-    if (interaction.moved) interaction.button.style.transform = `translate(${dx}px,${dy}px)`;
+    const resizing = interaction.mode === "length";
+    interaction.moved ||= (resizing ? Math.abs(dx) : Math.hypot(dx, dy)) >= 5;
+    if (!interaction.moved) return;
+    if (resizing) interaction.button.style.width = Math.max(3, interaction.width + dx) + "px";
+    else interaction.button.style.transform = `translate(${dx}px,${dy}px)`;
   });
   for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
     grid.addEventListener(type, (event) => {
       if (interaction?.pointer !== event.pointerId) return;
-      const { button, x, y, moved } = interaction;
+      const { button, x, y, moved, mode, width } = interaction;
       interaction = null;
       button.style.transform = "";
+      button.style.width = width + "px";
       if (type !== "pointerup" || !moved) return;
       const note = state.notes.find(({ id }) => id === Number(button.dataset.note));
       if (!note) return;
       lastDrag = { x: event.clientX, y: event.clientY, until: performance.now() + 180 };
       view.selected = note.id;
+      if (mode === "length") {
+        const tick = snap(note.end + ticksAtWidth(event.clientX - x));
+        setDuration(Math.max(1, tick - note.start) / state.ticksPerBeat);
+        render();
+        return;
+      }
       const tick = snap(note.start + ticksAtWidth(event.clientX - x));
       const tone = note.pitch - Math.round((event.clientY - y) / rowHeight);
       moveSelected(tick, tone);
@@ -589,25 +734,32 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
       grid.focus({ preventScroll: true });
     }
   });
-  $("score-editor").addEventListener("keydown", (event) => {
-    if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "z" || event.target.matches("input")) return;
+  form.addEventListener("keydown", (event) => {
+    if (!(event.metaKey || event.ctrlKey) || event.target.matches("input, textarea, select")) return;
+    const key = event.key.toLowerCase();
+    if (key !== "z" && key !== "y") return;
     event.preventDefault();
-    if (event.shiftKey) restore(redoStack, undoStack);
+    if (key === "y" || event.shiftKey) restore(redoStack, undoStack);
     else restore(undoStack, redoStack);
   });
   for (const field of [title, tempo, meter]) field.addEventListener("change", commitFields);
   zoom.addEventListener("change", () => {
     const value = Number(zoom.value);
     if (!zoomLevels.includes(value)) return;
+    stop();
     const left = ticksAtWidth(scroll.scrollLeft);
     view.zoom = value;
     render();
     scroll.scrollLeft = view.x = pixels(left);
-    schedulePersist();
+    trackView();
   });
-  title.addEventListener("input", () => {
+  for (const field of [title, tempo]) field.addEventListener("input", () => {
     draftDirty = true;
     schedulePersist();
+  });
+  window.addEventListener("pagehide", persist);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") persist();
   });
   for (const [id, delta] of [["editor-prev", -1], ["editor-next", 1]]) {
     $(id).addEventListener("click", () => {
@@ -657,7 +809,7 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
     persist();
     onTry(score(), { from: from.start, until: (Math.floor(from.start / barTicks()) + 2) * barTicks() });
   });
-  $("score-editor").addEventListener("submit", (event) => {
+  form.addEventListener("submit", (event) => {
     event.preventDefault();
     if (!commitFields()) return;
     if (!state.title) {
@@ -668,7 +820,11 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
     if (!state.notes.length) return;
     stop();
     const id = onSave(score());
-    if (!id) return;
+    if (!id) {
+      persist();
+      message("Salvataggio nella libreria non riuscito.", true);
+      return;
+    }
     clearDraft();
     draftKey = draftPrefix + id;
     state = { ...state, id };

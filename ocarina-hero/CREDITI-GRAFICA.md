@@ -6,3 +6,7 @@ Le illustrazioni del repertorio, le miniature degli strumenti, gli emblemi ricam
 - **Bricolage Grotesque**, di Mathieu Triay, è distribuito con [SIL Open Font License](assets/kit/bricolage-OFL.txt). [Progetto Bricolage Grotesque](https://github.com/ateliertriay/bricolage)
 
 Per il catalogo musicale, consulta i [crediti musicali](CREDITI-MUSICALI.md) e la [licenza delle opere di Paolo Scaglia](../LICENZA-CONTENUTI.md).
+
+## Scene di Bardbound
+
+Le sette illustrazioni di tappa in `assets/kit/scene/bardbound-*.jpg` sono originali per il progetto e sono state generate con ImageGen. Il Bosco usa la scena rivista con Iva e il protagonista, allineato al suo studio d’espressione. Le altre scene raffigurano Neri, Mara, Timo, Ofelia, Iria e Leda con lo strumento della loro tappa.

@@ -26,7 +26,25 @@ const OcarinaHeroPerformanceEvents = (() => {
       { id: "first-light", choice: "0", level: "facile" },
     ],
   };
-  const concerts = [concert, chamberConcert];
+  const pluckedConcert = {
+    id: "concerto-pizzico-e-arco",
+    title: "Pizzico e arco",
+    legs: [
+      { id: "corde-del-vento", choice: "0", level: "facile" },
+      { id: "canone-in-re", choice: "0", level: "facile" },
+      { id: "hiraeth", choice: "0", level: "facile" },
+    ],
+  };
+  const festivalConcert = {
+    id: "concerto-festa",
+    title: "Festa",
+    legs: [
+      { id: "funiculi-funicula", choice: "0", level: "facile" },
+      { id: "el-choclo", choice: "0", level: "facile" },
+      { id: "sangue-dei-gerudo", choice: "0", level: "facile" },
+    ],
+  };
+  const concerts = [concert, chamberConcert, pluckedConcert, festivalConcert];
   const concertEditions = {
     greensleeves: ["greensleeves"],
     "valzer-di-vetro": ["valzer-di-vetro", "valzer-di-vetro-ensemble-completo"],
@@ -34,6 +52,12 @@ const OcarinaHeroPerformanceEvents = (() => {
     "la-follia": ["la-follia-clavicembalo", "la-follia-ensemble"],
     "air-bach": ["air-bach-violoncello", "air-bach-ensemble"],
     "first-light": ["first-light-pianoforte"],
+    "corde-del-vento": ["corde-del-vento-arpa"],
+    "canone-in-re": ["canone-in-re-ensemble"],
+    hiraeth: ["hiraeth-ensemble"],
+    "funiculi-funicula": ["funiculi-funicula-ensemble"],
+    "el-choclo": ["el-choclo"],
+    "sangue-dei-gerudo": ["sangue-dei-gerudo-ensemble"],
   };
   const concertSpeeds = [.5, .55, .6, .65, .7, .75, .9, 1, 1.15];
   const medals = ["", "Bronzo", "Argento", "Oro"];
@@ -82,6 +106,14 @@ const OcarinaHeroPerformanceEvents = (() => {
 
   function loadConcert(id = concert.id) {
     return validConcert(concertState()[id]);
+  }
+
+  function loadConcertSummaries() {
+    const state = concertState();
+    return Object.fromEntries(concerts.flatMap(({ id }) => {
+      const summary = validConcert(state[id]);
+      return summary ? [[id, summary]] : [];
+    }));
   }
 
   function betterConcert(summary, previous) {
@@ -215,13 +247,17 @@ const OcarinaHeroPerformanceEvents = (() => {
     return saveLocal(goalsKey, [...saved, id]);
   }
 
-  function restoredPerformanceEntries({ concert: incoming, chamberConcert: chamber, concertProgress: incomingProgress, goals: incomingGoals }) {
+  function restoredPerformanceEntries({
+    concert: incoming, chamberConcert: chamber, concertSummaries: summaries, concertProgress: incomingProgress, goals: incomingGoals,
+  }) {
     const entries = [];
     const state = concertState();
     const restored = { ...state };
-    for (const [id, entry] of [[concert.id, incoming], [chamberConcert.id, chamber]]) {
+    const previousSummaries = [[concert.id, incoming], [chamberConcert.id, chamber]];
+    const nextSummaries = concerts.map(({ id }) => [id, summaries?.[id]]);
+    for (const [id, entry] of [...previousSummaries, ...nextSummaries]) {
       const summary = validConcert(entry);
-      if (summary && betterConcert(summary, validConcert(state[id]))) restored[id] = summary;
+      if (summary && betterConcert(summary, validConcert(restored[id]))) restored[id] = summary;
     }
     const progress = pendingConcert({ progress: incomingProgress });
     const local = pendingConcert(state);
@@ -406,7 +442,8 @@ const OcarinaHeroPerformanceEvents = (() => {
     if (!dialog.open) dialog.showModal();
   }
 
-  return { concert, chamberConcert, concerts, concertEditions, concertResult, loadConcert, saveConcert, concertKey, loadConcertProgress, startConcertProgress,
+  return { concert, chamberConcert, pluckedConcert, festivalConcert, concerts, concertEditions, concertResult,
+    loadConcert, loadConcertSummaries, saveConcert, concertKey, loadConcertProgress, startConcertProgress, chartFingerprint,
     validateConcertProgress, saveConcertProgress, clearConcertProgress, getGoal, evaluateGoal, earnedGoal, earnedGoals, saveGoal,
     restoredPerformanceEntries,
     createChallenge, readChallenge, matchesChallenge, compareChallenge, showChallenge, personalChallenge, savePersonalChallenge };

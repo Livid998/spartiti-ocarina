@@ -1,10 +1,11 @@
 "use strict";
 
-const release = "gruppo-29";
+const release = "bardbound-32";
 importScripts("guest-scores.js?v=" + release, "concert-scores.js?v=" + release, "instrument-looks.js?v=" + release);
 const root = new URL("./", self.location.href);
 const cachePrefix = "ocarina-hero-offline-";
 const cacheName = cachePrefix + release;
+const retainedCaches = new Set([cacheName, cachePrefix + "gruppo-29", cachePrefix + "bardbound-30"]);
 const shell = new URL("./?v=" + release, root).href;
 const images = [
   "app-180", "app-192", "app-512", "forest", "game", "headphones", "library", "note",
@@ -40,6 +41,8 @@ const assets = new Set([
   "music-workshop.css?v=" + release,
   "gold-phrases.css?v=" + release,
   "arazzo.css?v=" + release,
+  "bardbound-editor.css?v=" + release,
+  "bardbound-journey.css?v=" + release,
   "arazzo-bottega.css?v=" + release,
   "arazzo-gioco.css?v=" + release,
   "ensemble-hud.css?v=" + release,
@@ -59,6 +62,9 @@ const assets = new Set([
   "guest-scores.js?v=" + release,
   "concert-scores.js?v=" + release,
   "music.js?v=" + release,
+  "bardbound-originals.js?v=" + release,
+  "bardbound-music-data.js?v=" + release,
+  "bardbound-repertoire.js?v=" + release,
   "ensemble-scores.js?v=" + release,
   "ensemble-play.js?v=" + release,
   "harmonic-scores.js?v=" + release,
@@ -69,6 +75,7 @@ const assets = new Set([
   "instrument-looks.js?v=" + release,
   "editor.js?v=" + release,
   "performance-events.js?v=" + release,
+  "bardbound-rewards.js?v=" + release,
   "player-profile.js?v=" + release,
   "profile-backup.js?v=" + release,
   "profile-transfer.js?v=" + release,
@@ -77,6 +84,8 @@ const assets = new Set([
   "bottega.js?v=" + release,
   "ensemble-hud.js?v=" + release,
   "ensemble-cards.js?v=" + release,
+  "bardbound-campaign.js?v=" + release,
+  "bardbound-journey.js?v=" + release,
   "assets/percorso.webp",
   "assets/instrument-serif.woff2",
   "assets/shop/bottega.webp",
@@ -86,6 +95,8 @@ const assets = new Set([
   "assets/kit/brand/launcher.png",
   "assets/kit/brand/launcher-180.png",
   "assets/kit/brand/launcher-192.png",
+  ...["bosco", "lago", "deserto", "borgo", "torre", "passo", "castello"]
+    .map((id) => "assets/kit/scene/bardbound-" + id + ".jpg"),
   ...Object.entries(kitImages).flatMap(([folder, names]) => names.map((name) => "assets/kit/" + folder + "/" + name + ".webp")),
   ...Object.values(OcarinaHeroLooks).flatMap((options) => options.filter((look) => !look.shopSrc)
     .map(({ id }) => "assets/pad-sprites/" + id + ".webp")),
@@ -111,7 +122,7 @@ async function prepareOffline() {
 }
 
 async function activateOffline() {
-  const obsolete = (await caches.keys()).filter((name) => name.startsWith(cachePrefix) && name !== cacheName);
+  const obsolete = (await caches.keys()).filter((name) => name.startsWith(cachePrefix) && !retainedCaches.has(name));
   await Promise.all(obsolete.map((name) => caches.delete(name)));
   await self.clients.claim();
 }

@@ -3,56 +3,64 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="description" content="Suona l’ocarina e segui le note a tempo.">
+  <meta name="description" content="Gioca a Ocarina Hero, scopri le sette terre di Bardbound e suona da solista o in Ensemble.">
   <meta name="theme-color" content="#101b25">
-  <meta name="ocarina-build" content="29" data-version="gruppo-29">
+  <meta name="ocarina-build" content="32" data-version="bardbound-32">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>Ocarina Hero</title>
-  <link rel="manifest" href="app.webmanifest?v=gruppo-29">
+  <title>Ocarina Hero · Bardbound</title>
+  <link rel="manifest" href="app.webmanifest?v=bardbound-32">
   <link rel="apple-touch-icon" href="assets/kit/brand/launcher-180.png">
   <link rel="icon" href="assets/kit/brand/launcher-192.png">
-  <link rel="stylesheet" href="style.css?v=gruppo-29">
-  <link rel="stylesheet" href="music-workshop.css?v=gruppo-29">
-  <link rel="stylesheet" href="gold-phrases.css?v=gruppo-29">
-  <link rel="stylesheet" href="arazzo.css?v=gruppo-29">
-  <link rel="stylesheet" href="arazzo-bottega.css?v=gruppo-29">
-  <link rel="stylesheet" href="arazzo-gioco.css?v=gruppo-29">
-  <link rel="stylesheet" href="ensemble-hud.css?v=gruppo-29">
-  <link rel="stylesheet" href="ensemble-cards.css?v=gruppo-29">
-  <link rel="stylesheet" href="instrument-pads.css?v=gruppo-29">
-  <link rel="stylesheet" href="pad-sprites.css?v=gruppo-29">
-  <link rel="stylesheet" href="extended-instruments.css?v=gruppo-29">
-  <link rel="stylesheet" href="group-stage.css?v=gruppo-29">
-  <script src="../midi.js?v=gruppo-29" defer></script>
-  <script src="base-scores.js?v=gruppo-29" defer></script>
-  <script src="repertoire.js?v=gruppo-29" defer></script>
-  <script src="guest-scores.js?v=gruppo-29" defer></script>
-  <script src="concert-scores.js?v=gruppo-29" defer></script>
-  <script src="music.js?v=gruppo-29" defer></script>
-  <script src="ensemble-scores.js?v=gruppo-29" defer></script>
-  <script src="ensemble-play.js?v=gruppo-29" defer></script>
-  <script src="harmonic-scores.js?v=gruppo-29" defer></script>
-  <script src="accompaniment.js?v=gruppo-29" defer></script>
-  <script src="group-scores.js?v=gruppo-29" defer></script>
-  <script src="group-progress.js?v=gruppo-29" defer></script>
-  <script src="instrument.js?v=gruppo-29" defer></script>
-  <script src="instrument-looks.js?v=gruppo-29" defer></script>
-  <script src="editor.js?v=gruppo-29" defer></script>
-  <script src="score-link.js?v=gruppo-29" defer></script>
+  <link rel="stylesheet" href="style.css?v=bardbound-32">
+  <link rel="stylesheet" href="music-workshop.css?v=bardbound-32">
+  <link rel="stylesheet" href="gold-phrases.css?v=bardbound-32">
+  <link rel="stylesheet" href="arazzo.css?v=bardbound-32">
+  <link rel="stylesheet" href="bardbound-editor.css?v=bardbound-32">
+  <link rel="stylesheet" href="bardbound-journey.css?v=bardbound-32">
+  <link rel="stylesheet" href="arazzo-bottega.css?v=bardbound-32">
+  <link rel="stylesheet" href="arazzo-gioco.css?v=bardbound-32">
+  <link rel="stylesheet" href="ensemble-hud.css?v=bardbound-32">
+  <link rel="stylesheet" href="ensemble-cards.css?v=bardbound-32">
+  <link rel="stylesheet" href="instrument-pads.css?v=bardbound-32">
+  <link rel="stylesheet" href="pad-sprites.css?v=bardbound-32">
+  <link rel="stylesheet" href="extended-instruments.css?v=bardbound-32">
+  <link rel="stylesheet" href="group-stage.css?v=bardbound-32">
+  <script src="../midi.js?v=bardbound-32" defer></script>
+  <script src="base-scores.js?v=bardbound-32" defer></script>
+  <script src="repertoire.js?v=bardbound-32" defer></script>
+  <script src="guest-scores.js?v=bardbound-32" defer></script>
+  <script src="concert-scores.js?v=bardbound-32" defer></script>
+  <script src="music.js?v=bardbound-32" defer></script>
+  <script src="bardbound-originals.js?v=bardbound-32" defer></script>
+  <script src="bardbound-music-data.js?v=bardbound-32" defer></script>
+  <script src="bardbound-repertoire.js?v=bardbound-32" defer></script>
+  <script src="ensemble-scores.js?v=bardbound-32" defer></script>
+  <script src="ensemble-play.js?v=bardbound-32" defer></script>
+  <script src="harmonic-scores.js?v=bardbound-32" defer></script>
+  <script src="accompaniment.js?v=bardbound-32" defer></script>
+  <script src="group-scores.js?v=bardbound-32" defer></script>
+  <script src="group-progress.js?v=bardbound-32" defer></script>
+  <script src="instrument.js?v=bardbound-32" defer></script>
+  <script src="instrument-looks.js?v=bardbound-32" defer></script>
+  <script src="editor.js?v=bardbound-32" defer></script>
+  <script src="score-link.js?v=bardbound-32" defer></script>
   <script src="vendor/qrcode-generator.js?v=2.0.4" defer></script>
   <script src="vendor/jsQR.js?v=1.4.0" defer></script>
-  <script src="score-qr.js?v=gruppo-29" defer></script>
-  <script src="performance-events.js?v=gruppo-29" defer></script>
-  <script src="player-profile.js?v=gruppo-29" defer></script>
-  <script src="profile-backup.js?v=gruppo-29" defer></script>
-  <script src="profile-transfer.js?v=gruppo-29" defer></script>
-  <script src="music-workshop.js?v=gruppo-29" defer></script>
-  <script src="gold-phrases.js?v=gruppo-29" defer></script>
-  <script src="bottega.js?v=gruppo-29" defer></script>
-  <script src="ensemble-hud.js?v=gruppo-29" defer></script>
-  <script src="ensemble-cards.js?v=gruppo-29" defer></script>
-  <script src="game.js?v=gruppo-29" defer></script>
+  <script src="score-qr.js?v=bardbound-32" defer></script>
+  <script src="performance-events.js?v=bardbound-32" defer></script>
+  <script src="bardbound-rewards.js?v=bardbound-32" defer></script>
+  <script src="player-profile.js?v=bardbound-32" defer></script>
+  <script src="profile-backup.js?v=bardbound-32" defer></script>
+  <script src="profile-transfer.js?v=bardbound-32" defer></script>
+  <script src="music-workshop.js?v=bardbound-32" defer></script>
+  <script src="gold-phrases.js?v=bardbound-32" defer></script>
+  <script src="bottega.js?v=bardbound-32" defer></script>
+  <script src="ensemble-hud.js?v=bardbound-32" defer></script>
+  <script src="ensemble-cards.js?v=bardbound-32" defer></script>
+  <script src="bardbound-campaign.js?v=bardbound-32" defer></script>
+  <script src="bardbound-journey.js?v=bardbound-32" defer></script>
+  <script src="game.js?v=bardbound-32" defer></script>
 </head>
 <body data-screen="brani">
   <div class="app-shell">
@@ -109,6 +117,10 @@
         </select>
         <div class="library-filters">
           <span id="library-count" class="meta" aria-live="polite"></span>
+          <label id="library-available" class="bardbound-filter" hidden>
+            <input id="library-ready-only" type="checkbox">
+            Disponibili
+          </label>
           <label class="select-control">
             <span class="sr-only">Impegno del brano</span>
             <select id="grade-filter">
@@ -140,6 +152,7 @@
         <nav id="course-map" class="course-map" aria-label="Scene dell’arazzo">
           <div id="course-scenes" class="course-panorama"></div>
         </nav>
+        <section id="bardbound-journey" class="bardbound-journey" aria-label="Viaggio di Bardbound" hidden></section>
         <section id="group-concert" class="group-concert" aria-labelledby="group-concert-title" hidden>
           <div class="group-concert-heading">
             <img class="group-concert-crest" src="assets/kit/locations/concerto.webp" width="54" height="54" alt="" draggable="false">
@@ -152,6 +165,7 @@
           <div class="group-concert-actions">
             <button type="button" class="button primary group-concert-start" id="group-concert-start"><img class="dark-icon" src="assets/kit/pictograms/play.webp" alt="" draggable="false"><span id="group-concert-action-label">Inizia il concerto</span></button>
             <button type="button" class="button secondary" id="group-concert-discard" hidden>Abbandona</button>
+            <button type="button" class="button secondary" id="group-concert-switch" hidden>Apri l’altra scaletta</button>
           </div>
         </section>
         <section id="course-stage" class="course-stage" aria-labelledby="course-stage-title">
@@ -210,6 +224,7 @@
             <span>Nome del musicista</span>
             <input id="profile-name" type="text" maxlength="28" autocomplete="nickname" placeholder="Musicista">
           </label>
+          <p id="profile-name-status" class="meta" role="status"></p>
         </div>
         <div class="profile-loadout">
           <button id="profile-instrument-picker" class="profile-instrument-picker" type="button" data-open-instruments aria-haspopup="dialog" aria-controls="instrument-gallery">
@@ -245,6 +260,11 @@
         <section id="group-diary" class="profile-section group-diary" aria-labelledby="group-diary-title" hidden>
           <h2 id="group-diary-title">Registrazioni del gruppo</h2>
           <ul id="group-diary-list" class="group-diary-list"></ul>
+        </section>
+        <section id="bardbound-diary" class="profile-section bardbound-diary" aria-labelledby="bardbound-diary-title" hidden>
+          <h2 id="bardbound-diary-title">Diario del viaggio</h2>
+          <div id="bardbound-diary-scenes"></div>
+          <div id="bardbound-diary-rewards"></div>
         </section>
         <section class="diary-milestones" aria-labelledby="diary-milestones-title">
           <h2 id="diary-milestones-title">Traguardi</h2>
@@ -312,6 +332,10 @@
             </div>
             <ul id="shop-list" class="bottega-list"></ul>
           </section>
+          <section id="bardbound-shop" class="bottega-catalogue" aria-labelledby="bardbound-shop-title" hidden>
+            <h2 id="bardbound-shop-title">Spartiti in vendita</h2>
+            <ul id="bardbound-shop-songs" class="bardbound-songs"></ul>
+          </section>
         </div>
       </section>
 
@@ -338,6 +362,8 @@
               </button>
               <a id="play-song" class="button primary" href="#gioca"><img class="dark-icon" src="assets/kit/pictograms/game.webp" alt="" width="32" height="32" draggable="false"> Gioca</a>
             </div>
+            <p id="feature-unlock" class="meta" hidden></p>
+            <button type="button" class="button primary" id="feature-buy-song" hidden></button>
             <div id="feature-arrangement" class="arrangement-picker" data-arrangement-control hidden></div>
             <div class="actions feature-options">
               <a class="button secondary" href="#ascolta"><img src="assets/kit/pictograms/headphones.webp" alt="" draggable="false"> Ascolta</a>
@@ -748,6 +774,7 @@
               <div class="result-main">
                 <img id="results-instrument" class="results-instrument" src="assets/ocarina-rame.png" alt="">
                 <h2 id="results-title">Brano completato</h2>
+                <p id="results-player" class="meta" hidden></p>
                 <div class="result-verdict">
                   <p id="results-stars" class="result-stars" role="img">
                     <img src="assets/kit/feedback/star.webp" alt="" draggable="false" width="36" height="36">

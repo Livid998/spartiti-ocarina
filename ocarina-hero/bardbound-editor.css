@@ -1,0 +1,127 @@
+.editor-screen #score-editor {
+  gap: 12px;
+}
+
+.editor-screen .editor-timeline,
+.editor-screen .editor-tools {
+  padding: clamp(8px, 2vw, 14px);
+}
+
+.editor-screen .editor-timeline-heading {
+  min-height: 44px;
+}
+
+.editor-screen .editor-timeline-heading #editor-cursor {
+  font-variant-numeric: tabular-nums;
+}
+
+.editor-screen .editor-page-controls .button,
+.editor-screen .editor-page-controls select,
+.editor-screen .editor-duration .button,
+.editor-screen .editor-note-navigation .button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.editor-screen .editor-roll-scroll {
+  --ruler-height: 36px;
+  height: clamp(215px, 41dvh, 430px);
+}
+
+.editor-screen .editor-ruler button {
+  padding-inline: 9px;
+  font-variant-numeric: tabular-nums;
+}
+
+.editor-screen .editor-pitches span {
+  line-height: calc(var(--row-height) - 7px);
+}
+
+.editor-screen .editor-rests {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.editor-screen .editor-rests span {
+  position: absolute;
+  inset-block: 0;
+  background: #070f2460;
+}
+
+.editor-screen .editor-block {
+  box-shadow: inset 0 1px #ffffff55, 0 1px 3px #00000055;
+  font-size: .75rem;
+}
+
+.editor-screen .editor-block[aria-pressed="true"] {
+  outline: 1px solid #fff4d8;
+  outline-offset: -2px;
+}
+
+.editor-screen .editor-block:focus-visible {
+  outline: 2px solid #fff4d8;
+  outline-offset: 1px;
+}
+
+.editor-screen .editor-length-handle {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 14px;
+  cursor: ew-resize;
+  background: #46271424;
+  border-inline-start: 1px solid #46271438;
+}
+
+.editor-screen .editor-length-handle::after {
+  position: absolute;
+  inset: 8px 4px;
+  content: "";
+  border-inline: 1px solid #462714b0;
+}
+
+.editor-note-navigation {
+  display: flex;
+  gap: 6px;
+  margin-block-start: 10px;
+}
+
+.editor-note-navigation .button {
+  padding-inline: 9px;
+  font-size: .82rem;
+}
+
+.editor-screen .editor-actions .button,
+.editor-screen .editor-footer .button {
+  min-height: 44px;
+}
+
+.editor-draft-state {
+  color: var(--muted);
+  font-size: .81rem;
+}
+
+.editor-draft-state:empty {
+  display: none;
+}
+
+.editor-draft-state.is-error {
+  color: #ffbbb2;
+}
+
+@media (max-width: 380px) {
+  .editor-screen .editor-timeline-heading {
+    align-items: flex-start;
+  }
+
+  .editor-screen .editor-page-controls {
+    justify-content: flex-start;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 535px) {
+  .editor-screen .editor-roll-scroll {
+    height: max(172px, 49dvh);
+  }
+}

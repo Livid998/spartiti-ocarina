@@ -16,6 +16,8 @@ const OcarinaHeroGroupProgress = (() => {
   const maxTakeNotes = 12000;
   const maxTakeLength = 30 * 60;
   const maxTakeCharacters = 1000000;
+  const maxRecordCharacters = 1000000;
+  const maxConcertCharacters = 140000;
 
   const object = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
   const slug = (value) => typeof value === "string" && /^[a-z0-9][a-z0-9._-]{0,159}$/i.test(value);
@@ -23,6 +25,7 @@ const OcarinaHeroGroupProgress = (() => {
   const integer = (value, min, max = Number.MAX_SAFE_INTEGER) => Number.isSafeInteger(value) && number(value, min, max);
   const milliseconds = (value) => Math.round(value * 1000) / 1000;
   const copy = (value) => value === null ? null : JSON.parse(JSON.stringify(value));
+  const equal = (left, right) => JSON.stringify(left) === JSON.stringify(right);
   const failure = (reason, fields) => ({ ok: false, reason, ...fields });
 
   function reference(value) {
@@ -99,11 +102,22 @@ const OcarinaHeroGroupProgress = (() => {
 
   function parseConcerts(saved) {
     const progress = saved.progress === null ? null : checkedProgress(saved.progress);
+    const alternate = saved.alternate == null ? null : checkedProgress(saved.alternate);
     const last = saved.last === null ? null : completedProgress(saved.last);
     const best = checkedRows(saved.best, maxConcerts, completedProgress, (entry) => entry.program);
     if ((saved.progress !== null && (!progress || progress.results.length === 3)) ||
+        (saved.alternate != null && (!alternate || alternate.results.length === 3)) ||
         (saved.last !== null && !last) || !best) return null;
-    return { version: 1, progress, best, last };
+    const attempts = [progress, alternate, last, ...best].filter(Boolean);
+    const byId = new Map();
+    for (const attempt of attempts) {
+      const previous = byId.get(attempt.id);
+      if (previous && (previous.results.length !== 3 || attempt.results.length !== 3 || !compatible(previous, attempt))) {
+        return null;
+      }
+      byId.set(attempt.id, attempt);
+    }
+    return { version: 1, progress, alternate, best, last };
   }
 
   function concertSummary(progress) {
@@ -115,6 +129,18 @@ const OcarinaHeroGroupProgress = (() => {
     const medal = stars >= 8 && atLeast(2) ? 3 : stars >= 5 && atLeast(1) ? 2 : atLeast(1) ? 1 : 0;
     return { id, program, stars, medal, label: medals[medal], score: total("score"),
       coverage: Math.floor(total("coverage") / 3), accuracy: Math.floor(total("accuracy") / 3), updatedAt };
+  }
+
+  function betterConcert(candidate, previous) {
+    if (!candidate) return false;
+    if (!previous) return true;
+    return (candidate.medal - previous.medal || candidate.stars - previous.stars || candidate.score - previous.score) > 0;
+  }
+
+  function compatible(left, right) {
+    const common = Math.min(left.results.length, right.results.length);
+    return left.program === right.program && equal(left.legs, right.legs) &&
+      equal(left.results.slice(0, common), right.results.slice(0, common));
   }
 
   function checkedTake(value) {
@@ -149,6 +175,98 @@ const OcarinaHeroGroupProgress = (() => {
     return rows ? { version: 1, takes: rows } : null;
   }
 
+  function emptyConcerts() {
+    return { version: 1, progress: null, alternate: null, best: [], last: null };
+  }
+
+  function validateSnapshot(value) {
+    if (!object(value) || value.version !== 1 || !object(value.concerts) || value.concerts.version !== 1) return null;
+    const records = parseRecords(value);
+    const concerts = parseConcerts(value.concerts);
+    const takes = parseTakes(value);
+    return records && concerts && takes ? { version: 1, records: records.records, concerts, takes: takes.takes } : null;
+  }
+
+  function readSnapshot(storage = localStorageIfAvailable()) {
+    if (!storage) return null;
+    function stored(storageKey, empty, parse, limit) {
+      const raw = storage.getItem(storageKey);
+      if (raw === null) return empty;
+      if (typeof raw !== "string" || raw.length > limit) return null;
+      const value = JSON.parse(raw);
+      return value?.version === 1 ? parse(value) : null;
+    }
+    try {
+      const records = stored(keys.records, { records: [] }, parseRecords, maxRecordCharacters);
+      const concerts = stored(keys.concerts, emptyConcerts(), parseConcerts, maxConcertCharacters);
+      const takes = stored(keys.takes, { takes: [] }, parseTakes, maxTakeCharacters);
+      return records && concerts && takes ? { version: 1, records: records.records, concerts, takes: takes.takes } : null;
+    } catch { return null; }
+  }
+
+  function encodeSnapshot(snapshot) {
+    const rows = [
+      [keys.records, JSON.stringify({ version: 1, records: snapshot.records }), maxRecordCharacters],
+      [keys.concerts, JSON.stringify(snapshot.concerts), maxConcertCharacters],
+      [keys.takes, JSON.stringify({ version: 1, takes: snapshot.takes }), maxTakeCharacters],
+    ];
+    return rows.some(([, value, limit]) => value.length > limit) ? null : rows.map(([storageKey, value]) => [storageKey, value]);
+  }
+
+  function storageEntries(value) {
+    const snapshot = validateSnapshot(value);
+    return snapshot ? encodeSnapshot(snapshot) : null;
+  }
+
+  function mergeConcertSnapshots(current, backup, skipped) {
+    const localAttempts = [current.progress, current.alternate, current.last, ...current.best].filter(Boolean);
+    function verified(incoming) {
+      if (!incoming) return null;
+      const local = localAttempts.find((run) => run.id === incoming.id);
+      if (!local || compatible(local, incoming)) return incoming;
+      skipped.push(incoming.id);
+      return null;
+    }
+    const incomingLast = verified(backup.last);
+    const incomingBest = backup.best.map(verified).filter(Boolean);
+    const best = new Map(current.best.map((run) => [run.program, run]));
+    for (const run of [incomingLast, ...incomingBest].filter(Boolean)) {
+      if (betterConcert(concertSummary(run), concertSummary(best.get(run.program)))) best.set(run.program, run);
+    }
+    const last = incomingLast && (!current.last || incomingLast.updatedAt > current.last.updatedAt) ? incomingLast : current.last;
+    const completed = [current.last, ...current.best, incomingLast, ...incomingBest].filter(Boolean);
+    const pending = new Map();
+    for (const run of [current.progress, current.alternate, verified(backup.progress), verified(backup.alternate)].filter(Boolean)) {
+      if (completed.some((done) => done.id === run.id)) continue;
+      const prior = pending.get(run.id);
+      if (!prior || run.results.length > prior.results.length) pending.set(run.id, run);
+    }
+    const [progress = null, alternate = null, ...other] = pending.values();
+    skipped.push(...other.map((run) => run.id));
+    return { version: 1, progress, alternate, last, best: [...best.values()] };
+  }
+
+  function mergeSnapshots(current, backup) {
+    const local = validateSnapshot(current);
+    const incoming = validateSnapshot(backup);
+    if (!local || !incoming) return null;
+    const records = new Map(local.records.map((entry) => [recordKey(entry), entry]));
+    const takes = new Map(local.takes.map((take) => [take.id, take]));
+    const skipped = [];
+    for (const record of incoming.records) {
+      const id = recordKey(record);
+      if (bestRecord(record, records.get(id))) records.set(id, record);
+    }
+    for (const take of incoming.takes) {
+      const existing = takes.get(take.id);
+      if (!existing) takes.set(take.id, take);
+      else if (!equal(existing, take)) skipped.push(take.id);
+    }
+    const concerts = mergeConcertSnapshots(local.concerts, incoming.concerts, skipped);
+    const snapshot = validateSnapshot({ version: 1, records: [...records.values()], concerts, takes: [...takes.values()] });
+    return snapshot && encodeSnapshot(snapshot) ? { snapshot, skipped: [...new Set(skipped)] } : null;
+  }
+
   function localStorageIfAvailable() {
     try { return globalThis.localStorage; } catch { return undefined; }
   }
@@ -156,8 +274,8 @@ const OcarinaHeroGroupProgress = (() => {
   function create({ storage = localStorageIfAvailable(), now = Date.now } = {}) {
     let takeSequence = 0;
     const slot = (key, empty, parse, limit) => ({ key, empty, parse, limit, state: empty(), saved: true });
-    const roleSlot = slot(keys.records, () => ({ version: 1, records: [] }), parseRecords, 1000000);
-    const concertSlot = slot(keys.concerts, () => ({ version: 1, progress: null, best: [], last: null }), parseConcerts, 140000);
+    const roleSlot = slot(keys.records, () => ({ version: 1, records: [] }), parseRecords, maxRecordCharacters);
+    const concertSlot = slot(keys.concerts, emptyConcerts, parseConcerts, maxConcertCharacters);
     const takeSlot = slot(keys.takes, () => ({ version: 1, takes: [] }), parseTakes, maxTakeCharacters);
 
     function read(store) {
@@ -239,6 +357,10 @@ const OcarinaHeroGroupProgress = (() => {
       return copy(read(concertSlot).progress);
     }
 
+    function alternateConcert() {
+      return copy(read(concertSlot).alternate);
+    }
+
     function bestConcert(program) {
       return concertSummary(read(concertSlot).best.find((entry) => entry.program === program));
     }
@@ -251,7 +373,7 @@ const OcarinaHeroGroupProgress = (() => {
         return failure("invalid");
       }
       if (state.progress) return failure("exists", { progress: copy(state.progress) });
-      if (state.last?.id === progress.id) return failure("conflict");
+      if ([state.last, state.alternate, ...state.best].some((entry) => entry?.id === progress.id)) return failure("conflict");
       const saved = commit(concertSlot, { ...state, progress });
       return saved.ok ? { ...saved, progress: copy(progress) } : saved;
     }
@@ -274,8 +396,7 @@ const OcarinaHeroGroupProgress = (() => {
       const progress = { ...active, results: [...active.results, entry], updatedAt: now() };
       const completed = progress.results.length === 3;
       const summary = completed ? concertSummary(progress) : null;
-      const improved = completed && (!previousBest ||
-        (summary.medal - previousBest.medal || summary.stars - previousBest.stars || summary.score - previousBest.score) > 0);
+      const improved = completed && betterConcert(summary, previousBest);
       const best = state.best.filter((entry) => !improved || entry.program !== progress.program);
       if (improved && best.length >= maxConcerts) return failure("limit");
       if (improved) best.push(progress);
@@ -287,9 +408,18 @@ const OcarinaHeroGroupProgress = (() => {
     function discardConcert(id) {
       const state = read(concertSlot);
       if (concertSlot.invalid) return failure("unsupported");
-      if (!state.progress || state.progress.id !== id) return failure("not-found");
-      const saved = commit(concertSlot, { ...state, progress: null });
+      const slot = state.progress?.id === id ? "progress" : state.alternate?.id === id ? "alternate" : null;
+      if (!slot) return failure("not-found");
+      const saved = commit(concertSlot, { ...state, [slot]: null });
       return saved.ok ? { ...saved, progress: null } : saved;
+    }
+
+    function switchConcert(id) {
+      const state = read(concertSlot);
+      if (concertSlot.invalid) return failure("unsupported");
+      if (!state.alternate || state.alternate.id !== id) return failure("not-found");
+      const saved = commit(concertSlot, { ...state, progress: state.alternate, alternate: state.progress });
+      return saved.ok ? { ...saved, progress: copy(state.alternate) } : saved;
     }
 
     function takes({ id, song, role, version, level, speed } = {}) {
@@ -331,11 +461,11 @@ const OcarinaHeroGroupProgress = (() => {
       return commit(takeSlot, { ...state, takes: state.takes.filter((take) => take.id !== id) });
     }
 
-    return { record, saveRecord, concert, bestConcert, startConcert, finishLeg, discardConcert,
+    return { record, saveRecord, concert, alternateConcert, bestConcert, startConcert, finishLeg, discardConcert, switchConcert,
       takes, compatibleTakes, saveTake, deleteTake };
   }
 
-  return { create, keys };
+  return { create, keys, readSnapshot, validateSnapshot, mergeSnapshots, storageEntries };
 })();
 
 if (typeof module === "object") module.exports = OcarinaHeroGroupProgress;

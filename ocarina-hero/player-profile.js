@@ -3,7 +3,8 @@
 const OcarinaHeroProfile = (() => {
   const key = "ocarinaHero.profile.v1";
   const prices = Object.freeze({ brina: 6, "arpa-miele": 9, "arpa-salice": 8, "arpa-corte": 12,
-    "fisarmonica-cantastorie": 7, "fisarmonica-festa": 10, "fisarmonica-notturna": 12 });
+    "fisarmonica-cantastorie": 7, "fisarmonica-festa": 10, "fisarmonica-notturna": 12,
+    ...(typeof BardboundRewards === "undefined" ? {} : BardboundRewards.prices) });
   const payouts = [0, 2, 3, 5];
   const experiencePerLevel = 250;
   const optionalInstruments = ["arpa", "fisarmonica", "tamburo", "clavicembalo", "violoncello", "pianoforte"];
@@ -26,7 +27,8 @@ const OcarinaHeroProfile = (() => {
   }
 
   function nameText(value) {
-    return typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, 28) : "";
+    if (typeof value !== "string") return "";
+    return value.trim().replace(/\s+/g, " ").slice(0, 28).replace(/[\uD800-\uDBFF]$/, "").trimEnd();
   }
 
   function normalize(value) {
@@ -60,7 +62,8 @@ const OcarinaHeroProfile = (() => {
   }
 
   function join(left, right) {
-    const newerName = right.nameAt > left.nameAt || (right.nameAt === left.nameAt && right.name > left.name) ? right : left;
+    const later = right.nameAt > left.nameAt || (right.nameAt === left.nameAt && right.name > left.name);
+    const newerName = right.name && (!left.name || later) ? right : left;
     return normalize({
       version: 1, name: newerName.name, nameAt: newerName.nameAt,
       carriedCoins: Math.max(left.carriedCoins, right.carriedCoins),
@@ -240,10 +243,29 @@ const OcarinaHeroProfile = (() => {
       catch { return purchase(id); }
     }
 
-    element("profile-name")?.addEventListener("change", (event) => {
-      const name = nameText(event.target.value);
-      if (name !== state.name) merge({ version: 1, name, nameAt: Math.max(state.nameAt + 1, Date.now()) });
-      event.target.value = state.name;
+    function saveName(value) {
+      const name = nameText(value);
+      if (!name) return { ok: false, message: "Inserisci il nome del protagonista." };
+      const latest = join(read(), state);
+      const next = name === latest.name ? latest
+        : { ...latest, name, nameAt: Math.max(latest.nameAt + 1, Date.now()) };
+      if (!persist(next)) return { ok: false, message: "Il nome non è stato salvato. Riprova." };
+      accept(next);
+      return { ok: true, name };
+    }
+
+    async function setName(name) {
+      if (!coordinator?.request) return saveName(name);
+      try { return await coordinator.request(key, () => saveName(name)); }
+      catch { return saveName(name); }
+    }
+
+    element("profile-name")?.addEventListener("change", async (event) => {
+      const field = event.currentTarget;
+      const outcome = await setName(field.value);
+      field.value = state.name;
+      const status = element("profile-name-status");
+      if (status) status.textContent = outcome.ok ? "" : outcome.message;
     });
     owner?.addEventListener("storage", (event) => {
       if (event.key === key) merge();
@@ -251,7 +273,7 @@ const OcarinaHeroProfile = (() => {
     render();
 
     return {
-      update, render, buy, price, merge,
+      update, render, buy, price, merge, setName,
       owns: (id) => state.purchases.includes(id),
       totals: () => totals(state),
       snapshot: () => normalize(state),

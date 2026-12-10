@@ -1,6 +1,6 @@
 "use strict";
 
-const OcarinaHeroProfileTransfer = (({ validateConcertProgress }) => {
+const OcarinaHeroProfileTransfer = (({ validateConcertProgress, concerts }) => {
   const families = ["ocarina", "arpa", "fisarmonica", "tamburo", "clavicembalo", "violoncello", "pianoforte"];
   const localScoreId = /^(midi|score|edit)-[a-z0-9-]{1,140}$/i;
   const identifier = /^[a-z0-9][a-z0-9._-]{0,159}$/i;
@@ -249,12 +249,38 @@ const OcarinaHeroProfileTransfer = (({ validateConcertProgress }) => {
     if (value.profile !== undefined) result.profile = profileState(value.profile);
     if (value.concert !== undefined) result.concert = concertResult(value.concert);
     if (value.chamberConcert !== undefined) result.chamberConcert = concertResult(value.chamberConcert);
+    if (value.concertSummaries !== undefined) {
+      check(plain(value.concertSummaries));
+      result.concertSummaries = Object.fromEntries(Object.entries(value.concertSummaries).map(([id, summary]) => {
+        check(concerts.some((program) => program.id === id) && summary !== null);
+        return [id, concertResult(summary)];
+      }));
+    }
     if (value.concertProgress !== undefined && value.concertProgress !== null) {
       const progress = validateConcertProgress(value.concertProgress);
       check(progress && progress.results.length < progress.legs.length);
       result.concertProgress = progress;
     }
     if (value.goals !== undefined) result.goals = list(value.goals, 128, slug);
+    if (value.bardboundCampaign !== undefined && value.bardboundCampaign !== null) {
+      const campaign = typeof module === "object" ? require("./bardbound-campaign.js") : BardboundCampaign;
+      result.bardboundCampaign = campaign.validateSnapshot(value.bardboundCampaign);
+      check(result.bardboundCampaign);
+    }
+    if (value.group !== undefined && value.group !== null) {
+      const group = typeof module === "object" ? require("./group-progress.js") : OcarinaHeroGroupProgress;
+      result.group = group.validateSnapshot(value.group);
+      check(result.group);
+    }
+    if (value.bardboundRewards !== undefined && value.bardboundRewards !== null) {
+      const rewards = typeof module === "object" ? require("./bardbound-rewards.js") : BardboundRewards;
+      result.bardboundRewards = rewards.validateSnapshot(value.bardboundRewards);
+      check(result.bardboundRewards);
+    }
+    if (value.bardboundLegacy !== undefined) {
+      check(typeof value.bardboundLegacy === "boolean");
+      result.bardboundLegacy = value.bardboundLegacy;
+    }
     return result;
   }
 
