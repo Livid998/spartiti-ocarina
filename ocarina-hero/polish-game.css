@@ -1,0 +1,459 @@
+:is(#gioca, #suona, #ascolta, #audio-settings, #practice-checkpoint, .music-workshop) {
+  --play-ground: var(--polish-ink, #0d1d24);
+  --play-paper: var(--polish-paper, #f2e6c6);
+  --play-sheet: var(--polish-sheet, #15272d);
+  --play-brass: var(--polish-brass, #c7a773);
+  --play-teal: var(--polish-teal, #79c7bc);
+  --play-amber: var(--polish-amber, #f2c573);
+  --play-binding: #c7a77355;
+  --play-mist: #c7c9b5;
+  color: var(--play-paper);
+}
+
+#gioca {
+  background: radial-gradient(ellipse at 50% 0%, #233d3a, transparent 48%), var(--play-ground);
+}
+
+#gioca .gamebar {
+  border-bottom-color: var(--play-binding);
+  margin-bottom: 5px;
+}
+
+#gioca .game-song h1, :is(#suona, #ascolta) h1 {
+  color: var(--play-paper);
+  font-variant-numeric: tabular-nums;
+}
+
+#gioca .game-song :is(.meta, #practice-progress) { color: var(--play-mist); }
+#gioca :is(.score strong, .game-strip), #ascolta .time-row { font-variant-numeric: tabular-nums; }
+#gioca .game-controls :is(#game-toggle, #game-stop) { border-radius: 9px; }
+#gioca :is(#game-toggle, #replay, #game-resume) img { filter: none; }
+
+body[data-round="ready"] #gioca:not([data-game-orientation]) {
+  grid-template-rows: auto auto minmax(112px, 1fr) auto;
+  overflow: auto;
+}
+
+body[data-round="ready"] #gioca .game-controls { align-items: stretch; }
+body[data-round="ready"] #gioca #game-toggle { display: inline-flex; gap: 5px; padding-inline: 9px; }
+body[data-round="ready"] #gioca #game-label {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip: auto;
+  clip-path: none;
+  padding: 0;
+  margin: 0;
+  font-weight: 720;
+}
+
+#gioca .game-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin: 1px 0 8px;
+}
+
+#gioca .game-core-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr));
+  align-items: end;
+  gap: 6px;
+}
+
+#gioca .game-settings .select-control {
+  align-content: end;
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  margin: 0;
+}
+
+#gioca .game-settings .select-control::after { top: auto; bottom: 21px; }
+
+.game-option-label {
+  color: var(--play-mist, #c7c9b5);
+  padding-inline-start: 4px;
+  font-size: .73em;
+  line-height: 1.15;
+  font-weight: 670;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+#gioca .game-settings select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: 9px 24px;
+  border: 1px solid var(--play-binding);
+  background-color: var(--play-sheet);
+  color: var(--play-paper);
+  border-radius: 7px;
+}
+
+.game-extra-settings {
+  min-width: 0;
+  border-radius: 8px;
+  border: 1px solid var(--play-binding);
+  background: #15272dbb;
+}
+
+.game-extra-settings summary {
+  min-height: 44px;
+  display: grid;
+  grid-template-columns: 19px 1fr 15px;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 9px;
+  color: var(--play-paper);
+  cursor: pointer;
+  font-size: .83em;
+  font-weight: 680;
+  list-style: none;
+}
+
+.game-extra-settings summary::-webkit-details-marker { display: none; }
+.game-extra-settings summary img { width: 100%; height: auto; pointer-events: none; }
+.game-extra-settings[open] summary img:last-child { transform: rotate(90deg); }
+.game-extra-settings summary:focus-visible { outline: 2px solid var(--play-amber); outline-offset: -3px; }
+.game-extra-content {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 8px;
+  padding: 4px 8px 8px;
+}
+
+.game-extra-content > :is(.arrangement-picker, .practice-loop, #group-stage-take-control) { grid-column: 1 / -1; }
+#gioca .game-extra-content .button { min-height: 44px; }
+#gioca .game-performance legend { color: var(--play-mist); }
+#gioca .game-performance-option { border-color: var(--play-binding); background: var(--play-sheet); }
+#gioca .game-performance-option:has(input:checked) { border-color: var(--play-brass); background: #3a3023; }
+
+body:is([data-round="live"], [data-round="paused"])[data-screen="gioca"] .app-shell { grid-template-rows: minmax(0, 1fr); }
+body:is([data-round="live"], [data-round="paused"])[data-screen="gioca"] :is(.app-bar, .tabs) { display: none; }
+body:is([data-round="live"], [data-round="paused"]) #gioca:not([data-game-orientation]) {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  padding-block: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-bottom));
+}
+body:is([data-round="live"], [data-round="paused"], [data-round="result"]) #gioca .game-settings { display: none; }
+body[data-round="paused"] #gioca .game-conductor { visibility: hidden; }
+body[data-round="paused"] #gioca .game-controls { visibility: hidden; }
+body[data-round="paused"] #gioca .game-floor { visibility: hidden; }
+body[data-round="paused"] #gioca:not([data-game-orientation]) :is(.game-strip, .game-floor) { display: grid; }
+body[data-round="paused"] #gioca .game-floor > #pads { grid-area: 1 / 1; }
+body[data-round="paused"] #gioca .game-floor > .game-caption { grid-area: 2 / 1; }
+body[data-round="paused"] #gioca .game-floor > .game-embroidery { grid-area: 1 / 1; }
+
+@media (pointer: coarse) and (max-width: 700px) {
+  body[data-round="paused"] #gioca:not([data-game-orientation]) {
+    --play-edge: clamp(12px, calc((100vw - 336px) / 2), 24px);
+    padding-left: max(var(--play-edge), env(safe-area-inset-left));
+    padding-right: max(var(--play-edge), env(safe-area-inset-right));
+  }
+}
+
+#gioca .stage {
+  border-color: var(--play-binding);
+  background: radial-gradient(ellipse at 50% 105%, #214440 0%, transparent 62%), linear-gradient(#14262d, #0b1c22 67%);
+  box-shadow: inset 0 0 0 1px #00000063;
+}
+
+#gioca .stage::before {
+  inset: 3px 4px auto;
+  height: 7px;
+  border: solid #c7a7735f;
+  border-width: 1px 1px 0;
+  border-radius: 8px 8px 0 0;
+  background: none;
+  mask-image: none;
+}
+
+#gioca .stage::after {
+  width: clamp(42px, 13vw, 75px);
+  aspect-ratio: 1;
+  background: url("assets/kit/pictograms/diamond.webp") center / contain no-repeat;
+  border: none;
+  box-shadow: none;
+  transform: translate(-50%, -50%);
+  opacity: .18;
+}
+
+#gioca .game-conductor {
+  border-color: transparent;
+  background: linear-gradient(90deg, transparent, #142b30a8 42%, #142b30a8 64%, transparent);
+  box-shadow: none;
+}
+
+#gioca .game-conductor :is(.combo-display, .judgment, #gold-hud) { border-radius: 7px; backdrop-filter: none; }
+#gioca .game-conductor .combo-display { background: #292a21; }
+#gioca .game-conductor .judgment { background: var(--judgment-ground); }
+#gioca .game-conductor #gold-hud { background: #392c1b; }
+#gioca .game-floor .pad:focus-visible, #free-pads .pad:focus-visible { outline: 2px solid var(--play-paper); outline-offset: -3px; }
+
+#gioca .game-paused {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 8px;
+  background: #08161bd2;
+  touch-action: pan-y;
+}
+
+.game-paused-panel {
+  width: min(100%, 300px);
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 9px;
+  border: 1px solid var(--play-brass);
+  background: radial-gradient(ellipse at center top, #314942, transparent 70%), var(--play-sheet);
+  box-shadow: 0 12px 30px #03070a83, inset 0 0 0 3px #a8874324;
+}
+
+.game-paused-panel h2 {
+  font: 645 clamp(1.7rem, 8vw, 2.45rem)/1 var(--display, Georgia, serif);
+  margin: 0;
+}
+
+.game-paused-panel > img { object-fit: contain; }
+.game-paused-panel > .meta { margin: 0; color: var(--play-mist); }
+.game-paused-panel > .button { width: 100%; min-height: 46px; }
+.game-pause-actions { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.game-pause-actions .button { padding-inline: 6px; min-height: 44px; }
+.game-pause-actions .button img { flex: 0 0 17px; width: 17px; height: 17px; object-fit: contain; }
+
+#gioca .results {
+  position: absolute;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  align-content: stretch;
+  align-items: stretch;
+  overflow: hidden;
+  padding: clamp(8px, 2.8vw, 16px);
+  background: linear-gradient(180deg, #1629317a, #101f24 68%);
+}
+
+#gioca .result-card {
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0;
+  border: 1px solid var(--play-binding);
+  border-radius: 12px;
+  background: #17292cf5;
+  box-shadow: inset 0 0 0 3px #c7a77317;
+}
+
+#gioca .result-cover { opacity: .55; }
+.result-scroll {
+  display: grid;
+  align-content: safe center;
+  gap: 9px;
+  padding: clamp(9px, 3.5vw, 19px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+#gioca .result-main { gap: 4px; }
+#gioca .result-main .results-instrument { width: clamp(51px, 15vw, 86px); height: clamp(30px, 7.5dvh, 58px); }
+#gioca .result-card h2 {
+  margin: 0;
+  font-size: clamp(1.65rem, 8.2vw, 2.55rem);
+  line-height: 1.08;
+  text-wrap: balance;
+}
+#gioca .result-verdict {
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px 0 3px;
+}
+
+#gioca .result-verdict strong { font-size: clamp(1.42rem, 6.8vw, 1.95rem); font-variant-numeric: tabular-nums; }
+#gioca .result-phrase[data-grade="retry"] { border-style: dashed; }
+#gioca .result-phrase:focus-visible { outline: 2px solid var(--play-paper); outline-offset: -3px; }
+#gioca .result-secondary-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+#gioca .result-secondary-actions .button { min-height: 44px; padding-inline: 7px; font-size: .79em; }
+#gioca .result-secondary-actions img { width: 17px; height: 17px; }
+#gioca .result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px;
+  border-top: 1px solid var(--play-binding);
+  background: #122226;
+  border-radius: 0 0 11px 11px;
+}
+#gioca .result-actions .button {
+  min-width: 0;
+  min-height: 44px;
+  flex: 1 1 105px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#gioca .result-actions:has(:is(#group-next-song, #editor-trial-result-back, #next-concert):not([hidden])) #replay {
+  background: #1d343a;
+  border-color: var(--play-binding);
+  color: var(--play-paper);
+}
+
+#ascolta, #suona {
+  background: radial-gradient(ellipse at 50% 10%, #273d37, transparent 55%), var(--play-ground);
+}
+
+#ascolta .listen-player {
+  grid-template-rows: auto clamp(92px, 20dvh, 202px) auto auto;
+  gap: 8px;
+}
+
+#ascolta .listen-viz {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 7px;
+  padding: 8px;
+  border-color: var(--play-binding);
+  background: linear-gradient(155deg, #29362f, #15272d 62%);
+  border-radius: 10px;
+}
+
+.listen-score-heading { display: flex; align-items: center; gap: 7px; font-size: .82em; font-weight: 740; padding-inline: 3px; }
+.listen-score-heading img { width: 22px; height: 22px; object-fit: contain; }
+#ascolta .listen-controls { gap: 5px; min-width: 0; justify-content: center; }
+#ascolta .listen-controls :is(.button, select, .icon-button) { min-height: 44px; }
+#ascolta .listen-controls .icon-button { min-width: 44px; border-radius: 8px; }
+#ascolta .listen-controls .play-toggle { min-width: 52px; }
+#ascolta .listen-controls [data-open-audio] { padding-inline: 7px; }
+#ascolta .time-row progress, #gioca .game-strip progress { cursor: auto; height: 5px; border: 0; background: #203639; }
+#ascolta progress::-webkit-progress-bar, #gioca progress::-webkit-progress-bar { background: #203639; }
+
+#suona .free-heading { align-items: center; }
+#suona .free-heading .instrument-picker { min-height: 50px; }
+#suona .free-heading .instrument-picker-label > * { white-space: normal; overflow-wrap: anywhere; }
+:is(#ascolta, #suona) .instrument-scene {
+  border: 1px solid var(--play-binding);
+  border-radius: 11px;
+  background: radial-gradient(ellipse at center, #46615870, #1d353e3b 52%, transparent 73%), #102029;
+  box-shadow: inset 0 0 0 3px #c7a77314;
+  overflow: hidden;
+}
+
+:is(#ascolta, #suona) .instrument-scene > img { inset: 8px; width: calc(100% - 16px); height: calc(100% - 16px); }
+:is(#ascolta, #suona) .pitch-indicator {
+  border-color: var(--play-binding);
+  color: var(--play-amber);
+  background: #102127ed;
+  border-radius: 7px;
+}
+:is(#ascolta, #suona) .pitch-indicator:empty::after { background-image: url("assets/kit/pictograms/notes.webp"); }
+#suona .workshop-entry { justify-content: start; padding: 8px 0 0; border-top: 1px solid var(--play-binding); }
+#suona .workshop-entry .button { min-height: 44px; padding-inline: 8px; }
+#suona .workshop-entry .button img { width: 20px; height: 20px; }
+
+:is(#audio-settings, #practice-checkpoint, .music-workshop) {
+  border-color: var(--play-brass);
+  border-radius: 12px;
+  background: radial-gradient(ellipse at 50% 0%, #34463a, transparent 50%), var(--play-sheet);
+  box-shadow: 0 14px 42px #05090bba, inset 0 0 0 3px #c7a77324;
+}
+
+.game-sheet-heading, .music-workshop .workshop-heading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--play-binding);
+}
+
+.game-sheet-heading h2, .music-workshop .workshop-heading h2 { margin: 0; font: 645 clamp(1.45rem, 6.7vw, 2.35rem)/1.07 var(--display, Georgia, serif); }
+.game-sheet-heading > img { width: 33px; height: 33px; object-fit: contain; }
+.game-sheet-heading .icon-button, .workshop-heading .icon-button { width: 44px; min-height: 44px; }
+.game-sheet-heading button img, .workshop-heading button img { width: 22px; height: 22px; object-fit: contain; }
+#audio-settings .audio-setting {
+  gap: 4px;
+  padding: 7px 8px;
+  margin: 6px 0;
+  background: #10262c9e;
+  border: 1px solid var(--play-binding);
+  border-radius: 7px;
+}
+#audio-settings .audio-setting output { font-variant-numeric: tabular-nums; }
+#audio-settings .audio-setting input { min-height: 32px; accent-color: var(--play-amber); }
+#audio-settings .calibration { margin-block: 9px 4px; padding-top: 8px; border-color: var(--play-binding); }
+#audio-settings .calibration :is(.notice, .meta) { line-height: 1.3; }
+#audio-settings :is(.calibration,.sheet-actions) .button { min-height: 44px; }
+
+.music-workshop .workshop-heading > img { width: 32px; height: 32px; object-fit: contain; }
+.music-workshop .workshop-key { background: radial-gradient(ellipse at 50% 10%, #466e65, #213c43 72%); border-color: var(--play-binding); }
+.music-workshop .workshop-key[data-lit], .music-workshop .workshop-key:active:not(:disabled) {
+  background: #e6bd77; color: #24201c; border-color: #fae3aa;
+}
+.music-workshop .workshop-actions .button { flex: 1 1 auto; min-height: 44px; }
+.music-workshop .workshop-key:focus-visible { outline: 2px solid var(--play-paper); outline-offset: -3px; }
+.music-workshop .workshop-status {
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--play-binding);
+  border-radius: 7px;
+  background: #102127ad;
+}
+.music-workshop:is([data-phase="count"], [data-phase="listen"], [data-phase="play"]) .workshop-status {
+  border-color: var(--play-brass);
+  color: var(--play-amber);
+}
+
+@media (max-width: 430px) {
+  body[data-round="ready"] #gioca .gamebar { grid-template-columns: minmax(0, 1fr) auto; }
+  body[data-round="ready"] #gioca .game-song { grid-column: 1 / -1; }
+  #ascolta, #suona { padding: 10px 12px; }
+  #ascolta { grid-template-rows: auto minmax(141px, 1fr); gap: 8px; }
+  #suona { grid-template-rows: auto minmax(96px, 1fr) auto auto; gap: 8px; }
+  #suona .free-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; }
+  #suona .free-heading > div:first-child { display: contents; }
+  #suona .free-heading h1 { flex: 0 0 auto; }
+  #suona .free-heading .free-choices { flex: 1 1 10rem; max-width: 100%; }
+  #suona .free-heading .instrument-picker { max-width: none; }
+  #suona .free-heading #free-status { flex: 1 0 100%; min-width: 0; order: 1; }
+}
+
+@media (max-width: 350px) {
+  body[data-round="ready"] #gioca .gamebar { grid-template-columns: minmax(0, 1fr); }
+  body[data-round="ready"] #gioca .game-readout { display: none; }
+  body[data-round="ready"] #gioca .game-controls { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px; }
+  body[data-round="ready"] #gioca .game-controls .instrument-picker { max-width: none; gap: 4px; }
+  body[data-round="ready"] #gioca .game-controls .instrument-picker img { width: 30px; }
+  body[data-round="ready"] #gioca .game-controls .instrument-picker-label > * { white-space: normal; overflow-wrap: anywhere; }
+  body[data-round="ready"] #gioca .game-controls #game-toggle { padding-inline: 7px; }
+  #gioca .game-settings select { padding-inline-start: 7px; padding-inline-end: 19px; }
+}
+
+@media (max-height: 650px) and (orientation: portrait) {
+  #ascolta .listen-player { grid-template-rows: auto clamp(76px, 17dvh, 110px) auto auto; gap: 5px; }
+  #ascolta .song-heading h1 { font-size: clamp(1.62rem, 6vw, 2.1rem); }
+  #gioca .game-paused-panel { gap: 6px; padding: 8px; }
+}
+
+@media (max-height: 535px) and (orientation: landscape) {
+  #ascolta { grid-template-columns: minmax(148px, .75fr) minmax(0, 1.25fr); grid-template-rows: minmax(0, 1fr); }
+  #ascolta .listen-player { grid-template-rows: auto minmax(56px, 1fr) auto auto; gap: 5px; }
+  #gioca .result-card { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #gioca :is(.result-card, .game-paused-panel) { animation: play-panel-in 180ms ease-out both; }
+}
+
+@keyframes play-panel-in {
+  from { opacity: .5; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}

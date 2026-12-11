@@ -25,6 +25,7 @@ const OcarinaHeroScoreLink = (({ validScore }) => {
       header.attribution = score.attribution;
       header.source = score.source;
       if (typeof score.license === "string") header.license = score.license;
+      if (typeof score.licenseName === "string") header.licenseName = score.licenseName;
     }
     const bytes = [...new TextEncoder().encode(JSON.stringify(header) + "\n")];
     let previousEnd = 0;
@@ -62,7 +63,7 @@ const OcarinaHeroScoreLink = (({ validScore }) => {
   function decodeScore(bytes, id) {
     const line = bytes.indexOf(10);
     if (line < 0) throw new Error("Il link dello spartito è incompleto.");
-    const { version, title, author, palette, ticksPerBeat, tempoChanges, endTick, attribution, source, license, meter } =
+    const { version, title, author, palette, ticksPerBeat, tempoChanges, endTick, attribution, source, license, licenseName, meter } =
       JSON.parse(new TextDecoder().decode(bytes.subarray(0, line)));
     if (version !== 1) throw new Error("Questo link richiede una versione più recente di Ocarina Hero.");
 
@@ -89,6 +90,7 @@ const OcarinaHeroScoreLink = (({ validScore }) => {
     if (meter !== undefined) score.meter = meter;
     if (typeof attribution === "string" && typeof source === "string") Object.assign(score, { attribution, source });
     if (typeof license === "string") score.license = license;
+    if (typeof licenseName === "string") score.licenseName = licenseName;
     if (!validScore(score)) throw new Error("Lo spartito nel link non è valido.");
     return score;
   }
@@ -98,7 +100,7 @@ const OcarinaHeroScoreLink = (({ validScore }) => {
       throw new Error("Il link dello spartito è incompleto o troppo grande.");
     }
     if (typeof DecompressionStream !== "function") {
-      throw new Error("Per aprire questo link aggiorna il browser oppure importa il file dello spartito con +.");
+      throw new Error("Per aprire questo link aggiorna il browser oppure usa Importa file in Brani.");
     }
 
     const compressed = Uint8Array.from(atob(encoded.replace(/-/g, "+").replace(/_/g, "/")), (character) => character.charCodeAt(0));

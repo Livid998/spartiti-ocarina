@@ -71,4 +71,27 @@ const OcarinaHeroLooks = {
   ],
 };
 
+const illustratedLyres = new Set(["noce", "arpa-luna", "arpa-miele", "arpa-salice", "arpa-corte"]);
+const originalOcarinaPads = new Set(["rame", "crepuscolo", "salvia", "primavera", "ambra", "granata", "foglia", "meridiana", "brina"]);
+const instrumentFinishes = {
+  "ocarina-freepats": "terracotta", "ocarina-vcsl-small": "laguna", "ocarina-vcsl-typical": "cobalto",
+  "arpa-luna": "argento", "arpa-miele": "miele", "arpa-salice": "salice", "arpa-corte": "corte",
+  "arpa-etherealwinds": "acqua", "fisarmonica-cantastorie": "bordeaux", "fisarmonica-festa": "corallo",
+  "fisarmonica-notturna": "cobalto", "fisarmonica-hohner": "salice", "fisarmonica-ircam": "argento",
+  "tamburo-vcsl": "salice", "clavicembalo-vcsl": "miele", "violoncello-karoryfer": "terracotta", "pianoforte-vcsl": "argento",
+};
+
+for (const [family, options] of Object.entries(OcarinaHeroLooks)) {
+  for (const look of options) {
+    if (look.sample || illustratedLyres.has(look.id)) {
+      const art = "assets/polish/instruments/" + look.id;
+      look.src = art + ".webp";
+      look.shopSrc = look.src;
+      look.iconSrc = art + "-icon.webp";
+    }
+    look.padSrc = originalOcarinaPads.has(look.id) ? "assets/pad-sprites/" + look.id + ".webp" : "assets/polish/pads/" + family + ".webp";
+    look.finish = instrumentFinishes[look.id] ?? "";
+  }
+}
+
 if (typeof module === "object") module.exports = OcarinaHeroLooks;

@@ -26,6 +26,11 @@
   <link rel="stylesheet" href="pad-sprites.css?v=articolazioni-37">
   <link rel="stylesheet" href="extended-instruments.css?v=articolazioni-37">
   <link rel="stylesheet" href="group-stage.css?v=articolazioni-37">
+  <link rel="stylesheet" href="polish-core.css?v=articolazioni-37">
+  <link rel="stylesheet" href="polish-library.css?v=articolazioni-37">
+  <link rel="stylesheet" href="polish-world.css?v=articolazioni-37">
+  <link rel="stylesheet" href="polish-game.css?v=articolazioni-37">
+  <link rel="stylesheet" href="polish-pads.css?v=articolazioni-37">
   <script src="../midi.js?v=articolazioni-37" defer></script>
   <script src="base-scores.js?v=articolazioni-37" defer></script>
   <script src="repertoire.js?v=articolazioni-37" defer></script>
@@ -43,6 +48,7 @@
   <script src="group-progress.js?v=articolazioni-37" defer></script>
   <script src="acoustic-sampler.js?v=articolazioni-37" defer></script>
   <script src="instrument.js?v=articolazioni-37" defer></script>
+  <script src="cover-art.js?v=articolazioni-37" defer></script>
   <script src="instrument-looks.js?v=articolazioni-37" defer></script>
   <script src="editor.js?v=articolazioni-37" defer></script>
   <script src="score-link.js?v=articolazioni-37" defer></script>
@@ -83,10 +89,9 @@
     <main class="app-main">
       <section id="brani" class="screen library-screen" aria-labelledby="library-title">
         <div class="library-title-row">
-          <h1 id="library-title">Brani</h1>
+          <h1 id="library-title" tabindex="-1">Brani</h1>
           <a id="new-score" href="#editor" class="button primary"><img src="assets/kit/pictograms/plus.webp" class="dark-icon" alt="" draggable="false"> Nuovo spartito</a>
         </div>
-        <p id="file-status" class="notice" role="status" hidden></p>
         <section id="library-spotlight" class="library-spotlight" aria-labelledby="spotlight-title">
           <div class="spotlight-heading">
             <h2 id="spotlight-title">In evidenza</h2>
@@ -99,6 +104,11 @@
           <img src="assets/kit/pictograms/search.webp" width="21" height="21" alt="" draggable="false">
           <input id="library-search" type="search" placeholder="Cerca per titolo o autore" autocomplete="off">
         </label>
+        <div class="library-tools actions" aria-label="Aggiungi alla raccolta">
+          <button type="button" class="button secondary" data-import-file><img src="assets/kit/pictograms/import.webp" alt="" draggable="false"> Importa file</button>
+          <button type="button" class="button secondary" id="scan-score-qr"><img src="assets/kit/pictograms/qr.webp" alt="" draggable="false"> Scansiona QR</button>
+          <a class="button secondary" href="#catalogo"><img src="assets/kit/pictograms/book.webp" alt="" draggable="false"> Catalogo MIDI</a>
+        </div>
         <div class="genre-chips" role="group" aria-label="Genere del brano">
           <button type="button" data-genre="" aria-pressed="true" aria-controls="library">Tutti</button>
           <button type="button" data-genre="tradizionali" aria-pressed="false" aria-controls="library">Tradizionali</button>
@@ -126,20 +136,20 @@
           <label class="select-control">
             <span class="sr-only">Impegno del brano</span>
             <select id="grade-filter">
-              <option value="">Tutti i livelli</option>
+                <option value="">Difficoltà del brano</option>
               <option value="tranquillo">Tranquillo</option>
               <option value="medio">Medio</option>
               <option value="impegnativo">Impegnativo</option>
             </select>
           </label>
         </div>
-        <p id="library-empty" class="meta" hidden>Nessuno spartito con questi filtri.</p>
-        <div id="library" class="library-sections"></div>
-        <div class="library-tools actions">
-          <button type="button" class="button secondary" id="scan-score-qr"><img src="assets/kit/pictograms/qr.webp" alt="" draggable="false"> Scansiona QR</button>
-          <a class="button secondary" href="#catalogo">Catalogo MIDI</a>
-          <small id="offline-ready" class="meta" hidden>Disponibile offline</small>
+        <div id="library-empty" class="library-empty" hidden>
+          <img src="assets/kit/pictograms/book.webp" width="40" height="40" alt="" draggable="false">
+          <p id="library-empty-message"></p>
+          <button id="library-clear-filters" class="button secondary" type="button">Azzera filtri</button>
         </div>
+        <div id="library" class="library-sections"></div>
+        <small id="offline-ready" class="meta library-offline" hidden><img src="assets/kit/pictograms/check.webp" width="16" height="16" alt="" draggable="false"> Disponibile offline</small>
       </section>
 
       <section id="percorso" class="screen course-screen" aria-labelledby="course-title" hidden>
@@ -147,6 +157,12 @@
           <h1 id="course-title" tabindex="-1">Percorso</h1>
           <div class="course-stars"><img class="course-stars-icon" src="assets/kit/feedback/star.webp" width="24" height="24" alt="" draggable="false"> <strong id="course-stars"></strong></div>
         </div>
+        <div class="world-segments course-segments" role="group" aria-label="Attività del Percorso">
+          <button type="button" data-course-view="viaggio" aria-pressed="true" aria-controls="course-travel"><img src="assets/kit/locations/mondo.webp" alt="" width="26" height="26" draggable="false"> Viaggio</button>
+          <button type="button" data-course-view="concerti" aria-pressed="false" aria-controls="course-concerts"><img src="assets/kit/locations/concerto.webp" alt="" width="26" height="26" draggable="false"> Concerti <small id="course-concert-paused" hidden>In corso</small></button>
+        </div>
+        <div id="course-travel" class="world-course-panel">
+        <p id="course-trial-return" class="world-return" hidden><a href="#bottega"><img src="assets/kit/pictograms/back.webp" alt="" width="21" height="21" draggable="false"> Torna alla Bottega</a></p>
         <div class="course-progress">
           <p id="course-next" role="status"></p>
           <progress id="course-progress" aria-label="Scene completate" max="7" value="0"></progress>
@@ -155,21 +171,6 @@
           <div id="course-scenes" class="course-panorama"></div>
         </nav>
         <section id="bardbound-journey" class="bardbound-journey" aria-label="Viaggio di Bardbound" hidden></section>
-        <section id="group-concert" class="group-concert" aria-labelledby="group-concert-title" hidden>
-          <div class="group-concert-heading">
-            <img class="group-concert-crest" src="assets/kit/locations/concerto.webp" width="54" height="54" alt="" draggable="false">
-            <div>
-              <h2 id="group-concert-title">Concerto in gruppo</h2>
-              <p id="group-concert-status" class="meta" role="status"></p>
-            </div>
-          </div>
-          <ol id="group-concert-songs" class="group-concert-songs" aria-label="Scaletta del concerto"></ol>
-          <div class="group-concert-actions">
-            <button type="button" class="button primary group-concert-start" id="group-concert-start"><img class="dark-icon" src="assets/kit/pictograms/play.webp" alt="" draggable="false"><span id="group-concert-action-label">Inizia il concerto</span></button>
-            <button type="button" class="button secondary" id="group-concert-discard" hidden>Abbandona</button>
-            <button type="button" class="button secondary" id="group-concert-switch" hidden>Apri l’altra scaletta</button>
-          </div>
-        </section>
         <section id="course-stage" class="course-stage" aria-labelledby="course-stage-title">
           <header id="course-scene-art" class="course-scene-art">
             <img id="course-stage-crest" class="course-stage-crest" src="assets/kit/locations/bosco.webp" width="60" height="60" alt="" draggable="false">
@@ -185,6 +186,23 @@
           </div>
           <section id="course-instrument-trial" aria-label="Prove degli strumenti" hidden></section>
           <ul id="course-songs"></ul>
+        </section>
+        </div>
+        <div id="course-concerts" class="world-course-panel" hidden>
+        <section id="group-concert" class="group-concert" aria-labelledby="group-concert-title" hidden>
+          <div class="group-concert-heading">
+            <img class="group-concert-crest" src="assets/kit/locations/concerto.webp" width="54" height="54" alt="" draggable="false">
+            <div>
+              <h2 id="group-concert-title">Concerto in gruppo</h2>
+              <p id="group-concert-status" class="meta" role="status"></p>
+            </div>
+          </div>
+          <ol id="group-concert-songs" class="group-concert-songs" aria-label="Scaletta del concerto"></ol>
+          <div class="group-concert-actions">
+            <button type="button" class="button primary group-concert-start" id="group-concert-start"><img class="dark-icon" src="assets/kit/pictograms/play.webp" alt="" draggable="false"><span id="group-concert-action-label">Inizia il concerto</span></button>
+            <button type="button" class="button secondary" id="group-concert-discard" hidden>Abbandona</button>
+            <button type="button" class="button secondary" id="group-concert-switch" hidden>Apri l’altra scaletta</button>
+          </div>
         </section>
         <section id="concert-card" class="concert-card" aria-labelledby="concert-title" hidden>
           <div class="concert-heading">
@@ -207,11 +225,13 @@
           </label>
           <ol id="concert-list" class="concert-list" aria-label="Scaletta"></ol>
         </section>
+        </div>
       </section>
 
       <section id="profilo" class="screen diary-screen profile-screen" aria-labelledby="diary-title" hidden>
         <div class="diary-heading">
           <h1 id="diary-title" tabindex="-1">Profilo</h1>
+          <button type="button" class="button secondary profile-save-jump" data-profile-jump="profile-sync"><img src="assets/kit/pictograms/diario.webp" alt="" width="24" height="24" draggable="false"> Salvataggi</button>
         </div>
         <div class="diary-rank-card">
           <div class="diary-rank">
@@ -250,21 +270,33 @@
           <div><dt>Scene completate</dt><dd id="profile-scenes">0</dd></div>
           <div><dt><img class="wallet-icon" src="assets/kit/feedback/gettone.webp" width="20" height="20" alt="" draggable="false"> Gettoni</dt><dd id="profile-coins">0</dd><small id="profile-earned">0 guadagnati</small></div>
         </dl>
+        <nav class="profile-index" aria-label="Sezioni del profilo">
+          <button type="button" data-profile-jump="profile-collection-title"><img src="assets/kit/instruments/ocarina.webp" alt="" width="23" height="23" draggable="false"> Collezione</button>
+          <button type="button" data-profile-jump="profile-records-title"><img src="assets/kit/feedback/star.webp" alt="" width="23" height="23" draggable="false"> Record</button>
+          <button type="button" data-profile-jump="group-diary-title"><img src="assets/kit/pictograms/badge-ensemble.webp" alt="" width="23" height="23" draggable="false"> Parti salvate</button>
+          <button type="button" data-profile-jump="bardbound-diary-title" hidden><img src="assets/kit/pictograms/book.webp" alt="" width="23" height="23" draggable="false"> Diario</button>
+        </nav>
         <section class="profile-section" aria-labelledby="profile-collection-title">
-          <h2 id="profile-collection-title">Collezione</h2>
+          <div class="profile-section-heading">
+            <h2 id="profile-collection-title" tabindex="-1">Collezione</h2>
+            <label class="profile-family-field"><span class="sr-only">Famiglia nella Collezione</span>
+              <select id="profile-family-filter"><option value="">Tutte le famiglie</option><option value="ocarina">Ocarine</option><option value="arpa">Lire</option><option value="fisarmonica">Fisarmoniche</option><option value="tamburo">Tamburo</option><option value="clavicembalo">Clavicembalo</option><option value="violoncello">Violoncello</option><option value="pianoforte">Pianoforte</option></select>
+            </label>
+          </div>
           <ul id="profile-collection" class="profile-collection"></ul>
         </section>
         <section class="profile-section" aria-labelledby="profile-records-title">
-          <h2 id="profile-records-title">Migliori record</h2>
+          <h2 id="profile-records-title" tabindex="-1">Migliori record</h2>
           <p id="profile-records-empty" class="meta">I tuoi record compariranno dopo la prima partita a punti.</p>
           <ul id="profile-records" class="profile-records"></ul>
         </section>
         <section id="group-diary" class="profile-section group-diary" aria-labelledby="group-diary-title" hidden>
-          <h2 id="group-diary-title">Registrazioni del gruppo</h2>
+          <h2 id="group-diary-title" tabindex="-1">Parti registrate</h2>
+          <p id="group-diary-status" class="meta" role="status" hidden></p>
           <ul id="group-diary-list" class="group-diary-list"></ul>
         </section>
         <section id="bardbound-diary" class="profile-section bardbound-diary" aria-labelledby="bardbound-diary-title" hidden>
-          <h2 id="bardbound-diary-title">Diario del viaggio</h2>
+          <h2 id="bardbound-diary-title" tabindex="-1">Diario del viaggio</h2>
           <div id="bardbound-diary-scenes"></div>
           <div id="bardbound-diary-rewards"></div>
         </section>
@@ -272,7 +304,7 @@
           <h2 id="diary-milestones-title">Traguardi</h2>
           <ul id="profile-milestones"></ul>
         </section>
-        <div id="profile-sync" hidden></div>
+        <div id="profile-sync" tabindex="-1" hidden></div>
       </section>
 
       <section id="bottega" class="screen bottega-screen" aria-labelledby="bottega-title" hidden>
@@ -283,9 +315,14 @@
             <output id="shop-balance">0</output><span id="shop-balance-unit">gettoni</span>
           </div>
         </div>
+        <div class="world-segments shop-segments" role="group" aria-label="Reparti della Bottega">
+          <button type="button" data-shop-shelf="strumenti" aria-pressed="true" aria-controls="shop-strumenti"><img src="assets/kit/instruments/ocarina.webp" alt="" width="26" height="26" draggable="false"> Strumenti</button>
+          <button type="button" data-shop-shelf="spartiti" aria-pressed="false" aria-controls="shop-spartiti"><img src="assets/kit/pictograms/book.webp" alt="" width="26" height="26" draggable="false"> Spartiti</button>
+        </div>
+        <div id="shop-strumenti">
         <div class="bottega-families" role="group" aria-label="Famiglie di strumenti" aria-controls="shop-display shop-sample-list shop-list">
           <button type="button" data-shop-family="ocarina" aria-pressed="true"><img src="assets/kit/instruments/ocarina.webp" alt="" width="50" height="50" draggable="false"><span>Ocarine</span></button>
-          <button type="button" data-shop-family="arpa" aria-pressed="false"><img src="assets/kit/instruments/arpa.webp" alt="" width="50" height="50" draggable="false"><span>Arpe</span></button>
+          <button type="button" data-shop-family="arpa" aria-pressed="false"><img src="assets/kit/instruments/arpa.webp" alt="" width="50" height="50" draggable="false"><span>Lire</span></button>
           <button type="button" data-shop-family="fisarmonica" aria-pressed="false"><img src="assets/kit/instruments/fisarmonica.webp" alt="" width="50" height="50" draggable="false"><span>Fisarmoniche</span></button>
           <button type="button" data-shop-family="tamburo" aria-pressed="false"><img src="assets/kit/instruments/tamburo.webp" alt="" width="50" height="50" draggable="false"><span>Tamburo</span></button>
           <button type="button" data-shop-family="clavicembalo" aria-pressed="false"><img src="assets/kit/instruments/clavicembalo.webp" alt="" width="50" height="50" draggable="false"><span>Clavicembalo</span></button>
@@ -297,6 +334,7 @@
             <div class="bottega-showcase">
               <img id="shop-art" class="bottega-art" src="assets/shop/objects/rame.webp" alt="" width="480" height="480" draggable="false">
               <div class="bottega-item-copy">
+              <p id="shop-item-family" class="shop-item-family"></p>
                 <h2 id="shop-item-title"></h2>
                 <p id="shop-item-voice"></p>
                 <p id="shop-item-sample" class="shop-sample-label" hidden>Audio campionato</p>
@@ -312,21 +350,14 @@
               <button id="shop-try" class="button secondary" type="button" aria-controls="shop-keyboard" aria-expanded="false">
                 <img src="assets/kit/pictograms/notes.webp" alt="" draggable="false"><span>Prova sui tasti</span>
               </button>
-              <a id="shop-course" class="button secondary" href="#percorso" hidden>Vai al Percorso</a>
+              <a id="shop-course" class="button secondary" href="#percorso" hidden><img src="assets/kit/locations/mondo.webp" alt="" width="24" height="24" draggable="false"><span>Vai al Percorso</span></a>
             </div>
             <div id="shop-phrase" class="bottega-phrase" aria-hidden="true" hidden>
               <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
             </div>
             <p id="shop-requirement" class="bottega-requirement" hidden></p>
             <p id="shop-message" class="notice" role="status"></p>
-            <div id="shop-keyboard" class="bottega-keys" role="group" aria-label="Tasti di prova" hidden>
-              <button type="button" data-shop-note="0"><span>Do</span><kbd aria-hidden="true">A</kbd></button>
-              <button type="button" data-shop-note="1"><span>Re</span><kbd aria-hidden="true">S</kbd></button>
-              <button type="button" data-shop-note="2"><span>Mi</span><kbd aria-hidden="true">D</kbd></button>
-              <button type="button" data-shop-note="3"><span>Sol</span><kbd aria-hidden="true">J</kbd></button>
-              <button type="button" data-shop-note="4"><span>La</span><kbd aria-hidden="true">K</kbd></button>
-              <button type="button" data-shop-note="5" aria-label="Do acuto"><span>Do<sup>↑</sup></span><kbd aria-hidden="true">L</kbd></button>
-            </div>
+            <div id="shop-keyboard" class="bottega-keys" role="group" aria-label="Tasti di prova" hidden></div>
           </section>
           <section class="bottega-catalogue" aria-labelledby="shop-catalogue-title">
             <div class="bottega-catalogue-title">
@@ -340,6 +371,9 @@
             </div>
             <ul id="shop-list" class="bottega-list"></ul>
           </section>
+        </div>
+        </div>
+        <div id="shop-spartiti" hidden>
           <section id="bardbound-shop" class="bottega-catalogue" aria-labelledby="bardbound-shop-title" hidden>
             <h2 id="bardbound-shop-title">Spartiti in vendita</h2>
             <ul id="bardbound-shop-songs" class="bardbound-songs"></ul>
@@ -360,6 +394,12 @@
           </div>
           <div class="feature-actions">
             <div class="actions feature-play">
+              <a id="play-song" class="button primary" href="#gioca"><img class="dark-icon" src="assets/kit/pictograms/game.webp" alt="" width="32" height="32" draggable="false"> Gioca</a>
+              <button type="button" class="button primary" id="feature-buy-song" hidden></button>
+              <a class="button secondary" href="#ascolta"><img src="assets/kit/pictograms/headphones.webp" alt="" draggable="false"> Ascolta</a>
+            </div>
+            <p id="feature-unlock" class="meta" hidden></p>
+            <div class="actions feature-options">
               <button id="feature-instrument-picker" class="instrument-picker" type="button" data-open-instruments aria-haspopup="dialog" aria-controls="instrument-gallery">
                 <img data-instrument-thumb src="assets/kit/variants/rame.webp" alt="" draggable="false" width="43" height="32">
                 <span class="instrument-picker-label">
@@ -368,15 +408,9 @@
                   <small data-instrument-detail>Rame</small>
                 </span>
               </button>
-              <a id="play-song" class="button primary" href="#gioca"><img class="dark-icon" src="assets/kit/pictograms/game.webp" alt="" width="32" height="32" draggable="false"> Gioca</a>
-            </div>
-            <p id="feature-unlock" class="meta" hidden></p>
-            <button type="button" class="button primary" id="feature-buy-song" hidden></button>
-            <div id="feature-arrangement" class="arrangement-picker" data-arrangement-control hidden></div>
-            <div class="actions feature-options">
-              <a class="button secondary" href="#ascolta"><img src="assets/kit/pictograms/headphones.webp" alt="" draggable="false"> Ascolta</a>
               <a id="try-phrase" class="button secondary" href="#gioca"><img src="assets/kit/pictograms/notes.webp" alt="" draggable="false"> Prova una frase</a>
             </div>
+            <div id="feature-arrangement" class="arrangement-picker" data-arrangement-control role="group" aria-label="Edizioni del brano" hidden></div>
             <details id="feature-gold" class="feature-gold" hidden>
               <summary>Frasi dorate</summary>
               <p>Nell’edizione intera, centra tutte le note dorate con Bene o Perfetto e tieni le note lunghe fino in fondo per il bonus.</p>
@@ -403,10 +437,10 @@
             <select id="track"></select>
           </label>
           <div class="actions">
-            <a id="edit-score" href="#editor" class="button secondary" hidden>Modifica</a>
-            <button type="button" class="button secondary" id="show-score-qr"><img src="assets/kit/pictograms/qr.webp" alt="" draggable="false"> Mostra QR</button>
-            <button type="button" class="button secondary" id="open-recording" hidden>Registrazioni</button>
-            <button type="button" class="button secondary" id="delete-score" hidden>Elimina</button>
+            <a id="edit-score" href="#editor" class="button secondary" hidden><img src="assets/kit/pictograms/notes.webp" alt="" draggable="false"> <span id="edit-score-label">Modifica</span></a>
+            <button type="button" class="button secondary" id="show-score-qr"><img src="assets/kit/pictograms/share.webp" alt="" draggable="false"> Condividi</button>
+            <button type="button" class="button secondary" id="open-recording" hidden><img src="assets/kit/pictograms/headphones.webp" alt="" draggable="false"> Registrazioni</button>
+            <button type="button" class="button secondary" id="delete-score" hidden><img src="assets/kit/pictograms/minus.webp" alt="" draggable="false"> Elimina</button>
           </div>
         </div>
         <p id="edition-credit" class="meta edition-credit" hidden>
@@ -422,7 +456,14 @@
           <h1 id="editor-heading" tabindex="-1">Nuovo spartito</h1>
         </div>
         <form id="score-editor" novalidate>
-          <div class="editor-fields editor-details">
+          <div class="editor-footer">
+            <button id="editor-play" class="button secondary" type="button"><img src="assets/kit/pictograms/play.webp" alt="" draggable="false"> <span id="editor-play-label">Ascolta da qui</span></button>
+            <button id="editor-try" class="button secondary" type="button"><img src="assets/kit/pictograms/game.webp" alt="" draggable="false"> Prova in gioco</button>
+            <button id="editor-save" class="button primary" type="submit"><img src="assets/kit/pictograms/check.webp" alt="" draggable="false"> Salva spartito</button>
+          </div>
+          <details id="editor-properties" class="editor-properties">
+            <summary><img src="assets/kit/pictograms/gear.webp" alt="" draggable="false"> <span id="editor-properties-label">Titolo, tempo e metro</span></summary>
+            <div class="editor-fields editor-details">
             <label class="editor-field">Titolo
               <input id="editor-title" type="text" maxlength="100" placeholder="Titolo del brano" autocomplete="off">
             </label>
@@ -437,9 +478,16 @@
                 <option>6/8</option>
               </select>
             </label>
-          </div>
-          <p id="editor-variable-tempo" class="meta" hidden>Il BPM modifica il tempo iniziale. I cambi di tempo successivi restano nello spartito.</p>
+            </div>
+            <p id="editor-variable-tempo" class="meta" hidden>Il BPM modifica il tempo iniziale. I cambi di tempo successivi restano nello spartito.</p>
+          </details>
 
+          <div class="editor-actions editor-quick-tools" aria-label="Modifica spartito">
+            <button id="editor-add" class="button primary" type="button" aria-label="Aggiungi nota"><img class="dark-icon" src="assets/kit/pictograms/plus.webp" alt="" draggable="false"> Aggiungi</button>
+            <button id="editor-rest" class="button secondary" type="button"><img src="assets/kit/pictograms/pause.webp" alt="" draggable="false"> Pausa</button>
+            <button id="editor-undo" class="button secondary" type="button" aria-label="Annulla"><img src="assets/kit/pictograms/undo.webp" alt="" draggable="false"></button>
+            <button id="editor-redo" class="button secondary" type="button" aria-label="Ripristina"><img src="assets/kit/pictograms/redo.webp" alt="" draggable="false"></button>
+          </div>
           <div class="editor-timeline">
             <div class="editor-timeline-heading">
               <output id="editor-cursor"></output>
@@ -452,9 +500,9 @@
                     <option value="2">200%</option>
                   </select>
                 </label>
-                <button id="editor-prev" class="button secondary" type="button" aria-label="Battute precedenti">‹</button>
+                <button id="editor-prev" class="button secondary" type="button" aria-label="Battute precedenti"><img src="assets/kit/pictograms/chevron-left.webp" alt="" draggable="false"></button>
                 <span id="editor-page" aria-label="Battute visibili"></span>
-                <button id="editor-next" class="button secondary" type="button" aria-label="Battute successive">›</button>
+                <button id="editor-next" class="button secondary" type="button" aria-label="Battute successive"><img src="assets/kit/pictograms/chevron-right.webp" alt="" draggable="false"></button>
               </div>
             </div>
             <div id="editor-roll-scroll" class="editor-roll-scroll">
@@ -471,7 +519,8 @@
             </div>
           </div>
 
-          <div class="editor-tools">
+          <details class="editor-tools">
+            <summary><img src="assets/kit/pictograms/notes.webp" alt="" draggable="false"> <span id="editor-note-tools-label">Altezza e durata</span></summary>
             <div class="editor-note-row">
               <label class="editor-field">Nota
                 <select id="editor-pitch"></select>
@@ -486,30 +535,30 @@
                 <button class="button secondary" type="button" data-duration="2" aria-label="Due battiti">2</button>
               </div>
             </div>
-            <div class="editor-actions">
-              <button id="editor-add" class="button secondary" type="button">Aggiungi nota</button>
-              <button id="editor-rest" class="button secondary" type="button">Pausa</button>
-              <button id="editor-lower" class="button secondary" type="button" aria-label="Abbassa la nota di un semitono">♭</button>
-              <button id="editor-raise" class="button secondary" type="button" aria-label="Alza la nota di un semitono">♯</button>
-              <button id="editor-remove" class="button secondary" type="button">Elimina nota</button>
-              <button id="editor-undo" class="button secondary" type="button"><img src="assets/kit/pictograms/undo.webp" alt="" draggable="false"> Annulla</button>
-              <button id="editor-redo" class="button secondary" type="button"><img src="assets/kit/pictograms/redo.webp" alt="" draggable="false"> Ripristina</button>
+            <div id="editor-note-actions" class="editor-actions">
+              <button id="editor-lower" class="button secondary" type="button" aria-label="Abbassa la nota di un semitono"><img src="assets/kit/pictograms/minus.webp" alt="" draggable="false"> ♭</button>
+              <button id="editor-raise" class="button secondary" type="button" aria-label="Alza la nota di un semitono"><img src="assets/kit/pictograms/plus.webp" alt="" draggable="false"> ♯</button>
+              <button id="editor-shorten" class="button secondary" type="button"><img src="assets/kit/pictograms/minus.webp" alt="" draggable="false"> Accorcia</button>
+              <button id="editor-lengthen" class="button secondary" type="button"><img src="assets/kit/pictograms/plus.webp" alt="" draggable="false"> Allunga</button>
+              <button id="editor-duplicate" class="button secondary" type="button"><img src="assets/kit/pictograms/notes.webp" alt="" draggable="false"> Duplica</button>
+              <button id="editor-remove" class="button secondary" type="button"><img src="assets/kit/pictograms/minus.webp" alt="" draggable="false"> Elimina nota</button>
             </div>
-          </div>
+          </details>
 
           <p id="editor-status" class="notice" role="status"></p>
-          <div class="editor-footer">
-            <button id="editor-play" class="button secondary" type="button">Ascolta da qui</button>
-            <button id="editor-try" class="button secondary" type="button">Prova in gioco</button>
-            <button id="editor-save" class="button primary" type="submit">Salva spartito</button>
-          </div>
         </form>
       </section>
 
       <section id="catalogo" class="screen catalog-screen" aria-labelledby="catalog-title" hidden>
+        <a class="detail-back" href="#brani">Brani</a>
         <h1 id="catalog-title">Catalogo MIDI</h1>
-        <p class="meta">Scarica i file, poi tocca <strong>+</strong> per aggiungerli ai tuoi spartiti.</p>
-        <p id="catalog-file-status" class="notice" role="status" hidden></p>
+        <div class="catalog-import-card">
+          <img src="assets/kit/pictograms/book.webp" width="42" height="42" alt="" draggable="false">
+          <div>
+            <p>Apri una fonte esterna e scarica il MIDI. Poi torna qui e aggiungilo ai tuoi spartiti.</p>
+            <button class="button primary" type="button" data-import-file><img class="dark-icon" src="assets/kit/pictograms/import.webp" alt="" draggable="false"> Importa file</button>
+          </div>
+        </div>
         <ul class="catalog-list">
           <li><a href="https://www.karapertutti.altervista.org/browser.php?path=Rondo%CC%80+Veneziano&amp;q=Rondoven" data-midi="Rondò Veneziano - Rondoven.mid" target="_blank" rel="noopener noreferrer">
             <span><strong>Rondò Veneziano</strong><small>Arrangiamento completo · 3:36 · Oboe</small></span><span class="catalog-action">Apri archivio</span>
@@ -590,6 +639,7 @@
           <p id="listen-status" class="notice" role="status"></p>
         </div>
         <div class="listen-viz">
+          <div class="listen-score-heading"><img src="assets/kit/pictograms/book.webp" alt="" draggable="false"> Spartito</div>
           <div id="listen-field" class="listen-field">
             <canvas id="listen-roll" role="img" aria-label="Spartito scorrevole con altezza e durata delle note"></canvas>
           </div>
@@ -632,10 +682,10 @@
           <output id="free-pitch" class="pitch-indicator" aria-label="Nota suonata"></output>
           <a id="harp-practice" href="#gioca" class="button secondary" hidden>Prova Le corde del vento</a>
         </div>
-        <div id="free-pads" class="pads free-pads" aria-label="Tasti dell’ocarina"></div>
+        <div id="free-pads" class="pads free-pads" role="group" aria-label="Tasti dello strumento"></div>
         <div class="actions workshop-entry" aria-label="Laboratorio musicale">
-          <button id="open-ear" class="button secondary" type="button" aria-haspopup="dialog">A orecchio</button>
-          <button id="open-loop" class="button secondary" type="button" aria-haspopup="dialog">Suona con te stesso</button>
+          <button id="open-ear" class="button secondary" type="button" aria-haspopup="dialog"><img src="assets/kit/pictograms/headphones.webp" alt="" draggable="false"> A orecchio</button>
+          <button id="open-loop" class="button secondary" type="button" aria-haspopup="dialog"><img src="assets/kit/pictograms/badge-ensemble.webp" alt="" draggable="false"> Suona con te stesso</button>
           <small id="workshop-lock" class="meta">Sblocca l’arpa al Lago per registrare due parti.</small>
         </div>
       </section>
@@ -700,65 +750,73 @@
           </div>
         </div>
         <div class="game-settings ready-setting">
-          <label class="select-control">
-            <span class="sr-only">Difficoltà della partita</span>
-            <select id="game-mode">
-              <option value="facile" selected>Facile</option>
-              <option value="normale">Normale</option>
-              <option value="esperto">Esperto</option>
-            </select>
-          </label>
-          <label class="select-control">
-            <span class="sr-only">Tipo di partita</span>
-            <select id="game-format">
-              <option value="intero">Edizione intera</option>
-              <option value="frase">Frase di prova</option>
-            </select>
-          </label>
-          <label id="phrase-control" class="select-control" hidden>
-            <span class="sr-only">Passaggio da provare</span>
-            <select id="game-phrase"></select>
-          </label>
-          <label class="select-control">
-            <span class="sr-only">Velocità del brano</span>
-            <select id="game-speed">
-              <option value="0.5">50%</option>
-              <option value="0.55">55%</option>
-              <option value="0.6">60%</option>
-              <option value="0.65">65%</option>
-              <option value="0.7" selected>70%</option>
-              <option value="0.75">75%</option>
-              <option value="0.9">90%</option>
-              <option value="1">100%</option>
-              <option value="1.15">115%</option>
-            </select>
-          </label>
-          <label class="select-control">
-            <span class="sr-only">Velocità di discesa delle note</span>
-            <select id="game-scroll">
-              <option value="0.8">Discesa ×0,8</option>
-              <option value="1">Discesa ×1</option>
-              <option value="1.25" selected>Discesa ×1,25</option>
-              <option value="1.5">Discesa ×1,5</option>
-            </select>
-          </label>
-          <label id="guide-control" class="select-control" hidden>
-            <span class="sr-only">Guida per la frase</span>
-            <select id="game-guide">
-              <option value="1" selected>Ascolta e ripeti</option>
-              <option value="2">Guida più bassa</option>
-              <option value="0">Suona subito</option>
-            </select>
-          </label>
-          <label id="loop-control" class="practice-loop" hidden>
-            <input id="game-loop" type="checkbox">
-            Ripeti in ciclo
-          </label>
-          <button id="open-audio-game" type="button" class="button secondary" data-open-audio>Audio</button>
-          <label id="group-stage-take-control" class="group-stage-take-control" hidden>
-            <span>Accompagnamento</span>
-            <select id="group-stage-take"><option value="band">Band</option></select>
-          </label>
+          <div class="game-core-options">
+            <label class="select-control">
+              <span class="game-option-label">Difficoltà</span>
+              <select id="game-mode">
+                <option value="facile" selected>Facile</option>
+                <option value="normale">Normale</option>
+                <option value="esperto">Esperto</option>
+              </select>
+            </label>
+            <label class="select-control">
+              <span class="game-option-label">Tempo del brano</span>
+              <select id="game-speed">
+                <option value="0.5">50%</option>
+                <option value="0.55">55%</option>
+                <option value="0.6">60%</option>
+                <option value="0.65">65%</option>
+                <option value="0.7" selected>70%</option>
+                <option value="0.75">75%</option>
+                <option value="0.9">90%</option>
+                <option value="1">100%</option>
+                <option value="1.15">115%</option>
+              </select>
+            </label>
+            <label class="select-control">
+              <span class="game-option-label">Discesa delle note</span>
+              <select id="game-scroll">
+                <option value="0.8">×0,8</option>
+                <option value="1">×1</option>
+                <option value="1.25" selected>×1,25</option>
+                <option value="1.5">×1,5</option>
+              </select>
+            </label>
+          </div>
+          <details id="game-extra-settings" class="game-extra-settings">
+            <summary><img src="assets/kit/pictograms/gear.webp" alt="" draggable="false"><span>Altre impostazioni</span><img src="assets/kit/pictograms/chevron-right.webp" alt="" draggable="false"></summary>
+            <div class="game-extra-content">
+              <label class="select-control">
+                <span class="game-option-label">Modalità</span>
+                <select id="game-format">
+                  <option value="intero">Edizione intera</option>
+                  <option value="frase">Frase di prova</option>
+                </select>
+              </label>
+              <label id="phrase-control" class="select-control" hidden>
+                <span class="game-option-label">Passaggio da provare</span>
+                <select id="game-phrase"></select>
+              </label>
+              <label id="guide-control" class="select-control" hidden>
+                <span class="game-option-label">Guida per la frase</span>
+                <select id="game-guide">
+                  <option value="1" selected>Ascolta e ripeti</option>
+                  <option value="2">Guida più bassa</option>
+                  <option value="0">Suona subito</option>
+                </select>
+              </label>
+              <label id="loop-control" class="practice-loop" hidden>
+                <input id="game-loop" type="checkbox">
+                Ripeti in ciclo
+              </label>
+              <button id="open-audio-game" type="button" class="button secondary" data-open-audio><img src="assets/kit/pictograms/headphones.webp" alt="" draggable="false"> Audio</button>
+              <label id="group-stage-take-control" class="group-stage-take-control" hidden>
+                <span>Accompagnamento</span>
+                <select id="group-stage-take"><option value="band">Band</option></select>
+              </label>
+              <div id="game-arrangement" class="arrangement-picker" data-arrangement-control hidden></div>
+            </div>
+          </details>
           <fieldset id="game-performance-style" class="game-performance" hidden>
             <legend>Come vuoi suonare?</legend>
             <div class="game-performance-options">
@@ -776,7 +834,6 @@
               </label>
             </div>
           </fieldset>
-          <div id="game-arrangement" class="arrangement-picker" data-arrangement-control hidden></div>
           <p id="game-phrase-goal" class="meta performance-notice" hidden></p>
           <p id="game-challenge" class="meta performance-notice" hidden></p>
           <p id="game-fingering-hint" class="meta performance-notice" hidden></p>
@@ -789,52 +846,68 @@
         </div>
         <div class="stage">
           <canvas id="lane-backdrop" aria-hidden="true"></canvas>
-          <canvas id="lanes" role="img" aria-label="Le note cadono verso i sei tasti" aria-describedby="compound-notes-help"></canvas>
+          <canvas id="lanes" role="img" aria-label="Le note cadono verso i tasti" aria-describedby="compound-notes-help"></canvas>
           <p id="compound-notes-help" class="sr-only">Un solo tocco per ogni nota con un 3, con linee sovrapposte o con uno zig-zag. Indicano una terzina, un accordo o un abbellimento.</p>
           <p id="guide-badge" class="guide-badge" aria-hidden="true" hidden></p>
           <p id="phrase-goal-cue" class="phrase-goal-cue" role="status" hidden></p>
+          <section id="game-paused" class="game-paused" aria-labelledby="game-paused-title" hidden>
+            <div class="game-paused-panel">
+              <img src="assets/kit/pictograms/pause.webp" alt="" width="40" height="40" draggable="false">
+              <h2 id="game-paused-title">In pausa</h2>
+              <p id="game-pause-detail" class="meta" role="status" hidden></p>
+              <button id="game-resume" class="button primary" type="button"><img src="assets/kit/pictograms/play.webp" alt="" draggable="false"> Riprendi</button>
+              <div class="game-pause-actions">
+                <button class="button secondary" type="button" data-open-audio><img src="assets/kit/pictograms/headphones.webp" alt="" draggable="false"> Audio</button>
+                <button id="game-pause-stop" class="button secondary" type="button"><img class="light-icon" src="assets/icons/stop.png" alt="" draggable="false"><span id="game-pause-stop-label">Termina</span></button>
+              </div>
+            </div>
+          </section>
           <section id="results" class="results" aria-labelledby="results-title" hidden>
             <img id="results-cover" class="result-cover" alt="" draggable="false" hidden>
             <div class="result-card">
-              <div class="result-main">
-                <img id="results-instrument" class="results-instrument" src="assets/ocarina-rame.png" alt="">
-                <h2 id="results-title">Brano completato</h2>
-                <p id="results-player" class="meta" hidden></p>
-                <div class="result-verdict">
-                  <p id="results-stars" class="result-stars" role="img">
-                    <img src="assets/kit/feedback/star.webp" alt="" draggable="false" width="36" height="36">
-                    <img src="assets/kit/feedback/star.webp" alt="" draggable="false" width="36" height="36">
-                    <img src="assets/kit/feedback/star.webp" alt="" draggable="false" width="36" height="36">
-                  </p>
-                  <strong id="results-points"></strong>
+              <div class="result-scroll">
+                <div class="result-main">
+                  <img id="results-instrument" class="results-instrument" src="assets/ocarina-rame.png" alt="">
+                  <h2 id="results-title" tabindex="-1">Brano completato</h2>
+                  <p id="results-player" class="meta" hidden></p>
+                  <div class="result-verdict">
+                    <p id="results-stars" class="result-stars" role="img">
+                      <img src="assets/kit/feedback/star.webp" alt="" draggable="false" width="36" height="36">
+                      <img src="assets/kit/feedback/star.webp" alt="" draggable="false" width="36" height="36">
+                      <img src="assets/kit/feedback/star.webp" alt="" draggable="false" width="36" height="36">
+                    </p>
+                    <strong id="results-points"></strong>
+                  </div>
+                  <p id="results-summary"></p>
+                  <p id="results-series"></p>
+                  <p id="results-timing"></p>
+                  <p id="results-record" class="record-message"></p>
+                  <p id="practice-message" class="notice is-error" role="status"></p>
+                  <p id="results-phrase-goal" class="performance-result"></p>
+                  <p id="results-gold" class="performance-result" hidden></p>
+                  <p id="results-concert" class="performance-result"></p>
+                  <p id="results-challenge" class="performance-result"></p>
                 </div>
-                <p id="results-summary"></p>
-                <p id="results-series"></p>
-                <p id="results-timing"></p>
-                <p id="results-record" class="record-message"></p>
-                <p id="practice-message" class="notice is-error" role="status"></p>
-                <p id="results-phrase-goal" class="performance-result"></p>
-                <p id="results-gold" class="performance-result" hidden></p>
-                <p id="results-concert" class="performance-result"></p>
-                <p id="results-challenge" class="performance-result"></p>
-              </div>
-              <nav id="results-phrases" class="result-phrases" aria-label="Passaggi del brano" hidden></nav>
-              <div id="group-result-actions" class="group-result-actions" role="group" aria-label="Azioni per la parte suonata" hidden>
-                <p id="group-result-status" class="meta" role="status"></p>
-                <div class="group-actions">
-                  <button type="button" id="group-save-take" class="button secondary" hidden>Salva questa parte</button>
-                  <button type="button" id="group-change-role" class="button secondary" hidden>Scegli un’altra parte</button>
-                  <button type="button" id="group-next-song" class="button primary" hidden>Prossimo brano</button>
+                <nav id="results-phrases" class="result-phrases" aria-label="Passaggi del brano" hidden></nav>
+                <div id="group-result-actions" class="group-result-actions" role="group" aria-label="Azioni per la parte suonata" hidden>
+                  <p id="group-result-status" class="meta" role="status"></p>
+                  <div class="group-actions">
+                    <button type="button" id="group-save-take" class="button secondary" hidden><img src="assets/kit/pictograms/diario.webp" alt="" draggable="false"> Salva questa parte</button>
+                    <button type="button" id="group-change-role" class="button secondary" hidden>Scegli un’altra parte</button>
+                  </div>
+                </div>
+                <div class="actions result-secondary-actions">
+                  <a id="ensemble-preview-result-back" class="button secondary" href="#brano" hidden>Torna al brano</a>
+                  <a id="instrument-trial-result-back" class="button secondary" href="#percorso" hidden>Torna al Percorso</a>
+                  <button id="results-back" class="button secondary" type="button"><img src="assets/kit/pictograms/gear.webp" alt="" draggable="false"> Impostazioni</button>
+                  <button id="retry-phrase" class="button secondary" type="button" hidden><img src="assets/kit/pictograms/restart.webp" alt="" draggable="false"> Riprova il passaggio</button>
+                  <button id="share-challenge" class="button secondary" type="button" hidden><img src="assets/kit/pictograms/share.webp" alt="" draggable="false"> Sfida via QR</button>
+                  <button id="leave-concert" class="button secondary" type="button" hidden>Torna al Percorso</button>
                 </div>
               </div>
               <div class="actions result-actions">
-                <a id="editor-trial-result-back" class="button primary" href="#editor" hidden>Torna all’editor</a>
-                <a id="ensemble-preview-result-back" class="button secondary" href="#brano" hidden>Torna al brano</a>
-                <a id="instrument-trial-result-back" class="button secondary" href="#percorso" hidden>Torna al Percorso</a>
-                <button id="results-back" class="button secondary" type="button">Impostazioni</button>
-                <button id="retry-phrase" class="button secondary" type="button" hidden>Riprova il passaggio</button>
-                <button id="share-challenge" class="button secondary" type="button" hidden><img src="assets/kit/pictograms/share.webp" alt="" draggable="false"> Sfida via QR</button>
-                <button id="leave-concert" class="button secondary" type="button" hidden>Torna al Percorso</button>
+                <a id="editor-trial-result-back" class="button primary" href="#editor" hidden><img src="assets/kit/pictograms/back.webp" alt="" draggable="false"> Torna all’editor</a>
+                <button type="button" id="group-next-song" class="button primary" hidden>Prossimo brano</button>
                 <button id="next-concert" class="button primary" type="button" hidden>Prossimo brano</button>
                 <button id="replay" class="button primary" type="button"><img src="assets/kit/pictograms/restart.webp" alt="" draggable="false"> Riprova</button>
               </div>
@@ -842,7 +915,7 @@
           </section>
         </div>
         <div class="game-floor">
-          <div id="pads" class="pads game-pads" aria-label="Sei tasti, tre per pollice"></div>
+          <div id="pads" class="pads game-pads" role="group" aria-label="Tasti del gioco"></div>
           <div id="game-embroidery" class="game-embroidery" aria-hidden="true">
             <img src="assets/kit/feedback/gold.webp" width="32" height="32" alt="" draggable="false">
           </div>
@@ -863,13 +936,21 @@
     </main>
 
     <nav class="tabs navigation" aria-label="Modalità">
-      <a href="#brani" aria-current="page"><span class="tab-glyph"><img src="assets/kit/pictograms/book.webp" alt="" draggable="false"></span><span class="tab-label">Brani</span></a>
-      <a href="#percorso"><span class="tab-glyph"><img src="assets/kit/locations/mondo.webp" alt="" draggable="false"></span><span class="tab-label">Percorso</span></a>
-      <a href="#suona"><span class="tab-glyph"><img src="assets/kit/instruments/ocarina.webp" alt="" draggable="false"></span><span class="tab-label">Suona</span></a>
-      <a href="#bottega"><span class="tab-glyph"><img src="assets/kit/pictograms/shop.webp" alt="" draggable="false"></span><span class="tab-label">Bottega</span></a>
-      <a href="#profilo"><span class="tab-glyph"><img src="assets/kit/feedback/medal.webp" alt="" draggable="false"></span><span class="tab-label">Profilo</span></a>
+      <a href="#brani" aria-current="page"><span class="tab-glyph"><img src="assets/polish/navigation/brani.webp" alt="" draggable="false"></span><span class="tab-label">Brani</span></a>
+      <a href="#percorso"><span class="tab-glyph"><img src="assets/polish/navigation/percorso.webp" alt="" draggable="false"></span><span class="tab-label">Percorso</span></a>
+      <a href="#suona"><span class="tab-glyph"><img src="assets/polish/navigation/suona.webp" alt="" draggable="false"></span><span class="tab-label">Suona</span></a>
+      <a href="#bottega"><span class="tab-glyph"><img src="assets/polish/navigation/bottega.webp" alt="" draggable="false"></span><span class="tab-label">Bottega</span></a>
+      <a href="#profilo"><span class="tab-glyph"><img src="assets/polish/navigation/profilo.webp" alt="" draggable="false"></span><span class="tab-label">Profilo</span></a>
     </nav>
   </div>
+  <aside id="library-notification" class="library-notification" aria-label="Esito degli spartiti" hidden>
+    <img id="file-status-icon" width="29" height="29" alt="" draggable="false">
+    <div>
+      <p id="file-status" role="status" aria-atomic="true" hidden></p>
+      <button id="open-imported-score" class="library-notification-open" type="button" hidden>Apri spartito</button>
+    </div>
+    <button id="close-library-notification" class="icon-button secondary" type="button" aria-label="Chiudi avviso"><img src="assets/kit/pictograms/close.webp" alt="" draggable="false"></button>
+  </aside>
   <template id="ensemble-hud-template">
     <div class="ensemble-hud-badge" aria-hidden="true">
       <img class="ensemble-hud-instrument" data-ensemble-current alt="" draggable="false" width="26" height="26">
@@ -902,7 +983,7 @@
     <div class="gallery-body">
       <div class="gallery-families" role="group" aria-label="Famiglia di strumenti">
         <button class="button secondary" type="button" data-gallery-timbre="ocarina" aria-pressed="true"><img src="assets/kit/instruments/ocarina.webp" alt="" width="25" height="25" draggable="false"><span>Ocarine</span></button>
-        <button class="button secondary" type="button" data-gallery-timbre="arpa" aria-pressed="false"><img src="assets/kit/instruments/arpa.webp" alt="" width="25" height="25" draggable="false"><span>Arpe</span></button>
+        <button class="button secondary" type="button" data-gallery-timbre="arpa" aria-pressed="false"><img src="assets/kit/instruments/arpa.webp" alt="" width="25" height="25" draggable="false"><span>Lire</span></button>
         <button class="button secondary" type="button" data-gallery-timbre="fisarmonica" aria-pressed="false"><img src="assets/kit/instruments/fisarmonica.webp" alt="" width="25" height="25" draggable="false"><span>Fisarmoniche</span></button>
         <button class="button secondary" type="button" data-gallery-timbre="tamburo" aria-pressed="false"><img src="assets/kit/instruments/tamburo.webp" alt="" width="25" height="25" draggable="false"><span>Tamburo</span></button>
         <button class="button secondary" type="button" data-gallery-timbre="clavicembalo" aria-pressed="false"><img src="assets/kit/instruments/clavicembalo.webp" alt="" width="25" height="25" draggable="false"><span>Clavicembalo</span></button>
@@ -916,8 +997,17 @@
     <footer class="gallery-footer"><a class="gallery-shop-link" href="#bottega"><img src="assets/kit/pictograms/shop.webp" alt="" width="22" height="22" draggable="false"> Vai alla Bottega</a></footer>
     <p id="gallery-status" role="status" class="sr-only"></p>
   </dialog>
+  <dialog id="world-action-dialog" class="sheet world-action-dialog" aria-labelledby="world-action-title" aria-describedby="world-action-description">
+    <h2 id="world-action-title"></h2>
+    <p id="world-action-description"></p>
+    <form method="dialog" class="sheet-actions">
+      <button class="button secondary" value="cancel" autofocus>Annulla</button>
+      <button id="world-action-confirm" class="button danger" value="confirm">Conferma</button>
+    </form>
+  </dialog>
   <dialog id="audio-settings" class="sheet audio-sheet" aria-labelledby="audio-heading">
-    <h2 id="audio-heading">Audio</h2>
+    <header class="game-sheet-heading"><img src="assets/kit/pictograms/headphones.webp" alt="" width="34" height="34" draggable="false"><h2 id="audio-heading">Audio</h2>
+      <form method="dialog"><button type="submit" class="icon-button secondary" aria-label="Chiudi audio"><img src="assets/kit/pictograms/close.webp" alt="" draggable="false"></button></form></header>
     <select id="audio-timbre" aria-label="Strumento" hidden>
       <option value="ocarina">Ocarina</option>
       <option value="arpa">Arpa</option>
@@ -960,16 +1050,22 @@
     <p id="recording-balance" class="meta" hidden>Livelli d’ascolto allineati</p>
     <form method="dialog" class="sheet-actions"><button class="button secondary" autofocus>Chiudi</button></form>
   </dialog>
-  <dialog id="share-dialog" class="sheet" aria-labelledby="share-heading">
-    <h2 id="share-heading">Codice QR</h2>
-    <p id="share-title" class="meta"></p>
-    <img id="share-image" alt="Codice QR dello spartito" hidden>
-    <p id="share-status" class="notice" role="status"></p>
+  <dialog id="share-dialog" class="sheet score-transfer-sheet" aria-labelledby="share-heading">
+    <header class="score-transfer-heading">
+      <img src="assets/kit/pictograms/share.webp" width="44" height="44" alt="" draggable="false">
+      <div><h2 id="share-heading">Condividi spartito</h2><p id="share-title" class="meta"></p></div>
+    </header>
+    <figure id="share-frame" class="score-qr-frame" hidden>
+      <img id="share-image" alt="Codice QR dello spartito" hidden>
+    </figure>
+    <p id="share-status" class="notice" role="status" hidden></p>
     <div class="sheet-actions">
-      <a id="share-download" class="button primary" download hidden>Salva QR</a>
-      <a id="share-file" class="button secondary" download hidden>Salva spartito</a>
+      <a id="share-download" class="button primary" download hidden><img class="dark-icon" src="assets/kit/pictograms/qr.webp" alt="" draggable="false"> Salva QR</a>
+      <button id="share-copy" class="button secondary" type="button" hidden><img src="assets/kit/pictograms/share.webp" alt="" draggable="false"> Copia link</button>
+      <a id="share-file" class="button secondary" download hidden><img src="assets/kit/pictograms/notes.webp" alt="" draggable="false"> Salva file</a>
       <form method="dialog"><button class="button secondary" autofocus>Chiudi</button></form>
     </div>
+    <label id="share-link-field" class="editor-field" hidden>Link dello spartito<input id="share-link" type="url" readonly></label>
   </dialog>
   <dialog id="challenge-dialog" class="sheet challenge-sheet" aria-labelledby="challenge-heading">
     <h2 id="challenge-heading">Sfida via QR</h2>
@@ -984,10 +1080,13 @@
       <form method="dialog"><button class="button secondary" autofocus>Chiudi</button></form>
     </div>
   </dialog>
-  <dialog id="scan-dialog" class="sheet" aria-labelledby="scan-heading">
-    <h2 id="scan-heading">Scansiona QR</h2>
-    <video id="qr-video" playsinline muted hidden></video>
-    <p id="scan-status" class="notice" role="status"></p>
+  <dialog id="scan-dialog" class="sheet score-transfer-sheet" aria-labelledby="scan-heading">
+    <header class="score-transfer-heading">
+      <img src="assets/kit/pictograms/qr.webp" width="44" height="44" alt="" draggable="false">
+      <div><h2 id="scan-heading">Scansiona QR</h2><p class="meta">Spartiti, edizioni e sfide</p></div>
+    </header>
+    <div id="scan-window" class="scan-window" hidden><video id="qr-video" playsinline muted hidden></video><span aria-hidden="true"></span></div>
+    <p id="scan-status" class="notice" role="status" hidden></p>
     <div class="sheet-actions">
       <button id="use-camera" class="button primary" type="button">Fotocamera</button>
       <button id="pick-qr-image" class="button secondary" type="button">Da immagine</button>
@@ -995,8 +1094,11 @@
     </div>
     <input id="qr-image-file" type="file" accept="image/*" hidden>
   </dialog>
-  <dialog id="delete-dialog" class="sheet" aria-labelledby="delete-heading" aria-describedby="delete-description">
-    <h2 id="delete-heading">Eliminare lo spartito?</h2>
+  <dialog id="delete-dialog" class="sheet score-transfer-sheet" aria-labelledby="delete-heading" aria-describedby="delete-description">
+    <header class="score-transfer-heading">
+      <img src="assets/kit/pictograms/info.webp" width="44" height="44" alt="" draggable="false">
+      <h2 id="delete-heading">Eliminare lo spartito?</h2>
+    </header>
     <p id="delete-description" class="meta"></p>
     <form id="delete-form" method="dialog" class="sheet-actions">
       <button class="button secondary" value="cancel" autofocus>Annulla</button>

@@ -1,0 +1,90 @@
+/* Sprites decorate the live controls. The grid and hit zones belong to family-controls.css. */
+:is(#pads, #free-pads)[data-polish-atlas] > .pad > .pad-face {
+  inset: 2px 3px 4px;
+  width: auto;
+  max-width: none;
+  height: auto;
+  margin: 0;
+  aspect-ratio: auto;
+  background: var(--pad-atlas) var(--pad-frame-x, 0%) var(--pad-frame-y, 0%) / 200% 200% no-repeat;
+  opacity: 1;
+  filter: var(--instrument-finish, none);
+  box-shadow: none;
+}
+
+:is(#pads, #free-pads)[data-polish-atlas][data-family="tamburo"] > .pad > .pad-face {
+  inset-inline: max(4%, calc((100% - 100px) / 2));
+}
+
+:is(#pads, #free-pads)[data-polish-atlas][data-family="arpa"] > .pad {
+  --pad-frame-x: 0%;
+  --pad-frame-y: 0%;
+}
+:is(#pads, #free-pads)[data-polish-atlas][data-family="arpa"] > .pad.is-ringing {
+  --pad-frame-x: 100%;
+  --pad-frame-y: 0%;
+}
+:is(#pads, #free-pads)[data-polish-atlas][data-family="arpa"] > .pad.is-pressed[data-feedback="hold"] {
+  --pad-frame-x: 0%;
+  --pad-frame-y: 100%;
+}
+#pads[data-polish-atlas][data-family="arpa"] > .pad[data-gold-target] {
+  --pad-frame-x: 100%;
+  --pad-frame-y: 100%;
+}
+
+:is(#pads, #free-pads)[data-polish-atlas]:is([data-family="pianoforte"], [data-family="clavicembalo"], [data-family="tamburo"]) > .pad {
+  --pad-frame-x: 0%;
+  --pad-frame-y: 0%;
+}
+:is(#pads, #free-pads)[data-polish-atlas]:is([data-family="pianoforte"], [data-family="clavicembalo"]) > .pad[data-key-kind="black"],
+:is(#pads, #free-pads)[data-polish-atlas][data-family="tamburo"] > .pad[data-key-kind="drum"] + .pad[data-key-kind="drum"] {
+  --pad-frame-y: 100%;
+}
+:is(#pads, #free-pads)[data-polish-atlas]:is([data-family="pianoforte"], [data-family="clavicembalo"], [data-family="tamburo"]) > .pad.is-pressed {
+  --pad-frame-x: 100%;
+}
+
+:is(#pads, #free-pads)[data-polish-atlas][data-family="violoncello"] > .pad:is(.is-bowing, .is-pressed) > .pad-face {
+  width: auto;
+  background: var(--pad-atlas) var(--pad-frame-x, 0%) var(--pad-frame-y, 0%) / 200% 200% no-repeat;
+  box-shadow: none;
+}
+:is(#pads, #free-pads)[data-polish-atlas][data-family="violoncello"] > .pad.is-pressed { --pad-frame-y: 100%; }
+:is(#pads, #free-pads)[data-polish-atlas][data-family="violoncello"] > .pad.is-bowing {
+  --pad-frame-x: 100%;
+  --pad-frame-y: 0%;
+}
+#pads[data-polish-atlas][data-family="violoncello"] > .pad[data-gold-target] {
+  --pad-frame-x: 100%;
+  --pad-frame-y: 100%;
+}
+
+[data-finish="terracotta"] { --instrument-finish: hue-rotate(-32deg) saturate(.86); }
+[data-finish="laguna"] { --instrument-finish: hue-rotate(26deg) saturate(.83); }
+[data-finish="cobalto"] { --instrument-finish: hue-rotate(33deg) saturate(1.23); }
+[data-finish="argento"] { --instrument-finish: saturate(.36) brightness(1.15); }
+[data-finish="miele"] { --instrument-finish: sepia(.35) saturate(1.22) brightness(1.07); }
+[data-finish="salice"] { --instrument-finish: saturate(.66) brightness(1.15) hue-rotate(10deg); }
+[data-finish="corte"] { --instrument-finish: saturate(1.32) brightness(1.06); }
+[data-finish="acqua"] { --instrument-finish: hue-rotate(35deg) brightness(1.12); }
+[data-finish="bordeaux"] { --instrument-finish: hue-rotate(-16deg) saturate(1.15); }
+[data-finish="corallo"] { --instrument-finish: hue-rotate(-7deg) saturate(1.4) brightness(1.1); }
+[data-family="fisarmonica"][data-finish="cobalto"] { --instrument-finish: hue-rotate(204deg); }
+[data-family="ocarina"][data-finish="terracotta"] { --instrument-finish: sepia(.6) hue-rotate(338deg); }
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(#pads, #free-pads)[data-polish-atlas] > .pad > .pad-face { transition: transform 65ms ease-out; }
+  :is(#pads, #free-pads)[data-polish-atlas] > .pad.is-pressed > .pad-face { transform: translateY(2px) scale(.97); }
+  :is(#pads, #free-pads)[data-polish-atlas][data-family="arpa"] > .pad.is-ringing > .pad-face {
+    animation: polish-string-release 285ms ease-out both;
+  }
+}
+
+@keyframes polish-string-release {
+  0%, 100% { transform: none; }
+  13% { transform: skewX(5deg); }
+  32% { transform: skewX(-4deg); }
+  49% { transform: skewX(2.5deg); }
+  68% { transform: skewX(-1.5deg); }
+}

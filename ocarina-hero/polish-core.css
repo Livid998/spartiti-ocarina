@@ -1,0 +1,135 @@
+:root {
+  --polish-ink: #0d1d24;
+  --polish-sheet: #15272d;
+  --polish-deep: #101f27;
+  --polish-paper: #f2e6c6;
+  --polish-brass: #c7a773;
+  --polish-teal: #79c7bc;
+  --polish-amber: #f2c573;
+  --paper: var(--polish-paper);
+  --shell: var(--polish-ink);
+  --panel: var(--polish-sheet);
+  --raised: #243941;
+  --gold: var(--polish-amber);
+  --muted: #b9c9c6;
+  --edge: #8c7655;
+  --seam: #aa8d604e;
+  --warp: none;
+  --woven-panel: linear-gradient(153deg, #20363a, #12252d 70%);
+  --woven-warm: linear-gradient(140deg, #44392a, #262622);
+  --brass-plate: linear-gradient(159deg, #f8dca1, #d6aa63 76%, #c5924f);
+  --polish-line: #b79b674b;
+  --polish-radius: 12px;
+}
+
+body {
+  color: var(--polish-paper);
+  background: #0a161c radial-gradient(ellipse at 42% 0, #263d43, transparent 620px);
+}
+
+.app-shell { box-shadow: 0 0 80px #040c12af; }
+.app-main { min-width: 0; background: radial-gradient(ellipse at 18% 0, #142c32, transparent 25rem), var(--polish-ink); }
+
+.app-bar {
+  background: linear-gradient(115deg, #192e36, #12252d 60%, #101f28);
+  border-bottom: 1px solid var(--polish-line);
+  box-shadow: 0 5px 16px #08121838;
+}
+
+.app-bar::after,
+.tabs::before {
+  height: 2px;
+  opacity: .8;
+  background: linear-gradient(90deg, transparent, #b5925e44 18%, #d2ae76 50%, #b5925e44 82%, transparent);
+}
+
+.wordmark { gap: 9px; font-size: clamp(1.05rem, 4.65vw, 1.46rem); }
+.wordmark img { width: 36px; height: 36px; object-fit: contain; }
+.app-bar-buttons { min-width: 0; }
+
+.app-shell .tabs {
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 3px;
+  padding-inline: max(6px, env(safe-area-inset-left)) max(6px, env(safe-area-inset-right));
+  background: linear-gradient(175deg, #1a3037, #101e26 72%);
+  box-shadow: 0 -7px 21px #060f194a;
+}
+
+.app-shell .tabs a {
+  --tab-art-size: 41px;
+  min-width: 0;
+  grid-template-rows: 37px auto;
+  justify-items: center;
+  gap: 1px;
+  padding-inline: 1px;
+  min-height: 57px;
+  border-radius: 9px;
+}
+
+.app-shell .tabs .tab-label {
+  letter-spacing: .01em;
+  font-size: min(.77rem, 3.42vw);
+  line-height: 1.15;
+}
+
+.app-shell .tabs .tab-glyph { width: 37px; height: 37px; }
+.app-shell .tabs a[aria-current="page"] {
+  color: #ffe4a8;
+  border-color: #b9995f8c;
+  background: radial-gradient(ellipse at 50% 0, #77633c63, transparent 85%), #2b322e;
+  box-shadow: inset 0 1px 0 #f6db9d3b, inset 0 -2px 0 #0b1c21;
+}
+
+.app-shell .tabs a img,
+.button img,
+.icon-button img {
+  flex: none;
+  object-fit: contain;
+}
+
+.button, .icon-button {
+  min-height: 44px;
+  border-radius: 9px;
+  transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.button { white-space: normal; }
+.button.primary, .icon-button.primary { box-shadow: inset 0 1px 0 #fff0c8b0, 0 3px 4px #071116a8; }
+.button.secondary, .icon-button.secondary { border-color: #a68c5f8a; }
+.button:is(:disabled, [aria-disabled="true"]), .icon-button:is(:disabled, [aria-disabled="true"]) { box-shadow: none; }
+:is(.button, .icon-button, .tabs a):focus-visible { outline: 2px solid #fff0b5; outline-offset: 2px; }
+
+.screen :is(h1, h2, h3), .sheet :is(h2, h3) { text-wrap: balance; }
+.screen h1 { font-weight: 720; }
+.screen :is(p, li, label) { overflow-wrap: break-word; }
+
+dialog.sheet, dialog.music-workshop {
+  max-width: min(calc(100vw - 24px), 510px);
+  max-height: min(calc(100dvh - max(24px, env(safe-area-inset-top) + env(safe-area-inset-bottom))), 720px);
+  border: 1px solid #bca070a6;
+  border-radius: 14px;
+  color: var(--polish-paper);
+  background: radial-gradient(ellipse at 5% 0, #2c4445, transparent 52%), linear-gradient(156deg, #1e333b, #14262d 58%);
+  box-shadow: 0 -1px 0 #ead09961, 0 24px 70px #06141ae0, inset 0 0 0 3px #101e27a8;
+  scrollbar-color: #a58d63 #14272e;
+}
+
+dialog::backdrop { background: #050e16b8; }
+.sheet-actions, .dialog-actions { flex-wrap: wrap; }
+.sheet-actions > *, .dialog-actions > * { min-width: 0; }
+
+.notice { border-left: 3px solid var(--polish-teal); }
+.notice[data-error="true"], .notice.is-error { border-left-color: #ef9c87; }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--polish-amber); }
+input[type="range"] { accent-color: var(--polish-amber); }
+
+@media (max-width: 370px) {
+  .app-shell .tabs { gap: 2px; }
+  .app-shell .tabs a { --tab-art-size: 38px; min-height: 54px; grid-template-rows: 34px auto; }
+  .app-shell .tabs .tab-glyph { width: 34px; height: 34px; }
+  dialog.sheet, dialog.music-workshop { max-width: calc(100vw - 16px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button, .icon-button { transition: none; }
+}

@@ -36,19 +36,19 @@ const BardboundJourney = (() => {
   function create({ chapters, elements, capabilities }) {
     const { host, map, scenes, counter, progress, stars } = elements;
     const { view, playerName, setName, scoreInfo, play, listen, trial, start, resume, discard, switchAttempt,
-      suggestedSpeed, speedOptions, totalStars, legacyArrival } = capabilities;
+      suggestedSpeed, speedOptions, totalStars, legacyArrival, confirmDiscard } = capabilities;
     let activeChapter;
     let order = [];
     const settings = new Map();
     let pending = false;
     let message = "";
 
-    function choose(chapterId) {
+    function choose(chapterId, { renderNow = true } = {}) {
       activeChapter = chapterId;
       order = [];
       settings.clear();
       message = "";
-      render();
+      if (renderNow) render();
     }
 
     function renderName() {
@@ -218,10 +218,11 @@ const BardboundJourney = (() => {
           render();
         }, { primary: true }),
           button("Abbandona", async () => {
-            if (!window.confirm("Abbandonare questa scaletta? Potrai prepararne una nuova.")) return;
+            if (!await confirmDiscard()) return;
             const outcome = await discard(active.id);
             message = outcome.ok ? "" : "La scaletta è cambiata o il salvataggio non è disponibile.";
             render();
+            host.querySelector(".bardbound-zone-copy h2")?.focus({ preventScroll: true });
           }));
         panel.append(list, controls);
       } else {
@@ -267,6 +268,7 @@ const BardboundJourney = (() => {
 
     function render() {
       const name = playerName();
+      progress.parentElement.hidden = !name;
       if (!name) {
         map.hidden = true;
         renderName();

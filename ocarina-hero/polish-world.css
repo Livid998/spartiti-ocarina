@@ -1,0 +1,449 @@
+/* Shared surfaces for the journey, the collection and the workshop. */
+:is(#percorso, #profilo, #bottega, #instrument-gallery, #world-action-dialog) {
+  --world-ink: #0d1d24;
+  --world-panel: #142a32;
+  --world-muted: #bdc5b7;
+  --world-cream: #f2e6c6;
+  --world-brass: #c7a773;
+  --world-line: #a88b5845;
+  --world-spring: #b7d9bb;
+  color: var(--world-cream);
+}
+
+:is(#percorso, #profilo, #bottega) { min-width: 0; }
+:is(#percorso, #profilo, #bottega) .meta { color: var(--world-muted); }
+:is(#percorso, #profilo, #bottega) :is(.course-heading, .diary-heading, .bottega-heading) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px 12px;
+  margin-bottom: 10px;
+}
+:is(#percorso, #profilo, #bottega) :is(.course-heading, .diary-heading, .bottega-heading) h1 { margin: 0; }
+
+.world-segments {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  padding: 3px;
+  gap: 3px;
+  margin: 0 0 12px;
+  border: 1px solid var(--world-line);
+  border-radius: 12px;
+  background: #081820;
+}
+
+.world-segments > button,
+.profile-index > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  min-width: 0;
+  min-height: 46px;
+  padding: 5px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--world-muted);
+  font: 730 .86rem/1.16 var(--ui-font);
+  text-align: center;
+}
+
+.world-segments > button[aria-pressed="true"] {
+  border-color: #ad905b90;
+  background: linear-gradient(160deg, #42352b, #292d29 76%);
+  color: var(--world-cream);
+  box-shadow: inset 0 1px #e6ca8b21;
+}
+
+.world-segments img, .profile-index img, .world-return img { flex: 0 0 auto; object-fit: contain; }
+.world-segments small { padding: .18em .5em; border-radius: 1em; background: #f1ce7b22; color: #efd99f; font-size: .73em; }
+.world-segments > button:focus-visible, .profile-index > button:focus-visible { outline: 2px solid #f5d490; outline-offset: -2px; }
+.world-course-panel { min-width: 0; }
+
+/* A workshop foreground above the asset shelves. */
+#bottega .bottega-balance {
+  min-height: 38px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 4px 11px 4px 7px;
+  gap: 6px;
+  border: 1px solid #b3935f66;
+  border-radius: 100px;
+  background: #211d1a;
+  box-shadow: inset 0 1px #f4d28a24;
+}
+#bottega .bottega-balance output { font-variant-numeric: tabular-nums; }
+#bottega .bottega-balance img { width: 25px; height: 25px; }
+
+#bottega .bottega-families, #instrument-gallery .gallery-families {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.57rem), 1fr));
+  gap: 6px;
+  max-width: none;
+  margin: 0 0 11px;
+  overflow: visible;
+}
+
+#bottega .bottega-families button, #instrument-gallery .gallery-families .button {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  width: 100%;
+  min-height: 53px;
+  padding: 3px;
+  border: 1px solid var(--world-line);
+  border-radius: 9px;
+  background: #10262e;
+  color: var(--world-cream);
+  font-size: .71rem;
+  font-weight: 720;
+  line-height: 1.18;
+  letter-spacing: normal;
+  overflow-wrap: normal;
+}
+
+#bottega .bottega-families button[aria-pressed="true"], #instrument-gallery .gallery-families button[aria-pressed="true"] {
+  border-color: var(--world-brass);
+  background: linear-gradient(152deg, #3c332a, #1d3030);
+  box-shadow: inset 0 0 0 1px #e3c08423;
+}
+
+#bottega .bottega-families img, #instrument-gallery .gallery-families .button img { width: 35px; height: 30px; object-fit: contain; }
+#bottega .bottega-layout, #bottega .bottega-display { min-width: 0; }
+#bottega .bottega-layout { gap: 18px; }
+#bottega .bottega-display { gap: 8px; align-content: start; }
+
+#bottega .bottega-showcase {
+  display: grid;
+  grid-template-columns: minmax(0, 1.13fr) minmax(0, 1fr);
+  gap: 5px;
+  min-height: 145px;
+  align-items: center;
+  padding: 8px 10px 8px 6px;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid #b192605c;
+  border-radius: 14px;
+  background: radial-gradient(ellipse at 32% 51%, #ab7a43a0, transparent 62%), linear-gradient(155deg, #322421, #142626 75%);
+  box-shadow: inset 0 0 0 3px #241c174f, 0 10px 21px #00000036;
+}
+
+#bottega .bottega-showcase::after {
+  z-index: -1;
+  background: linear-gradient(10deg, #0b171bdf, transparent 40%), linear-gradient(90deg, transparent, #142628d9 100%);
+}
+
+#shop-display[data-family="arpa"] .bottega-showcase { background-color: #30382a; }
+#shop-display[data-family="fisarmonica"] .bottega-showcase { background-color: #341f1c; }
+#shop-display[data-family="violoncello"] .bottega-showcase { background-color: #263345; }
+#bottega .bottega-art { position: relative; z-index: 1; width: 100%; height: clamp(130px, 42vw, 235px); object-fit: contain; filter: drop-shadow(0 10px 8px #0008); }
+#bottega .bottega-item-copy { z-index: 1; min-width: 0; }
+#bottega .bottega-item-copy h2 { margin: 1px 0 4px; color: var(--world-cream); font: 750 clamp(1.43rem, 5.8vw, 2.45rem)/.99 var(--display); overflow-wrap: anywhere; }
+#bottega .bottega-item-copy p { margin-block: 4px; color: var(--world-muted); font-size: .81rem; line-height: 1.23; overflow-wrap: anywhere; }
+#bottega .bottega-item-copy .shop-item-family { color: #ead09a; font-size: .68rem; font-weight: 760; letter-spacing: .075em; text-transform: uppercase; }
+#bottega .bottega-item-copy .shop-sample-label { margin-top: 6px; color: #f2d89e; font-size: .66rem; }
+#bottega .bottega-actions, #bottega .bottega-actions:has(#shop-course[hidden]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.8rem), 1fr)); gap: 5px; }
+#bottega .bottega-actions .button { min-height: 46px; gap: 4px; font-size: .81rem; text-wrap: balance; }
+#bottega #shop-action, #bottega #shop-course { grid-column: 1 / -1; }
+#bottega #shop-action[data-status="equipped"] { color: var(--world-spring); opacity: 1; background: #203b33; border-color: #80a58277; box-shadow: none; }
+#bottega .bottega-requirement { border: 0; border-left: 2px solid var(--world-brass); border-radius: 0; background: #f5cd7a0b; color: var(--world-cream); }
+#bottega .bottega-keys { min-width: 0; }
+#bottega .bottega-keys button { min-width: 0; padding-inline: 1px; overflow-wrap: anywhere; }
+#bottega #shop-keyboard { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; user-select: none; -webkit-user-select: none; }
+#bottega #shop-keyboard[data-layout="lira"] { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+#bottega #shop-keyboard[data-layout="tamburo"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#bottega #shop-keyboard[data-layout="violoncello"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#bottega #shop-keyboard[data-layout="fisarmonica"] {
+  position: relative;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) 11px repeat(3, minmax(0, 1fr));
+}
+#bottega #shop-keyboard[data-layout="fisarmonica"] > button[data-key-kind="treble"] { grid-column: calc(var(--key-column) + 2); grid-row: 1; }
+#bottega #shop-keyboard[data-layout="fisarmonica"]::after {
+  content: "";
+  width: 100%;
+  margin-block: 9px;
+  grid-column: 4;
+  grid-row: 1;
+  align-self: stretch;
+  border: 1px solid #bb956f63;
+  border-radius: 6px;
+  background: repeating-linear-gradient(90deg, #392d38 0 2px, #b28964 2px 3px);
+  transform: scaleX(.55);
+  transition: transform 110ms ease-out;
+  pointer-events: none;
+}
+#bottega #shop-keyboard[data-bellows="held"]::after { transform: scaleX(1); }
+#bottega #shop-keyboard:is([data-layout="pianoforte"], [data-layout="clavicembalo"]) {
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  column-gap: 0;
+  row-gap: 3px;
+}
+#bottega #shop-keyboard:is([data-layout="pianoforte"], [data-layout="clavicembalo"]) > button {
+  grid-column: calc(var(--key-column) * 2 + 1) / span 2;
+  grid-row: 2;
+  min-height: 61px;
+  margin-inline: 1px;
+}
+#bottega #shop-keyboard:is([data-layout="pianoforte"], [data-layout="clavicembalo"]) > button[data-key-kind="black"] {
+  grid-row: 1;
+  min-height: 44px;
+}
+#bottega #shop-keyboard button {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#bottega #shop-keyboard[data-family] button > :is(span,kbd) { padding-inline: 1px; }
+#bottega #shop-keyboard[data-layout="fisarmonica"] button > span {
+  font-size: clamp(.55rem, 2.45vw, .8rem);
+  hyphens: auto;
+  min-width: 0;
+}
+#bottega #shop-keyboard[data-layout="fisarmonica"] button[data-key-kind="bass"] { border-radius: 50% / 34%; }
+#bottega #shop-keyboard button[data-key-kind="white"] { background: linear-gradient(110deg, #ccb892, #eee0bc); color: #281e18; }
+#bottega #shop-keyboard button[data-key-kind="black"] { background: linear-gradient(110deg, #262430, #34343b); color: #f7e6bd; }
+#bottega #shop-keyboard[data-layout="clavicembalo"] button[data-key-kind="white"] { background: linear-gradient(100deg, #3e2734, #5c3c35); color: #ffeac0; }
+#bottega #shop-keyboard[data-layout="clavicembalo"] button[data-key-kind="black"] { background: linear-gradient(100deg, #a68a62, #ded0ab); color: #2b221d; }
+#bottega #shop-keyboard[data-layout="tamburo"] button { border-radius: 50% / 25%; }
+#bottega #shop-keyboard[data-layout="lira"] button { border-color: #b6a47655; background: linear-gradient(145deg, #39352b80, #173138 85%); }
+#bottega #shop-keyboard[data-layout="violoncello"] button { background: linear-gradient(145deg, #484035, #242c36); }
+#bottega #shop-keyboard[data-family] button:is(.is-playing,.is-previewed) { border-color: #ffe1a0; box-shadow: inset 0 0 10px #ffda8670; }
+#bottega #shop-keyboard[data-pad-atlas] button::before {
+  background-image: var(--shop-pad-atlas);
+  background-size: 200% 200%;
+  background-position: var(--shop-pad-frame, 0 0);
+}
+#bottega #shop-keyboard[data-custom-atlas] {
+  --shop-sprite-color: none;
+}
+#bottega #shop-keyboard[data-finish="terracotta"] { --shop-sprite-color: sepia(.36) saturate(1.7); }
+#bottega #shop-keyboard[data-finish="laguna"] { --shop-sprite-color: hue-rotate(-21deg) saturate(1.34); }
+#bottega #shop-keyboard[data-finish="cobalto"] { --shop-sprite-color: hue-rotate(29deg) saturate(1.21); }
+#bottega #shop-keyboard[data-finish="argento"] { --shop-sprite-color: saturate(.34) brightness(1.2); }
+#bottega #shop-keyboard[data-finish="miele"] { --shop-sprite-color: sepia(.48) saturate(1.24) brightness(1.13); }
+#bottega #shop-keyboard[data-finish="salice"] { --shop-sprite-color: hue-rotate(26deg) saturate(.72); }
+#bottega #shop-keyboard[data-finish="corte"] { --shop-sprite-color: sepia(.28) saturate(1.46) contrast(1.13); }
+#bottega #shop-keyboard[data-finish="acqua"] { --shop-sprite-color: hue-rotate(116deg) saturate(.88) brightness(1.13); }
+#bottega #shop-keyboard[data-finish="bordeaux"] { --shop-sprite-color: hue-rotate(-30deg) saturate(1.35); }
+#bottega #shop-keyboard[data-finish="corallo"] { --shop-sprite-color: hue-rotate(-15deg) saturate(1.36) brightness(1.12); }
+#bottega #shop-keyboard[data-custom-atlas] button::before { filter: var(--shop-sprite-color, none); }
+#bottega #shop-keyboard[data-custom-atlas][data-layout="lira"] button { --shop-pad-frame: 0 0; }
+#bottega #shop-keyboard[data-custom-atlas][data-layout="lira"] button.is-ringing { --shop-pad-frame: 0 100%; }
+#bottega #shop-keyboard[data-custom-atlas][data-layout="lira"] button:is(.is-playing,.is-previewed) { --shop-pad-frame: 100% 0; }
+#bottega #shop-keyboard[data-custom-atlas][data-layout="lira"] button.is-released::before { animation: none; }
+#bottega #shop-keyboard[data-custom-atlas][data-layout="violoncello"] button:is(.is-playing,.is-previewed) { --shop-pad-frame: 0 100%; }
+#bottega #shop-keyboard[data-custom-atlas] button:is([data-key-kind="white"], [data-key-kind="bass"], [data-key-kind="drum"]) {
+  --shop-pad-frame: 0 0;
+}
+#bottega #shop-keyboard[data-custom-atlas] button:is([data-key-kind="black"], [data-key-kind="treble"], [data-shop-note="1"][data-key-kind="drum"]) {
+  --shop-pad-frame: 0 100%;
+}
+#bottega #shop-keyboard[data-custom-atlas] button:is(.is-playing,.is-previewed):is([data-key-kind="white"], [data-key-kind="bass"], [data-key-kind="drum"]) {
+  --shop-pad-frame: 100% 0;
+}
+#bottega #shop-keyboard[data-custom-atlas] button:is(.is-playing,.is-previewed):is([data-key-kind="black"], [data-key-kind="treble"], [data-shop-note="1"][data-key-kind="drum"]) {
+  --shop-pad-frame: 100% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #bottega #shop-keyboard[data-custom-atlas][data-layout="lira"] button:is(.is-playing,.is-previewed,.is-ringing)::before {
+    animation: shop-string-pluck 390ms ease-out;
+  }
+  #bottega #shop-keyboard[data-custom-atlas][data-layout="violoncello"] button:is(.is-playing,.is-previewed)::before {
+    animation: shop-string-bow 180ms ease-in-out infinite alternate;
+  }
+  #bottega #shop-keyboard[data-custom-atlas]:is([data-layout="fisarmonica"], [data-layout="tamburo"], [data-layout="pianoforte"], [data-layout="clavicembalo"]) button:is(.is-playing,.is-previewed)::before {
+    animation: shop-key-down 120ms ease-out both;
+  }
+}
+@keyframes shop-string-pluck {
+  0% { transform: translateX(-50%) skewX(0); }
+  17% { transform: translateX(-50%) skewX(8deg); }
+  37% { transform: translateX(-50%) skewX(-5deg); }
+  59% { transform: translateX(-50%) skewX(2.5deg); }
+  81% { transform: translateX(-50%) skewX(-1deg); }
+  100% { transform: translateX(-50%) skewX(0); }
+}
+@keyframes shop-string-bow {
+  from { transform: translateX(-50%) skewX(-1.3deg); }
+  to { transform: translateX(-50%) skewX(1.3deg); }
+}
+@keyframes shop-key-down {
+  from { transform: translateX(-50%) scale(1); }
+  to { transform: translateX(-50%) translateY(2px) scale(.96); }
+}
+
+#bottega .bottega-catalogue { min-width: 0; background: transparent; padding: 0; border: 0; }
+#bottega .bottega-catalogue-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 3px 7px; padding: 0 0 6px; margin: 0 0 7px; border-bottom: 1px solid var(--world-line); }
+#bottega .bottega-catalogue-title h2 { color: var(--world-cream); font-size: 1.24rem; }
+#bottega .bottega-catalogue-title :is(p, a) { margin: 0; color: var(--world-muted); }
+#bottega .bottega-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.7rem), 1fr));
+  grid-auto-flow: row;
+  grid-auto-columns: auto;
+  gap: 7px;
+  margin: 0 0 15px;
+  padding: 0;
+  overflow: visible;
+}
+#bottega .bottega-choice {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  min-width: 0;
+  width: 100%;
+  min-height: 93px;
+  height: 100%;
+  gap: 2px;
+  padding: 5px 3px;
+  border: 1px solid var(--world-line);
+  border-radius: 9px;
+  background: radial-gradient(ellipse at 50% 25%, #2a4244, #10252c 72%);
+  color: var(--world-cream);
+}
+#bottega .bottega-choice[aria-pressed="true"] { background: radial-gradient(ellipse at 50% 18%, #5d4737, #21302e 77%); border-color: var(--world-brass); }
+#bottega .bottega-choice[data-status="equipped"] small { color: var(--world-spring); }
+#bottega .bottega-choice > img { width: 55px; height: 43px; object-fit: contain; }
+#bottega .bottega-choice strong { font-size: .8rem; line-height: 1.14; text-wrap: balance; }
+#bottega .bottega-choice small { display: flex; justify-content: center; flex-wrap: wrap; gap: 3px; align-items: center; color: var(--world-muted); font-size: .66rem; }
+#bottega .bottega-choice small img { width: 15px; height: 15px; }
+#bottega .shop-song-cover { align-self: start; object-fit: cover; border-radius: 7px; border: 1px solid var(--world-line); }
+#bottega #bardbound-shop .bardbound-song { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 5px 10px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--world-line); border-radius: 0; background: transparent; }
+#bottega #bardbound-shop .bardbound-song .button { grid-column: 2; justify-self: start; min-height: 44px; margin: 0; }
+#bottega #bardbound-shop .bardbound-song small { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--world-muted); }
+#bottega #bardbound-shop .bardbound-song small img { flex: 0 0 auto; }
+
+/* The picker uses the workshop's iconography in a focused sheet. */
+#instrument-gallery { background: linear-gradient(165deg, #193038, #0d1d24 58%); border-color: var(--world-brass); }
+#instrument-gallery :is(.gallery-heading, .gallery-footer) { border-color: var(--world-line); }
+#instrument-gallery .gallery-heading { gap: 8px; padding: 7px 10px; }
+#instrument-gallery .gallery-look { background: #142b32; border-color: var(--world-line); }
+#instrument-gallery .gallery-look[aria-pressed="true"] { background: linear-gradient(138deg, #3d342a, #213638); border-color: var(--world-brass); }
+#instrument-gallery .gallery-looks li.gallery-row { align-items: stretch; grid-template-columns: minmax(0, 1fr) minmax(0, auto); gap: 5px; }
+#instrument-gallery .gallery-looks .gallery-preview { min-width: 0; font-size: .75rem; white-space: normal; }
+#instrument-gallery .gallery-equipped { color: var(--world-spring); }
+#instrument-gallery #gallery-family-status { color: var(--world-muted); line-height: 1.3; }
+
+/* Compact itinerary, then the chapter and the playable card list. */
+#percorso .course-stars:has(strong:empty) { visibility: hidden; }
+#percorso .course-progress { display: grid; gap: 3px; padding: 0; margin: 0 0 7px; border: 0; background: transparent; }
+#percorso .course-progress p { margin: 0; color: var(--world-muted); }
+#percorso .course-progress progress { height: 5px; }
+#percorso .course-map { padding: 0 0 3px; margin: 0 0 5px; scroll-snap-type: x proximity; }
+#percorso .course-panorama { padding: 2px 3px 3px; gap: 6px; }
+#percorso .course-map-scene:has(.course-crest) {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 2px;
+  grid-template-rows: 30px minmax(1.63em, auto) auto;
+  min-width: 73px;
+  width: 5.55rem;
+  min-height: 72px;
+  padding: 3px 2px 4px;
+  border-color: var(--world-line);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--scene-tone, #37564a) 36%, #13272d), #13272d);
+  box-shadow: inset 0 1px #ebce9415;
+  scroll-snap-align: start;
+}
+#percorso .course-map-scene .course-crest { width: 30px; height: 30px; }
+#percorso .course-map-scene strong { font-size: .75rem; line-height: 1.05; text-wrap: balance; }
+#percorso .course-map-scene small { color: var(--world-muted); font-size: .66rem; }
+#percorso .course-map-scene[aria-current="step"] { border-color: var(--world-brass); background: linear-gradient(145deg, #3b392e, #182f32); }
+#percorso .course-map-scene[data-unlocked="false"] .course-crest { filter: saturate(.72); }
+#percorso .bardbound-journey { min-width: 0; gap: 8px; }
+#percorso .bardbound-zone-art { min-height: clamp(115px, 33vw, 217px); gap: 7px; padding: 10px; border-radius: 12px; border-color: var(--world-line); }
+#percorso .bardbound-zone-art .bardbound-zone-crest { width: 39px; height: 44px; align-self: end; }
+#percorso .bardbound-zone-art .bardbound-zone-scene { object-position: center 53%; }
+#percorso .bardbound-zone-art .bardbound-zone-copy { min-width: 0; }
+#percorso .bardbound-zone-copy h2 { font-size: clamp(1.42rem, 5.9vw, 2.4rem); line-height: 1.02; text-wrap: balance; overflow-wrap: anywhere; }
+#percorso .bardbound-zone-copy p { margin-bottom: 2px; }
+#percorso .bardbound-dialogue { margin: 0; padding: 5px 0 5px 9px; border-width: 0 0 0 2px; border-radius: 0; background: transparent; color: var(--world-cream); font-size: .85rem; line-height: 1.26; }
+#percorso .bardbound-section-title { margin: 0; }
+#percorso .bardbound-song { border: 0; border-bottom: 1px solid var(--world-line); border-radius: 0; padding: 6px 0; background: transparent; }
+#percorso .bardbound-song .button { min-width: 0; min-height: 44px; }
+#percorso :is(.bardbound-set, .group-concert, .concert-card, .bardbound-name-card) { border-color: var(--world-line); background: linear-gradient(150deg, #183039, #101f28 80%); border-radius: 12px; }
+#percorso .bardbound-set select { width: 100%; min-width: 0; }
+#percorso .world-course-panel > :is(.group-concert,.concert-card) { margin: 0 0 14px; }
+#percorso .group-concert-songs select { width: 100%; min-width: 0; }
+#percorso .group-concert-songs li { border-radius: 6px; background: #10242b; border-color: var(--world-line); }
+#percorso .concert-program select { max-width: 100%; min-width: 0; }
+.world-return { margin: 0 0 5px; }
+.world-return a { display: inline-flex; min-height: 44px; align-items: center; gap: 6px; color: var(--world-cream); }
+
+/* The profile is indexed, with distinct shelves for collections and records. */
+#profilo .diary-rank-card { border-radius: 13px; border-color: #b8985770; background: radial-gradient(ellipse at 11% 0, #56402d, #213030 64%, #182731); box-shadow: inset 0 0 0 3px #745b3732; }
+#profilo .diary-rank { min-width: 0; }
+#profilo input, #profilo select { min-width: 0; width: 100%; border-color: var(--world-line); background: #11252c; }
+#profilo .diary-rank h2 { text-wrap: balance; }
+#profilo .profile-loadout { min-width: 0; }
+#profilo .profile-loadout > * { min-width: 0; border-color: var(--world-line); border-radius: 10px; background: #142a32; }
+#profilo .profile-instrument-picker { min-width: 0; grid-template-columns: minmax(30px, 48px) minmax(0, 1fr) auto; gap: 7px; }
+#profilo .profile-instrument-picker img { width: 100%; height: 47px; }
+#profilo .profile-instrument-copy { min-width: 0; overflow-wrap: anywhere; }
+#profilo .profile-change { white-space: normal; }
+#profilo .diary-stats, #profilo .profile-index { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.2rem), 1fr)); gap: 5px; }
+#profilo .diary-stats > div { min-width: 0; border: 0; border-left: 2px solid var(--world-line); background: linear-gradient(120deg, #173139, #11252d); border-radius: 0 8px 8px 0; }
+#profilo .diary-stats :is(dt,dd) { overflow-wrap: anywhere; }
+#profilo .profile-index > button { border-color: var(--world-line); background: #142a32; color: var(--world-cream); }
+#profilo .profile-save-jump { align-items: center; gap: 6px; min-height: 44px; }
+#profilo .profile-section { min-width: 0; padding: 10px 0 0; border: 0; border-top: 1px solid var(--world-line); border-radius: 0; background: transparent; }
+#profilo .profile-section-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 8px; }
+#profilo .profile-section-heading h2 { margin: 0; }
+#profilo .profile-family-field { min-width: 0; max-width: 100%; }
+#profilo .profile-family-field select { min-height: 44px; }
+#profilo .profile-collection { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.4rem), 1fr)); gap: 5px; }
+#profilo .profile-collection li { grid-template-columns: 39px minmax(0, 1fr); gap: 5px; min-width: 0; border-color: var(--world-line); background: #142a32; }
+#profilo .profile-collection li[data-equipped] { background: #203934; border-color: #85ab8990; }
+#profilo .profile-collection li img { width: 37px; height: 39px; object-fit: contain; }
+#profilo .profile-record-stars { display: inline-flex; flex-wrap: wrap; gap: 1px; align-items: center; }
+#profilo .profile-record-stars img { width: 17px; height: 17px; object-fit: contain; }
+#profilo .profile-record-stars img[data-empty] { opacity: .36; filter: grayscale(1); }
+#profilo :is(.profile-records a,.group-diary-list li,.bardbound-diary details,.diary-backup,.diary-milestones li) { min-width: 0; border-color: var(--world-line); background: #142a32; }
+#profilo .diary-backup { padding: 11px; border-radius: 11px; }
+#profilo :is([tabindex="-1"],#profile-sync) { scroll-margin-block: 12px 60px; }
+.world-empty { display: block; grid-column: 1 / -1; color: var(--world-muted); }
+#world-action-dialog { min-width: 0; background: linear-gradient(150deg, #20343a, #102028); border-color: var(--world-brass); }
+
+@media (max-width: 690px) {
+  #bottega .bottega-families {
+    display: flex;
+    max-width: 100%;
+    min-width: 0;
+    overflow: auto hidden;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+    padding-block: 1px 5px;
+  }
+  #bottega .bottega-families button { min-width: max(86px, 5.5rem); flex: 0 0 auto; width: auto; scroll-snap-align: start; padding-inline: 6px; }
+}
+
+@media (max-width: 410px) {
+  #instrument-gallery .gallery-families { grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.56rem), 1fr)); }
+  #bottega .bottega-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #bottega #shop-keyboard[data-layout="fisarmonica"]::after { transition: none; }
+}
+
+@media (max-width: 365px) {
+  #percorso .course-progress p { font-size: .74rem; }
+  #percorso .course-segments { margin-bottom: 6px; }
+  #percorso .world-course-panel { gap: 4px; }
+  #percorso .bardbound-zone-art { min-height: 91px; }
+  #percorso .course-map-scene:has(.course-crest) { min-height: 64px; }
+  #percorso .bardbound-journey { gap: 5px; }
+  #percorso .bardbound-dialogue { padding-block: 4px; }
+  #profilo .profile-instrument-picker { grid-template-columns: 40px minmax(0, 1fr); }
+  #profilo .profile-change { grid-column: 2; justify-self: start; }
+  #instrument-gallery .gallery-looks li.gallery-row { grid-template-columns: minmax(0, 1fr); }
+  #instrument-gallery .gallery-looks .gallery-preview { justify-self: end; }
+}

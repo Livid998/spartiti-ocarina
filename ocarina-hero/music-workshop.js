@@ -27,8 +27,11 @@ const OcarinaHeroWorkshop = (() => {
     dialog.setAttribute("aria-labelledby", "music-workshop-title");
     dialog.innerHTML = `
       <header class="workshop-heading">
+        <img data-workshop="emblem" alt="" width="32" height="32" draggable="false">
         <h2 id="music-workshop-title"></h2>
-        <button type="button" class="button secondary" data-workshop="close" aria-label="Chiudi il laboratorio">Chiudi</button>
+        <button type="button" class="icon-button secondary" data-workshop="close" aria-label="Chiudi il laboratorio">
+          <img src="assets/kit/pictograms/close.webp" alt="" width="22" height="22" draggable="false">
+        </button>
       </header>
       <div class="workshop-toolbar">
         <label data-workshop="ear-level" hidden>Aiuto
@@ -103,7 +106,8 @@ const OcarinaHeroWorkshop = (() => {
 
     function light(lane) {
       for (let index = 0; index < buttons.length; index++) {
-        buttons[index].toggleAttribute("data-lit", index === lane);
+        const lit = index === lane;
+        if (buttons[index].hasAttribute("data-lit") !== lit) buttons[index].toggleAttribute("data-lit", lit);
       }
     }
 
@@ -137,6 +141,7 @@ const OcarinaHeroWorkshop = (() => {
       phase = "loading";
       allowKeys(false);
       applyButtons();
+      say("Preparazione dell’audio…");
       try {
         await instrument.prepare();
         const voices = (mode === "loop" ? ["ocarina", "arpa"] : ["ocarina"]).map(getTimbre)
@@ -160,6 +165,7 @@ const OcarinaHeroWorkshop = (() => {
 
     function applyButtons() {
       const busy = ["loading", "listen", "count", "play", "replay"].includes(phase);
+      dialog.dataset.phase = phase;
       action.hidden = !["ready", "done", "answer"].includes(phase);
       action.disabled = busy;
       repeat.hidden = true;
@@ -281,6 +287,7 @@ const OcarinaHeroWorkshop = (() => {
         const countFrom = instrument.time + .10;
         take = { start: countFrom + barBeats * beat, events: [], hits: new Set() };
         phase = "count";
+        applyButtons();
         showChart();
         if (rehearsal === "ocarina") scheduleTake("arpa", take.start);
         for (let index = 0; index < barBeats + beats; index++) {
@@ -296,6 +303,7 @@ const OcarinaHeroWorkshop = (() => {
           if (phase === "count") {
             phase = "play";
             allowKeys(true);
+            applyButtons();
           }
           drawTake(elapsed);
           if (elapsed < takeLength) return true;
@@ -389,6 +397,7 @@ const OcarinaHeroWorkshop = (() => {
       mode = requested;
       const byEar = mode === "ear";
       dialog.dataset.mode = mode;
+      node("emblem").src = byEar ? "assets/kit/pictograms/headphones.webp" : "assets/kit/pictograms/badge-ensemble.webp";
       dialog.querySelector("h2").textContent = byEar ? "A orecchio" : "Suona con te stesso";
       node("ear-level").hidden = !byEar;
       memory.hidden = !byEar;

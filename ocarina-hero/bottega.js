@@ -2,14 +2,26 @@
 
 const OcarinaHeroShop = (() => {
   const pitches = [60, 62, 64, 67, 69, 72];
-  const drumPitches = [36, 38, 42, 36, 38, 42];
   const pitchLabels = ["Do", "Re", "Mi", "Sol", "La", "Do↑"];
-  const drumLabels = ["Pelle", "Bordo", "Tocco"];
-  const keys = ["KeyA", "KeyS", "KeyD", "KeyJ", "KeyK", "KeyL"];
+  const ocarinaControls = pitches.map((pitch, id) => ({ id, pitch, label: pitchLabels[id], key: "ASDJKL"[id], kind: "hole", column: id }));
+  const layouts = {};
   const phrase = [
     [0, 0, .24], [1, .30, .24], [2, .60, .24], [4, .90, .60],
     [5, 1.65, .60], [3, 2.40, .25], [0, 2.76, .64],
   ];
+  const motifs = {
+    arpa: [0, 1, 2, 4, 6, 3, 0], tamburo: [0, 1, 1, 0, 1, 1, 0], violoncello: [0, 1, 2, 3, 2, 1, 0],
+    fisarmonica: [0, 3, 1, 4, 2, 5, 3], pianoforte: [0, 1, 2, 9, 5, 4, 0], clavicembalo: [0, 7, 1, 4, 5, 9, 0],
+  };
+
+  function controls(family) {
+    if (family === "ocarina") return ocarinaControls;
+    return (layouts[family] ??= OcarinaHeroLayouts.forFamily(family)).lanes;
+  }
+
+  function voices(family, { id, pitch }) {
+    return family === "fisarmonica" ? OcarinaHeroFamilyPerformances.freeNotes(id, pitch) : [pitch];
+  }
 
   function create({ looks, instrument, describe, buy, equip }) {
     const element = (id) => document.getElementById(id);
@@ -20,9 +32,21 @@ const OcarinaHeroShop = (() => {
     const art = element("shop-art");
     const keyboard = element("shop-keyboard");
     const families = [...screen.querySelectorAll("[data-shop-family]")];
-    const pads = [...keyboard.querySelectorAll("[data-shop-note]")];
+    const shelves = [...screen.querySelectorAll("[data-shop-shelf]")];
+    const pads = Array.from({ length: 12 }, (_, lane) => {
+      const pad = document.createElement("button");
+      pad.type = "button";
+      pad.dataset.shopNote = lane;
+      const label = document.createElement("span");
+      const key = document.createElement("kbd");
+      key.setAttribute("aria-hidden", "true");
+      pad.append(label, key);
+      return pad;
+    });
+    keyboard.replaceChildren(...pads);
     const markers = [...element("shop-phrase").children];
     const pressed = new Map();
+    const plucks = new Map();
     const trailingVoices = new Set();
     const selections = new Map();
     const coinText = (value) => value === 1 ? "1 gettone" : value.toLocaleString("it-IT") + " gettoni";
@@ -32,6 +56,17 @@ const OcarinaHeroShop = (() => {
     let version = 0;
     let audition;
     let purchasing = false;
+
+    function selectShelf(next) {
+      for (const control of shelves) {
+        const selected = control.dataset.shopShelf === next;
+        control.setAttribute("aria-pressed", String(selected));
+        element(control.getAttribute("aria-controls")).hidden = !selected;
+      }
+      if (next === "strumenti") return;
+      clearAudition();
+      setKeyboard(false);
+    }
 
     function status({ unlocked, owned, equipped }) {
       if (!unlocked) return "locked";
@@ -95,14 +130,29 @@ const OcarinaHeroShop = (() => {
       element("shop-item-title").textContent = look.title;
       element("shop-item-voice").textContent = look.voice;
       element("shop-item-sample").hidden = !look.sample;
+      element("shop-item-family").textContent = state.familyName;
+      display.dataset.family = family;
       keyboard.dataset.family = family;
       keyboard.dataset.look = look.id;
+      if (family === "ocarina") delete keyboard.dataset.layout;
+      else keyboard.dataset.layout = layouts[family]?.id ?? OcarinaHeroLayouts.forFamily(family).id;
+      keyboard.toggleAttribute("data-split", family === "fisarmonica");
       keyboard.setAttribute("aria-label", "Tasti di prova · " + look.title);
-      if (look.shopSrc) keyboard.style.removeProperty("--shop-pad-atlas");
-      else keyboard.style.setProperty("--shop-pad-atlas", `url("assets/pad-sprites/${look.id}.webp")`);
+      const padSource = look.padSrc ?? (look.shopSrc ? "" : `assets/pad-sprites/${look.id}.webp`);
+      keyboard.toggleAttribute("data-pad-atlas", Boolean(padSource));
+      keyboard.toggleAttribute("data-custom-atlas", padSource.startsWith("assets/polish/"));
+      keyboard.dataset.finish = look.finish ?? "";
+      if (padSource) keyboard.style.setProperty("--shop-pad-atlas", `url("${padSource}")`);
+      else keyboard.style.removeProperty("--shop-pad-atlas");
       for (const [index, pad] of pads.entries()) {
-        const label = family === "tamburo" ? drumLabels[index % 3] : pitchLabels[index];
+        const lane = controls(family).find(({ id }) => id === index);
+        pad.hidden = !lane;
+        if (!lane) continue;
+        const { label, key, kind, column } = lane;
+        pad.dataset.keyKind = kind;
+        pad.style.setProperty("--key-column", column);
         pad.querySelector("span").textContent = label;
+        pad.querySelector("kbd").textContent = key;
         pad.setAttribute("aria-label", label === "Do↑" ? "Do acuto" : label);
       }
       const directory = look.scene ? "assets/kit/variants/" : "assets/shop/objects/";
@@ -114,7 +164,10 @@ const OcarinaHeroShop = (() => {
       }[mode];
       action.dataset.status = mode;
       action.disabled = purchasing || mode === "locked" || mode === "equipped" || (mode === "offer" && state.price > state.balance);
-      element("shop-course").hidden = mode !== "locked";
+      const course = element("shop-course");
+      course.hidden = mode !== "locked";
+      course.href = state.trial?.href ?? "#percorso";
+      course.querySelector("span").textContent = state.trial ? "Vai alla prova" : "Vai al Percorso";
       element("shop-requirement").textContent = requirement;
       element("shop-requirement").hidden = !requirement;
 
@@ -148,12 +201,21 @@ const OcarinaHeroShop = (() => {
       if (playing) return;
       for (const marker of markers) marker.className = "";
       for (const pad of pads) pad.classList.remove("is-previewed");
+      paintBellows();
+    }
+
+    function paintBellows() {
+      if (family !== "fisarmonica") return;
+      const activeTreble = keyboard.querySelector('[data-key-kind="treble"]:is(.is-playing, .is-previewed)');
+      if (activeTreble) keyboard.dataset.bellows = "held";
+      else if (keyboard.dataset.bellows === "held") keyboard.dataset.bellows = "closing";
     }
 
     function paintKey(index, className, down) {
       const pad = pads[index];
       pad.classList.toggle(className, down);
       pad.classList.toggle("is-released", !down && !pad.matches(".is-playing, .is-previewed"));
+      if (pad.dataset.keyKind === "treble") paintBellows();
     }
 
     function releaseKey(id) {
@@ -167,6 +229,7 @@ const OcarinaHeroShop = (() => {
 
     function clearPlaying() {
       version++;
+      plucks.clear();
       for (const id of pressed.keys()) releaseKey(id);
       for (const voice of trailingVoices) {
         clearTimeout(voice.timer);
@@ -174,6 +237,7 @@ const OcarinaHeroShop = (() => {
       }
       trailingVoices.clear();
       for (const pad of pads) pad.classList.remove("is-ringing", "is-released");
+      delete keyboard.dataset.bellows;
     }
 
     function select(nextFamily, nextLook) {
@@ -209,34 +273,42 @@ const OcarinaHeroShop = (() => {
       clearAudition();
       clearPlaying();
       const option = look;
-      const scale = family === "tamburo" ? drumPitches : pitches;
+      const scale = controls(family);
+      const motif = phrase.map(([index, offset, length], step) => ({
+        lane: scale.find(({ id }) => id === (motifs[family]?.[step] ?? index)) ?? scale[0], offset, length,
+      }));
       message(option.sample ? "Caricamento dei campioni…" : "");
       const current = { timers: [], releases: [] };
       audition = current;
       paintAudition(true);
       try {
-        await preparePreview(option, phrase.map(([index]) => scale[index]));
+        await preparePreview(option, motif.flatMap(({ lane }) => voices(family, lane)));
         if (audition !== current) return;
         message();
         instrument.setSampleMix?.(Boolean(option.sample));
         const start = instrument.time + .04;
         const later = (offset, action) => current.timers.push(setTimeout(action, Math.max(0, (start + offset - instrument.time) * 1000)));
         let end = 0;
-        for (const [step, [index, offset, length]] of phrase.entries()) {
-          const next = phrase[step + 1];
-          const release = instrument.note(scale[index], start + offset, length, {
-            volume: .9, channel: "shop-preview", timbre: option.timbre,
-            releaseGroup: current, nextOnset: next ? next[1] - offset : undefined, phraseEnd: !next,
-          });
-          current.releases.push(release);
-          end = Math.max(end, offset + Math.max(length, release.ringDuration ?? 0));
+        for (const [step, { lane, offset, length }] of motif.entries()) {
+          const next = motif[step + 1];
+          const tones = voices(family, lane);
+          const pulse = lane.kind === "bass";
+          for (const [voice, pitch] of tones.entries()) {
+            const release = instrument.note(pitch, start + offset, length, {
+              volume: .9 / Math.sqrt(tones.length), channel: pulse ? "shop-preview-bass-" + voice : "shop-preview",
+              timbre: option.timbre, pulse, releaseGroup: current,
+              nextOnset: next ? next.offset - offset : undefined, phraseEnd: !next,
+            });
+            current.releases.push(release);
+            end = Math.max(end, offset + Math.max(length, release.ringDuration ?? 0));
+          }
           later(offset, () => {
             markers[step].classList.add("is-heard", "is-current");
-            paintKey(index, "is-previewed", true);
+            paintKey(lane.id, "is-previewed", true);
           });
           later(offset + length, () => {
             markers[step].classList.remove("is-current");
-            paintKey(index, "is-previewed", false);
+            paintKey(lane.id, "is-previewed", false);
           });
         }
         later(end + .4, () => {
@@ -251,29 +323,34 @@ const OcarinaHeroShop = (() => {
       }
     }
 
-    async function pressKey(id, index) {
-      if (!active || keyboard.hidden || pressed.has(id)) return;
+    async function pressKey(id, index, delay = 0) {
+      const lane = controls(family).find(({ id }) => id === index);
+      if (!active || keyboard.hidden || pressed.has(id) || !lane) return;
       clearAudition();
       const take = { index, held: true };
       const begun = version;
       const option = look;
-      const pitch = (family === "tamburo" ? drumPitches : pitches)[index];
+      const tones = voices(family, lane);
       pressed.set(id, take);
       paintKey(index, "is-playing", true);
       try {
         if (option.sample) message("Caricamento dei campioni…");
-        await preparePreview(option, [pitch]);
+        await preparePreview(option, tones);
         if (begun !== version) return;
         message();
         instrument.setSampleMix?.(Boolean(option.sample));
         const harp = family === "arpa";
-        const release = instrument.note(pitch, instrument.time,
-          harp ? undefined : family === "tamburo" ? .2 : take.held ? 6 : .18, {
-          live: true, volume: .9, channel: "shop-key-" + index, timbre: option.timbre,
-        });
-        if (harp || family === "tamburo" || !take.held) {
+        const pulse = lane.kind === "bass";
+        const duration = harp ? undefined : family === "tamburo" || pulse ? .22 : take.held ? undefined : .18;
+        const when = instrument.time + delay;
+        const voiceReleases = tones.map((pitch, voice) => instrument.note(pitch, when, duration, {
+          live: true, volume: .9 / Math.sqrt(tones.length), channel: "shop-key-" + index + "-" + voice,
+          timbre: option.timbre, pulse, releaseGroup: keyboard,
+        }));
+        const release = options => voiceReleases.forEach(end => end(options));
+        if (harp || pulse || family === "tamburo" || !take.held) {
           const voice = { release, index, harp };
-          const tail = harp ? release.ringDuration ?? .8 : 1;
+          const tail = harp ? voiceReleases[0].ringDuration ?? .8 : 1;
           if (harp) {
             pads[index].style.setProperty("--ring-seconds", tail + "s");
             pads[index].classList.add("is-ringing");
@@ -286,7 +363,7 @@ const OcarinaHeroShop = (() => {
           }, tail * 1000);
           trailingVoices.add(voice);
         } else {
-          take.release = release;
+          take.release = options => release(options ?? { natural: true });
         }
       } catch {
         if (begun !== version) return;
@@ -323,6 +400,7 @@ const OcarinaHeroShop = (() => {
       else message("Acquisto non disponibile. Riprova.");
     }
 
+    for (const button of shelves) button.addEventListener("click", () => selectShelf(button.dataset.shopShelf));
     for (const button of families) button.addEventListener("click", () => select(button.dataset.shopFamily));
     function chooseVariant(event) {
       const button = event.target.closest("[data-shop-variant]");
@@ -345,10 +423,14 @@ const OcarinaHeroShop = (() => {
         if (event.button !== 0) return;
         event.preventDefault();
         pad.setPointerCapture(event.pointerId);
+        if (family === "arpa") plucks.set(event.pointerId, { lane: index, x: event.clientX });
         pressKey(event.pointerId, index);
       });
       for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) {
-        pad.addEventListener(name, (event) => releaseKey(event.pointerId));
+        pad.addEventListener(name, (event) => {
+          plucks.delete(event.pointerId);
+          releaseKey(event.pointerId);
+        });
       }
       pad.addEventListener("click", (event) => {
         if (event.detail !== 0) return;
@@ -356,11 +438,32 @@ const OcarinaHeroShop = (() => {
         releaseKey(pad);
       });
     }
+    keyboard.addEventListener("pointermove", (event) => {
+      const touch = plucks.get(event.pointerId);
+      if (!touch) return;
+      const dx = event.clientX - touch.x;
+      if (!dx) return;
+      const crossed = pads.flatMap((pad, index) => {
+        if (pad.hidden) return [];
+        const rect = pad.getBoundingClientRect();
+        const progress = (rect.left + rect.width / 2 - touch.x) / dx;
+        return progress > 0 && progress <= 1 && event.clientY >= rect.top && event.clientY <= rect.bottom
+          ? [{ index, progress }] : [];
+      }).sort((a, b) => a.progress - b.progress);
+      touch.x = event.clientX;
+      for (const [step, { index }] of crossed.entries()) {
+        if (index === touch.lane) continue;
+        releaseKey(event.pointerId);
+        touch.lane = index;
+        pressKey(event.pointerId, index, Math.min(.075, step * .012));
+      }
+    });
+    keyboard.addEventListener("contextmenu", (event) => event.preventDefault());
     window.addEventListener("keydown", (event) => {
       if (!active || keyboard.hidden || event.altKey || event.ctrlKey || event.metaKey ||
           event.target.closest?.("input, textarea, select, [contenteditable], dialog")) return;
-      const index = keys.indexOf(event.code);
-      if (index < 0) return;
+      const index = controls(family).find(({ key }) => key === event.key.toUpperCase())?.id;
+      if (index === undefined) return;
       event.preventDefault();
       if (!event.repeat) pressKey(event.code, index);
     });

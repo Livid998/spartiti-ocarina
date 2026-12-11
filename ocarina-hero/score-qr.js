@@ -49,56 +49,90 @@ const OcarinaHeroScoreQR = ((generateCode, scoreLink) => {
     return hash ? scoreLink.payloadFromHash(hash) : null;
   }
 
-  function wire({ getShareScore, shareAddress, getEditionLink, onScan, onChallenge, onEdition }) {
+  function wire({ getShareScore, shareAddress, getEditionLink, editionLabel, onScan, onChallenge, onEdition }) {
     const $ = (id) => document.getElementById(id);
     const share = $("share-dialog");
+    const frame = $("share-frame");
     const codeImage = $("share-image");
     const codeFile = $("share-download");
     const scoreFile = $("share-file");
+    const copy = $("share-copy");
+    const linkInput = $("share-link");
+    const linkField = $("share-link-field");
     const shareStatus = $("share-status");
     let shareRun = 0;
     let scoreFileURL;
 
+    function shareMessage(text, isError = false) {
+      shareStatus.textContent = text;
+      shareStatus.hidden = !text;
+      shareStatus.classList.toggle("is-error", isError);
+    }
+
     $("show-score-qr").addEventListener("click", async () => {
       const run = ++shareRun;
       const score = getShareScore();
+      const edition = getEditionLink?.();
       const name = score.title.replace(/[^\p{L}\d.-]+/gu, "-").slice(0, 90) || "spartito";
-      $("share-title").textContent = score.title;
-      codeImage.hidden = codeFile.hidden = scoreFile.hidden = true;
-      shareStatus.classList.remove("is-error");
-      shareStatus.textContent = "Creo il codice…";
-      share.showModal();
-      try {
-        const link = getEditionLink?.() ?? await scoreLink.createLink(score, shareAddress);
-        if (!share.open || run !== shareRun) return;
-        const image = imageForLink(link);
-        codeImage.src = codeFile.href = image;
-        codeFile.download = name + "-QR.png";
-        codeImage.hidden = codeFile.hidden = false;
-        shareStatus.textContent = "";
-      } catch (error) {
-        if (!share.open || run !== shareRun) return;
-        shareStatus.classList.add("is-error");
-        shareStatus.textContent = error instanceof Error ? error.message : "Impossibile creare il QR.";
+      $("share-title").textContent = [score.title, edition ? editionLabel?.() : ""].filter(Boolean).join(" · ");
+      frame.hidden = codeImage.hidden = codeFile.hidden = scoreFile.hidden = copy.hidden = linkField.hidden = true;
+      linkInput.value = "";
+      if (!edition) {
         scoreFileURL = URL.createObjectURL(new Blob([JSON.stringify(score)], { type: "application/json" }));
         scoreFile.href = scoreFileURL;
         scoreFile.download = name + ".ocarina.json";
         scoreFile.hidden = false;
       }
+      shareMessage("Creo il codice…");
+      share.showModal();
+      try {
+        const link = edition ?? await scoreLink.createLink(score, shareAddress);
+        if (!share.open || run !== shareRun) return;
+        linkInput.value = link;
+        copy.hidden = false;
+        const image = imageForLink(link);
+        codeImage.src = codeFile.href = image;
+        codeFile.download = name + "-QR.png";
+        frame.hidden = codeImage.hidden = codeFile.hidden = false;
+        shareMessage("");
+      } catch (error) {
+        if (!share.open || run !== shareRun) return;
+        shareMessage(error instanceof Error ? error.message : "Impossibile creare il QR.", !linkInput.value);
+      }
     });
 
-    share.addEventListener("close", () => {
+    copy.addEventListener("click", async () => {
+      const run = shareRun;
+      const value = linkInput.value;
+      if (!value) return;
+      try {
+        await navigator.clipboard.writeText(value);
+        if (share.open && run === shareRun) shareMessage("Link copiato.");
+      } catch {
+        if (!share.open || run !== shareRun) return;
+        linkField.hidden = false;
+        linkInput.focus();
+        linkInput.select();
+        shareMessage("Link selezionato. Usa Copia per condividerlo.");
+      }
+    });
+
+    function clearShare() {
       shareRun++;
       codeImage.removeAttribute("src");
       codeFile.removeAttribute("href");
       if (scoreFileURL) URL.revokeObjectURL(scoreFileURL);
       scoreFileURL = undefined;
       scoreFile.removeAttribute("href");
-    });
+      linkInput.value = "";
+    }
+
+    share.addEventListener("close", () => { if (!share.open) clearShare(); });
 
     const scan = $("scan-dialog");
     const scanStatus = $("scan-status");
     const video = $("qr-video");
+    const scanWindow = $("scan-window");
     const cameraButton = $("use-camera");
     const imageInput = $("qr-image-file");
     const canvas = document.createElement("canvas");
@@ -111,12 +145,13 @@ const OcarinaHeroScoreQR = ((generateCode, scoreLink) => {
       clearTimeout(timer);
       for (const track of video.srcObject?.getTracks() ?? []) track.stop();
       video.srcObject = null;
-      video.hidden = true;
+      scanWindow.hidden = video.hidden = true;
       cameraButton.disabled = false;
     }
 
     function message(text, isError = false) {
       scanStatus.textContent = text;
+      scanStatus.hidden = !text;
       scanStatus.classList.toggle("is-error", isError);
     }
 
@@ -198,7 +233,7 @@ const OcarinaHeroScoreQR = ((generateCode, scoreLink) => {
           return;
         }
         video.srcObject = stream;
-        video.hidden = false;
+        scanWindow.hidden = video.hidden = false;
         await video.play();
         if (run !== scanRun) return;
         message("Inquadra tutto il codice QR.");
@@ -233,6 +268,18 @@ const OcarinaHeroScoreQR = ((generateCode, scoreLink) => {
         URL.revokeObjectURL(url);
       }
     });
+    return {
+      close() {
+        if (share.open) {
+          clearShare();
+          share.close();
+        }
+        if (scan.open) {
+          stopCamera();
+          scan.close();
+        }
+      },
+    };
   }
 
   return { makeCode, imageForLink, readPayload, wire };
