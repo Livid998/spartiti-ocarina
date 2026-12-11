@@ -132,6 +132,8 @@ const OcarinaHeroInstrument = (() => {
   const preparedBatchSamples = preparedRate * 9;
   const preparedMaximumSamples = preparedRate * 216;
   const sustainedSamples = new Set(["ocarina", "fisarmonica", "violoncello"]);
+  const articulatedReleases = new Set(["fisarmonica-hohner", "ocarina-vcsl-typical"]);
+  const sampleReleaseTails = new Set();
   const sampleAlternates = new Map();
   let preparedCache;
   let preparationQueue = Promise.resolve();
@@ -285,7 +287,7 @@ const OcarinaHeroInstrument = (() => {
   // backing notes queued ahead of a pause or the end of a phrase.
   function voice(source, bus, start, points, {
     nodes = [], channel, gainPoints, elapsed = 0, writtenDuration,
-    audio = context, bufferSlice,
+    audio = context, bufferSlice, onEnded,
   } = {}) {
     const envelope = audio.createGain();
     const gain = envelope.gain;
@@ -363,6 +365,7 @@ const OcarinaHeroInstrument = (() => {
       for (const node of nodes) node.disconnect();
       envelope.disconnect();
       sceneGain?.disconnect();
+      onEnded?.();
     };
     if (bufferSlice && Number.isFinite(bufferSlice.length)) source.start(start, bufferSlice.offset, bufferSlice.length);
     else if (bufferSlice) source.start(start, bufferSlice.offset);
@@ -413,7 +416,7 @@ const OcarinaHeroInstrument = (() => {
     return choice && { ...choice, timbre, pitch, legato, outgoingLegato, pulse, acoustic: true };
   }
 
-  function acousticTail(acoustic, start, destination, volume) {
+  function acousticTail(acoustic, start, destination, volume, onEnded) {
     const { zone, pitch } = acoustic;
     const pitchRate = 2 ** ((pitch - zone.root + (zone.releaseTune ?? zone.tune) / 100) / 12);
     const length = (zone.release.buffer.duration - zone.releaseOffset) / pitchRate;
@@ -424,13 +427,42 @@ const OcarinaHeroInstrument = (() => {
     const peak = volume * zone.releaseGain;
     const fade = Math.min(.004, length * .25);
     return voice(source, destination, start, [[0, 0], [fade, peak], [length - fade, peak], [length, 0]], {
-      bufferSlice: { offset: zone.releaseOffset },
+      bufferSlice: { offset: zone.releaseOffset }, onEnded,
     });
+  }
+
+  function releaseHandoff(gap) {
+    return gap >= -.075 && gap < .11;
+  }
+
+  function softenPreviousRelease(timbre, group, backing, start) {
+    if (group == null) return;
+    for (const previous of sampleReleaseTails) {
+      if (previous.group !== group || previous.timbre !== timbre || previous.backing !== backing ||
+          start - previous.start < .018 || !releaseHandoff(start - previous.end)) continue;
+      previous.tail.endAt(start + .012, .012);
+      sampleReleaseTails.delete(previous);
+    }
+  }
+
+  function scheduleAcousticRelease(acoustic, start, end, destination, level, {
+    releaseGroup, nextOnset, phraseEnd, backing,
+  }) {
+    const articulated = articulatedReleases.has(acoustic.timbre) && !acoustic.pulse && !phraseEnd;
+    if (!articulated) return acousticTail(acoustic, end, destination, level);
+    const gap = start + nextOnset - end;
+    const gain = Number.isFinite(nextOnset) && nextOnset >= .018 && releaseHandoff(gap) ?
+      1 - .5 * (1 - Math.max(0, gap) / .11) : 1;
+    if (releaseGroup == null) return acousticTail(acoustic, end, destination, level * gain);
+    const entry = { group: releaseGroup, timbre: acoustic.timbre, backing, start, end };
+    entry.tail = acousticTail(acoustic, end, destination, level * gain, () => sampleReleaseTails.delete(entry));
+    if (entry.tail) sampleReleaseTails.add(entry);
+    return entry.tail;
   }
 
   function playAcoustic(acoustic, when, duration, {
     volume = 1, channel = "player", duck = channel === "player", musical = false,
-    backing = false, sampleOffset = 0, live = false,
+    backing = false, sampleOffset = 0, live = false, releaseGroup, nextOnset, phraseEnd = false,
   }) {
     const { zone, family, gain, pitch, legato, outgoingLegato, pulse } = acoustic;
     const start = audioStart(when);
@@ -450,6 +482,9 @@ const OcarinaHeroInstrument = (() => {
     const length = sustained ? Math.min(requested, loop ? Infinity : available) :
       keyboardDamping ? Math.min(available, requested + keyboardDamping) : available;
     if (length <= .005) return null;
+    if (articulatedReleases.has(acoustic.timbre) && !pulse) {
+      softenPreviousRelease(acoustic.timbre, releaseGroup, backing, start);
+    }
     const source = context.createBufferSource();
     source.buffer = zone.sound.buffer;
     source.playbackRate.value = pitchRate;
@@ -474,7 +509,9 @@ const OcarinaHeroInstrument = (() => {
     if (resonances) resonances.add(lead);
     duckEnsemble(start, volume, duck);
     if (sustained && zone.release && Number.isFinite(length)) {
-      const tail = acousticTail(acoustic, start + length, destination, level);
+      const tail = scheduleAcousticRelease(acoustic, start, start + length, destination, level, {
+        releaseGroup, nextOnset, phraseEnd, backing,
+      });
       if (tail) lead.layers.push(tail);
     }
     const stop = releaseLead(lead, live, .028, .065, musical ? length : undefined);
@@ -485,7 +522,9 @@ const OcarinaHeroInstrument = (() => {
       }
       if (!sustained && options.natural) return;
       if (sustained && zone.release && !Number.isFinite(length) && options.natural && start <= context.currentTime) {
-        acousticTail(acoustic, context.currentTime + .004, destination, level);
+        scheduleAcousticRelease(acoustic, start, context.currentTime + .004, destination, level, {
+          releaseGroup, nextOnset, phraseEnd, backing,
+        });
       }
       stop(options);
     };
@@ -1139,6 +1178,7 @@ const OcarinaHeroInstrument = (() => {
     for (const sound of active) sound.endAt(context.currentTime + .018);
     latest.clear();
     bellowsPhrases.clear();
+    sampleReleaseTails.clear();
     sampleAlternates.clear();
     harpVoices.clear();
     keyVoices.clear();

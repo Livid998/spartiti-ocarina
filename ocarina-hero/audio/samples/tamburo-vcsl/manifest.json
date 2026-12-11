@@ -5,24 +5,55 @@
   "source": "https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e",
   "license": "CC0-1.0",
   "attribution": "Versilian Studios LLC",
+  "gain": 2.5,
   "zones": [
     {
       "file": "audio/samples/tamburo-vcsl/HDrumL_Hit_v3_rr1_Sum.wav",
       "root": 36,
+      "low": 36,
+      "high": 36,
       "sampleRate": 44100,
-      "gain": 0.66
+      "gain": 0.264
+    },
+    {
+      "file": "audio/samples/tamburo-vcsl/HDrumL_Hit_v3_rr2_Sum.wav",
+      "root": 36,
+      "low": 36,
+      "high": 36,
+      "sampleRate": 44100,
+      "gain": 0.29
     },
     {
       "file": "audio/samples/tamburo-vcsl/HDrumS_HitMuted_v3_rr1_Sum.wav",
       "root": 38,
+      "low": 38,
+      "high": 38,
       "sampleRate": 44100,
-      "gain": 1.56
+      "gain": 0.624
     },
     {
-      "file": "audio/samples/tamburo-vcsl/HDrumS_Hit_v3_rr1_Sum.wav",
-      "root": 42,
+      "file": "audio/samples/tamburo-vcsl/HDrumS_HitMuted_v3_rr2_Sum.wav",
+      "root": 38,
+      "low": 38,
+      "high": 38,
       "sampleRate": 44100,
-      "gain": 2.15
+      "gain": 0.876
+    },
+    {
+      "file": "audio/samples/tamburo-vcsl/HDrumS_HitMuted_v2_rr1_Sum.wav",
+      "root": 42,
+      "low": 42,
+      "high": 42,
+      "sampleRate": 44100,
+      "gain": 4
+    },
+    {
+      "file": "audio/samples/tamburo-vcsl/HDrumS_HitMuted_v2_rr2_Sum.wav",
+      "root": 42,
+      "low": 42,
+      "high": 42,
+      "sampleRate": 44100,
+      "gain": 2
     }
   ],
   "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"

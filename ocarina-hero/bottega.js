@@ -4,7 +4,7 @@ const OcarinaHeroShop = (() => {
   const pitches = [60, 62, 64, 67, 69, 72];
   const drumPitches = [36, 38, 42, 36, 38, 42];
   const pitchLabels = ["Do", "Re", "Mi", "Sol", "La", "Do↑"];
-  const drumLabels = ["Pelle", "Bordo", "Dita"];
+  const drumLabels = ["Pelle", "Bordo", "Tocco"];
   const keys = ["KeyA", "KeyS", "KeyD", "KeyJ", "KeyK", "KeyL"];
   const phrase = [
     [0, 0, .24], [1, .30, .24], [2, .60, .24], [4, .90, .60],
@@ -137,10 +137,15 @@ const OcarinaHeroShop = (() => {
         for (const timer of timers) clearTimeout(timer);
         for (const release of releases) release();
       }
-      element("shop-audition").setAttribute("aria-pressed", "false");
-      element("shop-audition-label").textContent = "Ascolta";
-      element("shop-audition-icon").src = "assets/kit/pictograms/play.webp";
-      element("shop-phrase").hidden = true;
+      paintAudition(false);
+    }
+
+    function paintAudition(playing) {
+      element("shop-audition").setAttribute("aria-pressed", String(playing));
+      element("shop-audition-label").textContent = playing ? "Ferma" : "Ascolta";
+      element("shop-audition-icon").src = playing ? "assets/icons/stop.png" : "assets/kit/pictograms/play.webp";
+      element("shop-phrase").hidden = !playing;
+      if (playing) return;
       for (const marker of markers) marker.className = "";
       for (const pad of pads) pad.classList.remove("is-previewed");
     }
@@ -197,20 +202,18 @@ const OcarinaHeroShop = (() => {
     }
 
     async function listen() {
-      if (audition) {
+      if (audition && !audition.finished) {
         clearAudition();
         return;
       }
+      clearAudition();
       clearPlaying();
       const option = look;
       const scale = family === "tamburo" ? drumPitches : pitches;
       message(option.sample ? "Caricamento dei campioni…" : "");
       const current = { timers: [], releases: [] };
       audition = current;
-      element("shop-audition").setAttribute("aria-pressed", "true");
-      element("shop-audition-label").textContent = "Ferma";
-      element("shop-audition-icon").src = "assets/icons/stop.png";
-      element("shop-phrase").hidden = false;
+      paintAudition(true);
       try {
         await preparePreview(option, phrase.map(([index]) => scale[index]));
         if (audition !== current) return;
@@ -218,10 +221,15 @@ const OcarinaHeroShop = (() => {
         instrument.setSampleMix?.(Boolean(option.sample));
         const start = instrument.time + .04;
         const later = (offset, action) => current.timers.push(setTimeout(action, Math.max(0, (start + offset - instrument.time) * 1000)));
+        let end = 0;
         for (const [step, [index, offset, length]] of phrase.entries()) {
-          current.releases.push(instrument.note(scale[index], start + offset, length, {
+          const next = phrase[step + 1];
+          const release = instrument.note(scale[index], start + offset, length, {
             volume: .9, channel: "shop-preview", timbre: option.timbre,
-          }));
+            releaseGroup: current, nextOnset: next ? next[1] - offset : undefined, phraseEnd: !next,
+          });
+          current.releases.push(release);
+          end = Math.max(end, offset + Math.max(length, release.ringDuration ?? 0));
           later(offset, () => {
             markers[step].classList.add("is-heard", "is-current");
             paintKey(index, "is-previewed", true);
@@ -231,7 +239,11 @@ const OcarinaHeroShop = (() => {
             paintKey(index, "is-previewed", false);
           });
         }
-        later(phrase.at(-1)[1] + phrase.at(-1)[2] + .4, clearAudition);
+        later(end + .4, () => {
+          if (audition !== current) return;
+          current.finished = true;
+          paintAudition(false);
+        });
       } catch {
         if (audition !== current) return;
         clearAudition();

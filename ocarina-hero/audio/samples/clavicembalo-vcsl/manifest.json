@@ -1,70 +1,108 @@
 {
   "id": "clavicembalo-vcsl",
   "family": "clavicembalo",
-  "title": "VCSL Flemish Harpsichord",
+  "title": "VCSL Flemish Harpsichord 8′",
   "source": "https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e",
   "license": "CC0-1.0",
   "attribution": "Versilian Studios LLC",
   "zones": [
     {
-      "file": "audio/samples/clavicembalo-vcsl/HarpsiRH_Low_Far_C3_rr1.wav",
+      "file": "audio/samples/clavicembalo-vcsl/HarpsiRH_Low_Far_E1_rr1.wav",
+      "root": 40,
+      "low": 38,
+      "high": 42,
+      "sampleRate": 44100,
+      "tune": 3.6
+    },
+    {
+      "file": "audio/samples/clavicembalo-vcsl/HarpsiRH_Low_Far_G#1_rr1.wav",
+      "root": 44,
+      "low": 43,
+      "high": 46,
+      "sampleRate": 44100,
+      "tune": -0.2,
+      "gain": 0.83
+    },
+    {
+      "file": "audio/samples/clavicembalo-vcsl/HarpsiRH_Low_Far_C2_rr1.wav",
       "root": 48,
+      "low": 47,
+      "high": 51,
       "sampleRate": 44100,
-      "gain": 0.81
+      "tune": -1.1,
+      "gain": 1.01
     },
     {
-      "file": "audio/samples/clavicembalo-vcsl/HarpsiRH_Low_Far_E3_rr1.wav",
-      "root": 52,
+      "file": "audio/samples/clavicembalo-vcsl/HarpsiRH_Low_Far_F#2_rr1.wav",
+      "root": 54,
+      "low": 52,
+      "high": 57,
       "sampleRate": 44100,
-      "gain": 1.04
-    },
-    {
-      "file": "audio/samples/clavicembalo-vcsl/HarpsiRH_Low_Far_G#3_rr1.wav",
-      "root": 56,
-      "sampleRate": 44100,
-      "gain": 1.2
-    },
-    {
-      "file": "audio/samples/clavicembalo-vcsl/HarpsiRH_Low_Far_C4_rr1.wav",
-      "root": 60,
-      "sampleRate": 44100,
-      "gain": 0.6
-    },
-    {
-      "file": "audio/samples/clavicembalo-vcsl/HarpsiRH_Low_Far_E4_rr1.wav",
-      "root": 64,
-      "sampleRate": 44100,
-      "gain": 0.48
-    },
-    {
-      "file": "audio/samples/clavicembalo-vcsl/HarpsiRH_Low_Far_G#4_rr1.wav",
-      "root": 68,
-      "sampleRate": 44100,
+      "tune": 1.8,
       "gain": 0.97
     },
     {
-      "file": "audio/samples/clavicembalo-vcsl/HarpsiRH_High_Far_C5_rr1.wav",
+      "file": "audio/samples/clavicembalo-vcsl/HarpsiRH_Low_Far_C3_rr1.wav",
+      "root": 60,
+      "low": 58,
+      "high": 62,
+      "sampleRate": 44100,
+      "tune": 1.5,
+      "gain": 0.92
+    },
+    {
+      "file": "audio/samples/clavicembalo-vcsl/HarpsiRH_Low_Far_E3_rr1.wav",
+      "root": 64,
+      "low": 63,
+      "high": 66,
+      "sampleRate": 44100,
+      "tune": 3.3,
+      "gain": 0.9
+    },
+    {
+      "file": "audio/samples/clavicembalo-vcsl/HarpsiRH_Low_Far_G#3_rr1.wav",
+      "root": 68,
+      "low": 67,
+      "high": 70,
+      "sampleRate": 44100,
+      "tune": 1.8,
+      "gain": 1.01
+    },
+    {
+      "file": "audio/samples/clavicembalo-vcsl/HarpsiRH_Low_Far_C4_rr1.wav",
       "root": 72,
+      "low": 71,
+      "high": 74,
       "sampleRate": 44100,
-      "gain": 1.46
+      "tune": 0.6,
+      "gain": 0.68
     },
     {
-      "file": "audio/samples/clavicembalo-vcsl/HarpsiRH_High_Far_E5_rr1.wav",
+      "file": "audio/samples/clavicembalo-vcsl/HarpsiRH_Low_Far_E4_rr1.wav",
       "root": 76,
+      "low": 75,
+      "high": 78,
       "sampleRate": 44100,
-      "gain": 1.58
+      "tune": 2.4,
+      "gain": 0.68
     },
     {
-      "file": "audio/samples/clavicembalo-vcsl/HarpsiRH_High_Far_A#5_rr1.wav",
-      "root": 82,
+      "file": "audio/samples/clavicembalo-vcsl/HarpsiRH_Low_Far_G#4_rr1.wav",
+      "root": 80,
+      "low": 79,
+      "high": 82,
       "sampleRate": 44100,
-      "gain": 3.4
+      "tune": 1.9,
+      "gain": 0.81
     },
     {
-      "file": "audio/samples/clavicembalo-vcsl/HarpsiRH_High_Far_C6_rr1.wav",
+      "file": "audio/samples/clavicembalo-vcsl/HarpsiRH_Low_Far_C5_rr1.wav",
       "root": 84,
+      "low": 83,
+      "high": 86,
       "sampleRate": 44100,
-      "gain": 4
+      "tune": 4.7,
+      "gain": 0.74
     }
   ],
   "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"

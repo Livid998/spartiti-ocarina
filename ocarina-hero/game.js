@@ -279,7 +279,7 @@
   let editorTrial;
   const editor = OcarinaHeroEditor({
     onSave: saveEditorScore, onTry: tryEditorScore, onPlay: prepareEditorAudio,
-    onPreview: (pitch, when, duration) => playLead(pitch, when, duration, { channel: "editor" }),
+    onPreview: (pitch, when, duration) => playLead(pitch, when, duration, { channel: "editor", releaseGroup: "editor" }),
     onStop: () => { if (screen === "editor") instrument.stop(); },
     now: () => instrument.time,
   });
@@ -742,6 +742,10 @@
     return phrases;
   }
 
+  function phraseReleaseGroup(run, note) {
+    return note.phrase === undefined ? run : (run.releaseGroups[note.phrase] ??= {});
+  }
+
   function playGroup(run, note, group) {
     const when = musicalStart(run, note);
     const chord = group.kind === "chord";
@@ -749,6 +753,7 @@
     const volume = chord ? Math.min(1, 1.18 / Math.sqrt(group.notes.length)) : 1;
     let ring = 0;
     const planned = run.arranged?.targets.get(note);
+    const releaseGroup = phraseReleaseGroup(run, note);
     for (const [index, voice] of group.notes.entries()) {
       const prepared = planned?.[index];
       const delay = chord ? 0 : Math.max(0, voice.start - note.start);
@@ -757,6 +762,7 @@
       const release = playLead(voice.pitch, start, duration, {
         timbre: run.voiceFor(voice.family ?? note.family),
         channel: voice,
+        releaseGroup: !chord || voice === chordLead ? releaseGroup : undefined,
         musical: true,
         duck: !voice.pulse && (!chord || voice === chordLead),
         pulse: voice.pulse,
@@ -806,7 +812,7 @@
   function playGroupVoice(run, cue, when, since = 0) {
     const length = cue.duration - since;
     if (length <= 0) return;
-    playLead(cue.pitch, when, length, { channel: cue, musical: true, backing: true, pulse: cue.pulse,
+    playLead(cue.pitch, when, length, { channel: cue, releaseGroup: run.base, musical: true, backing: true, pulse: cue.pulse,
       timbre: cue.timbre ?? run.voiceFor(cue.family), sampleOffset: since, volume: .69 * (cue.velocity ?? 1) });
   }
 
@@ -3064,7 +3070,7 @@
         const onset = guided ? previewFrom : 0;
         cues.push(...part.notes.map((note) => ({
           type: guided ? "guide" : "note", pitch: note.pitch,
-          timbre: voiceFor(note.family), pulse: note.pulse,
+          family: note.family ?? family, timbre: voiceFor(note.family), pulse: note.pulse,
           start: onset + note.start / speed, duration: (note.end - note.start) / speed,
         })));
       }
@@ -3101,7 +3107,7 @@
       session = {
         mode, round, speed, lead, beat, from, started: instrument.time + (guided ? -previewFrom + .14 : lead), paused: null,
         connectedPhrases: playing ? connectedPhrases(round.notes, family) : null, playedUntil: -Infinity,
-        phrasedVoices: playing ? new WeakMap() : null,
+        phrasedVoices: playing ? new WeakMap() : null, releaseGroups: [],
         family, voiceFor, arranged, pitches, sampleMix, sections, beats: sections.length ? part.beats.map((start) => start / speed) : [],
         goal: practice ? null : phraseGoal, challenge: incomingChallenge, chart: part,
         group: playingGroup, campaign: playing && !practice ? campaignRun : null, fixedConcert: Boolean(concertRun),
@@ -3200,10 +3206,10 @@
         const speed = preview ? run.speed : 1;
         for (const note of source) {
           if (note.start / speed >= position - .025) break;
-          if (note.end / speed <= position || note.family === "arpa") continue;
+          if (note.end / speed <= position || (note.family ?? run.family) === "arpa") continue;
           const mix = preview ? { channel: "guide", volume: run.guideVolume } : {};
           playLead(note.pitch, instrument.time, note.end / speed - position, { ...mix, timbre: run.voiceFor(note.family),
-            sampleOffset: position - note.start / speed,
+            sampleOffset: position - note.start / speed, releaseGroup: note.pulse ? undefined : run,
             ...(note.pulse ? { channel: preview ? "guide-bass" : "accordion-bass" } : {}) });
         }
       }
@@ -3240,8 +3246,12 @@
         playGroupVoice(run, cue, when, Math.max(0, time - cue.start));
       } else if ((cue.type === "note" || cue.type === "guide") && cue.start + cue.duration > time) {
         const mix = cue.type === "guide" ? { channel: "guide", volume: run.guideVolume } : {};
-        playLead(cue.pitch, when, cue.duration - Math.max(0, time - cue.start), { ...mix, timbre: cue.timbre,
+        const release = playLead(cue.pitch, when, cue.duration - Math.max(0, time - cue.start), { ...mix, timbre: cue.timbre,
+          releaseGroup: cue.pulse ? undefined : run,
           ...(cue.pulse ? { channel: cue.type === "guide" ? "guide-bass" : "accordion-bass" } : {}) });
+        if (listening && cue.family === "arpa" && instrument.isSampleTimbre(cue.timbre)) {
+          run.playedUntil = Math.max(run.playedUntil, when - run.started + (release.ringDuration ?? 0));
+        }
       }
     }
     if (listening) {
@@ -3262,7 +3272,7 @@
       write("game-status", reference ? "Ascolta la frase" : time < 0 ? "Preparati" : run.interlude);
     }
 
-    const finish = listening ? run.round.duration + .25 : Math.max(run.round.completeAt + .25, run.playedUntil);
+    const finish = Math.max((listening ? run.round.duration : run.round.completeAt) + .25, run.playedUntil);
     if (time > finish) {
       if (run.passagePractice) {
         repeatPassagePractice(run);
@@ -3585,7 +3595,7 @@
       const pitch = freePitch(lane);
       pad.hidden = pitch === undefined;
       if (pad.hidden) continue;
-      const title = freeFamily === "tamburo" ? ["Pelle", "Bordo", "Dita"][lane % 3] : OcarinaMidi.noteName(pitch);
+      const title = freeFamily === "tamburo" ? ["Pelle", "Bordo", "Tocco"][lane % 3] : OcarinaMidi.noteName(pitch);
       const bass = freeFamily === "fisarmonica" && lane < 3;
       const key = freeFamily === "ocarina" ? freeLanes[lane].key : gameKeys[lane];
       pad.toggleAttribute("data-bass", bass);
@@ -3827,8 +3837,9 @@
       }
       instrument.setSampleMix?.(Boolean(look.sample));
       const start = instrument.time + .025;
+      const releaseGroup = {};
       galleryVoices = notes.map((pitch, index) => playLead(pitch, start + index * .25,
-        index === notes.length - 1 ? .55 : .22, { timbre: look.timbre, channel: "guide", volume: .8 }));
+        index === notes.length - 1 ? .55 : .22, { timbre: look.timbre, releaseGroup, channel: "guide", volume: .8 }));
       write("gallery-status", "Ascolta · " + look.title);
     } catch {
       if (token === galleryPreview) write("gallery-status", look.sample ? "Campioni audio non disponibili. Riprova." : "Audio non disponibile.");
@@ -4392,7 +4403,7 @@
         const prepared = session.arranged?.targets.get(note)?.[0];
         const sampleOffset = suspended === note ? Math.max(0, when - session.started - note.start) : 0;
         const release = playLead(note.pitch, when, duration, { live: true, musical: true, timbre: session.voiceFor(note.family),
-          channel: note, legato, outgoingLegato, phrase: phrase?.phrase,
+          channel: note, legato, outgoingLegato, phrase: phrase?.phrase, releaseGroup: phraseReleaseGroup(session, note),
           prepared: session.arranged?.clips.get(prepared), sampleOffset,
           duck: !note.pulse, pulse: note.pulse, volume: (note.pulse ? .82 : 1) * (prepared?.volume ?? 1) });
         session.playedUntil = Math.max(session.playedUntil, when + Math.max(duration, release.ringDuration ?? 0) - session.started);
@@ -4417,7 +4428,7 @@
       instrument.prepare().then(async () => {
         if (instrument.isSampleTimbre(timbre)) await prepareSamples(new Map([[timbre, new Set([pitch])]]));
         if (token !== runToken || screen !== mode || session || equippedLooks[audio.timbre].timbre !== timbre) return;
-        const options = { live: true, timbre, ...(bass ? { channel: "accordion-bass", volume: .82 } : {}) };
+        const options = { live: true, timbre, ...(bass ? { channel: "accordion-bass", volume: .82 } : { releaseGroup: "free" }) };
         const held = inputs.get(id) === input;
         const length = family === "arpa" ? undefined : bass ? .22 : family === "tamburo" ? .2 : held ? undefined : .12;
         const release = playLead(pitch, instrument.time + pluckDelay, length, options);
@@ -4834,7 +4845,7 @@
       const labelX = note.pads.reduce((sum, lane) => sum + padBounds[lane].x, 0) / note.pads.length;
       const labelOffset = group && gold ? -brickHeight / 2 - 7 : !chip && brickHeight >= 21 ? 3 : 0;
       const labelY = Math.max(8, Math.min(height - 8, center + labelOffset));
-      const name = note.family === "tamburo" ? note.pitch === 36 ? "Pelle" : note.pitch === 38 ? "Bordo" : "Dita"
+      const name = note.family === "tamburo" ? note.pitch === 36 ? "Pelle" : note.pitch === 38 ? "Bordo" : "Tocco"
         : noteLabels[note.pitch];
       const labelWidth = Math.min(brickWidth, name.length * 6.7 + (group ? 20 : 7));
       const fits = head >= 10 && head <= height + 2 && !labels.some((label) =>

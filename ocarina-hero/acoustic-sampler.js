@@ -115,6 +115,7 @@ const OcarinaHeroAcousticSampler = (() => {
     let decodedBytes = 0;
     const base = document.baseURI;
     const allowedPath = new URL("audio/samples/", base);
+    const release = document.querySelector('meta[name="ocarina-build"]')?.dataset.version;
 
     function fileUrl(file, manifest) {
       if (typeof file !== "string" || !file.toLowerCase().endsWith(".wav")) throw new Error("Campione WAV mancante.");
@@ -129,6 +130,7 @@ const OcarinaHeroAcousticSampler = (() => {
     async function readManifest(id) {
       if (manifests.has(id)) return manifests.get(id);
       const manifest = new URL(id + "/manifest.json", allowedPath);
+      if (release) manifest.searchParams.set("v", release);
       const response = await fetch(manifest);
       if (!response.ok) throw new Error("Banca acustica non disponibile.");
       const { id: manifestId, family, zones, gain } = await response.json();
