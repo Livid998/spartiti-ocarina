@@ -1,6 +1,6 @@
 "use strict";
 
-const OcarinaHeroLayouts = (() => {
+const OcarinaHeroLayouts = ((thumbs) => {
   const capacity = 12;
   const names = ["Do", "Re", "Mi", "Fa", "Sol", "La", "Si"];
   const whitePitches = [60, 62, 64, 65, 67, 69, 71];
@@ -27,8 +27,15 @@ const OcarinaHeroLayouts = (() => {
     ...blackPitches.map((pitch, index) => lane(index + 7, "WETYU"[index],
       names[Math.floor(blackColumns[index])] + "♯", "black", pitch, blackColumns[index])),
   ];
+  const cembalo = [
+    ...[65, 67, 69, 71].map((pitch, id) => lane(id, "ASJK"[id], names[id + 3], "white", pitch)),
+    ...[66, 68, 70].map((pitch, index) => lane(index + 4, "WEI"[index], names[index + 3] + "♯", "black", pitch, index + .5)),
+  ];
 
-  function forFamily(family) {
+  function forFamily(family, { compact = true } = {}) {
+    if (family === "clavicembalo" && compact) {
+      return { id: family, family, lanes: cembalo, columns: 4, compact: true, capacity };
+    }
     const simple = { ocarina: fingerHoles, arpa: lyra, tamburo: drum, violoncello: cello, fisarmonica: bellows };
     return { id: family === "arpa" ? "lira" : family, family, lanes: simple[family] ?? keyboard, capacity };
   }
@@ -127,15 +134,16 @@ const OcarinaHeroLayouts = (() => {
     hold.letRing = true;
   }
 
-  function fitOnset(onset, family, held, positions, recent) {
+  function fitOnset(onset, family, held, positions, recent, manual) {
     if (family === "ocarina") return onset;
     const assigned = [];
     const hands = new Set();
     const pads = new Set();
+    const side = id => manual ? id === 5 ? null : id < 2 || id === 4 ? 0 : 1 : fixedHand(family, id);
     for (const note of onset) {
-      const choices = candidates(note, family, positions);
+      const choices = manual?.(note) ?? candidates(note, family, positions);
       function allowed(id) {
-        const hand = fixedHand(family, id);
+        const hand = side(id);
         return !pads.has(id) && (hand === null || !hands.has(hand));
       }
       const free = choices.filter(allowed);
@@ -145,10 +153,10 @@ const OcarinaHeroLayouts = (() => {
         const target = { ...note, pads: [id] };
         assigned.push([target]);
         pads.add(id);
-        hands.add(fixedHand(family, id));
+        hands.add(side(id));
       } else {
         const group = assigned.find(([earlier]) => choices.includes(earlier.pads[0]) ||
-          fixedHand(family, choices[0]) !== null && fixedHand(family, choices[0]) === fixedHand(family, earlier.pads[0]));
+          side(choices[0]) !== null && side(choices[0]) === side(earlier.pads[0]));
         (group ?? assigned[0]).push(note);
       }
     }
@@ -225,6 +233,86 @@ const OcarinaHeroLayouts = (() => {
     return condensed.length === notes.length ? notes : condensed;
   }
 
+  function playableRuns(notes, layout, speed, mode, level) {
+    const { family, lanes } = layout;
+    const measure = current => thumbs.inspect(current, lanes, speed, family, { mode }).overloads;
+    let result = notes;
+    const margin = level === "facile" ? .025 : level === "normale" ? .038 : .045;
+    const actionable = overload => overload.shortfall >= margin;
+
+    function strained(current) {
+      const risks = measure(current).filter(actionable);
+      // Alternating thumbs can cover a quick pair. Four consecutive contacts at
+      // this rate leave little margin to see and execute a new fingering.
+      for (let first = 0; first + 3 < current.length; first++) {
+        const run = current.slice(first, first + 4);
+        if (run.every((note, index) => {
+          if (note.hold || note.compound || note.rollFrom !== undefined || note.pads.length !== 1) return false;
+          if (!index) return true;
+          const previous = run[index - 1];
+          const gap = (note.start - previous.start) / speed;
+          return gap > .000001 && gap < .075 && note.slideFrom !== previous.attackId;
+        })) risks.push({ index: first + 3, previousIndex: first, reason: "burst" });
+      }
+      return risks;
+    }
+
+    let remaining = strained(result);
+    for (let pass = 0; pass < 3 && remaining.length; pass++) {
+      const options = new Map();
+      const release = new Set();
+      for (const issue of remaining) {
+        const { index, previousIndex: first, reason } = issue;
+        if (first === undefined || index <= first) continue;
+        const start = result[first];
+        const target = result[index];
+        if (reason === "hold" && start.hold) {
+          release.add(start);
+          continue;
+        }
+        if (target.start === start.start && index === first + 1) {
+          options.set(first, { until: index + 1, kind: "chord" });
+          continue;
+        }
+        if (index - first >= 4) continue;
+        let until = first;
+        while (until < result.length && until < first + 4) {
+          const note = result[until];
+          const previous = result[until - 1];
+          if (note.hold || note.compound || note.rollFrom !== undefined || note.pads.length !== 1 ||
+              note.phrase !== start.phrase || note.pulse !== start.pulse || previous?.start === note.start ||
+              result[until + 1]?.start === note.start ||
+              (until > first && ((note.start - previous.start) / speed > .16 ||
+                (note.start - start.start) / speed > .37))) break;
+          until++;
+          if (until > first + 1 && note.downbeat) break;
+        }
+        if (until <= index) continue;
+        const last = result[until - 1];
+        const twoHits = (level === "esperto" || last.downbeat) && until - first >= 3 &&
+          (last.start - start.start) / speed >= .105 && !measure([start, last]).some(actionable);
+        if (!last.downbeat || twoHits) options.set(first, { until, kind: "arpeggio", twoHits });
+      }
+      if (!options.size && !release.size) break;
+      const next = [];
+      for (let index = 0; index < result.length;) {
+        const group = options.get(index);
+        if (!group) {
+          const note = result[index++];
+          next.push(release.has(note) ? { ...note, hold: false, letRing: true } : note);
+          continue;
+        }
+        const until = group.twoHits ? group.until - 1 : group.until;
+        next.push(makeCompound(result.slice(index, until), group.kind));
+        if (group.twoHits) next.push({ ...result[until], rollFrom: result[index].attackId });
+        index = group.until;
+      }
+      result = next;
+      remaining = strained(result);
+    }
+    return { targets: result, needsSlowerTempo: remaining.length > 0 };
+  }
+
   function adapt(chart, defaultFamily = "ocarina", version = 1, level = "esperto") {
     const familyOf = note => note.family ?? defaultFamily;
     const layouts = { ...chart.layouts };
@@ -236,11 +324,27 @@ const OcarinaHeroLayouts = (() => {
     const positions = layouts.violoncello?.positions ?? celloPositions(input.flatMap(note =>
       familyOf(note) === "violoncello" ? note.compound?.notes ?? [note] : []));
     let needsSlowerTempo = false;
-    let condensed = chart.layoutVersion === 2;
+    let usedVersion = chart.layoutVersion ?? 1;
     // The same layout IDs are reused by each instrument. Regions keep the hit
     // windows and held gestures on their side of the change of instrument.
     const regions = chart.sections?.length ? [{ ...chart.sections[0], start: 0 }, ...chart.sections.slice(1)] :
       [{ start: 0, family: defaultFamily }];
+    const compact = version === 3 && regions.some(({ family }) => family === "clavicembalo");
+    const cembaloPlan = compact ? thumbs.cembalo(input.filter(note => familyOf(note) === "clavicembalo"), cembalo, speed) : null;
+    if (cembaloPlan) {
+      layouts.clavicembalo = { ...forFamily("clavicembalo"), byPitch: cembaloPlan.byPitch };
+      usedVersion = 3;
+    }
+    const compactLayout = layouts.clavicembalo?.compact ? layouts.clavicembalo : null;
+    const manual = compactLayout ? note => {
+      const planned = cembaloPlan?.candidates.get(note.attackId);
+      if (planned) return planned;
+      const lead = compactLayout.byPitch?.get(pitchClass(note.pitch));
+      const kind = keyboard[keyboardPad[pitchClass(note.pitch)]].kind;
+      const sameRow = compactLayout.lanes.filter(lane => lane.kind === kind).map(lane => lane.id);
+      const saved = note.pads?.[0];
+      return [...new Set([saved, lead, ...sameRow].filter(id => sameRow.includes(id)))];
+    } : null;
     let first = 0;
     for (const [regionIndex, region] of regions.entries()) {
       const { family, start } = region;
@@ -265,7 +369,7 @@ const OcarinaHeroLayouts = (() => {
         const attacks = track.slice(index, last).map(note => ({ ...note, layoutFrom: start, layoutUntil: end }));
         const previous = adapted.at(-1);
         const blocked = family === "violoncello" && previous && (onset - previous.start) / speed < .095 ? previous.pads[0] : undefined;
-        const playable = fitOnset(attacks, family, held, positions, blocked);
+        const playable = fitOnset(attacks, family, held, positions, blocked, family === "clavicembalo" ? manual : null);
         const pads = new Set(playable.flatMap(note => note.pads));
         const hands = new Set([...pads].map(pad => fixedHand(family, pad)).filter(hand => hand !== null));
         for (const previous of held) {
@@ -284,11 +388,15 @@ const OcarinaHeroLayouts = (() => {
         index = last;
       }
       const keyboardPart = family === "clavicembalo" || family === "pianoforte";
-      const gestures = version === 2 && keyboardPart && (level === "facile" || level === "normale")
-        ? consolidateKeyboardRuns(adapted, speed, level === "facile") : adapted;
-      condensed ||= gestures !== adapted;
+      layouts[family] ??= forFamily(family, { compact: version >= 3 });
+      if (version === 3 && family !== "ocarina") contactHints(adapted, family, speed);
+      const planned = version === 3 ? playableRuns(adapted, layouts[family], speed, mode, level) : null;
+      const gestures = planned?.targets ?? (version === 2 && keyboardPart && (level === "facile" || level === "normale")
+        ? consolidateKeyboardRuns(adapted, speed, level === "facile") : adapted);
+      if (gestures !== adapted) usedVersion = version;
       if (family === "ocarina") needsSlowerTempo ||= chart.needsSlowerTempo;
       else needsSlowerTempo = contactHints(gestures, family, speed) || needsSlowerTempo;
+      needsSlowerTempo ||= planned?.needsSlowerTempo ?? false;
       targets.push(...gestures);
       families.add(family);
     }
@@ -297,14 +405,16 @@ const OcarinaHeroLayouts = (() => {
       const previous = byId.get(target.slideFrom);
       if (!previous || previous.hold || target.hold || familyOf(previous) !== familyOf(target) ||
           previous.layoutFrom !== target.layoutFrom) delete target.slideFrom;
+      const roll = byId.get(target.rollFrom);
+      if (!roll?.compound || roll.layoutFrom !== target.layoutFrom || roll.phrase !== target.phrase) delete target.rollFrom;
     }
-    for (const family of families) layouts[family] ??= forFamily(family);
-    layouts[defaultFamily] ??= forFamily(defaultFamily);
+    for (const family of families) layouts[family] ??= forFamily(family, { compact: version >= 3 });
+    layouts[defaultFamily] ??= forFamily(defaultFamily, { compact: version >= 3 });
     if (layouts.violoncello && !layouts.violoncello.positions) layouts.violoncello = { ...layouts.violoncello, positions };
-    return { ...chart, targets, layouts, layoutVersion: condensed ? 2 : 1, layoutFamily: defaultFamily, needsSlowerTempo };
+    return { ...chart, targets, layouts, layoutVersion: usedVersion, layoutFamily: defaultFamily, needsSlowerTempo };
   }
 
   return { forFamily, adapt, capacity };
-})();
+})(typeof module === "object" ? require("./thumb-planner.js") : OcarinaHeroThumbPlanner);
 
 if (typeof module === "object") module.exports = OcarinaHeroLayouts;

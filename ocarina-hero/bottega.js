@@ -133,8 +133,10 @@ const OcarinaHeroShop = (() => {
       display.dataset.family = family;
       keyboard.dataset.family = family;
       keyboard.dataset.look = look.id;
+      const rack = layouts[family] ??= OcarinaHeroLayouts.forFamily(family);
       if (family === "ocarina") delete keyboard.dataset.layout;
-      else keyboard.dataset.layout = layouts[family]?.id ?? OcarinaHeroLayouts.forFamily(family).id;
+      else keyboard.dataset.layout = rack.id;
+      keyboard.toggleAttribute("data-compact-manual", Boolean(rack.compact));
       keyboard.toggleAttribute("data-split", family === "fisarmonica");
       keyboard.setAttribute("aria-label", "Tasti di prova · " + look.title);
       const padSource = look.padSrc ?? (look.shopSrc ? "" : `assets/pad-sprites/${look.id}.webp`);

@@ -298,6 +298,7 @@ const OcarinaHeroPerformanceEvents = (() => {
         add(note.pulse ? 1 : 0);
       }
       if (chart.sustain?.version === 2) add(note.letRing ? 1 : 0);
+      if (chart.layoutVersion >= 3) add((note.rollFrom ?? -1) + 1);
       if (note.compound) {
         add(0x636f6d70);
         add(({ chord: 1, triplet: 2, ornament: 3, arpeggio: 4 })[note.compound.kind] ?? 0);

@@ -1,6 +1,6 @@
 "use strict";
 
-const release = "tastiere-43";
+const release = "diteggiature-44";
 importScripts("guest-scores.js?v=" + release, "concert-scores.js?v=" + release, "instrument-looks.js?v=" + release,
   "cover-art.js?v=" + release);
 const root = new URL("./", self.location.href);
@@ -67,6 +67,7 @@ const assets = new Set([
   "repertoire.js?v=" + release,
   "guest-scores.js?v=" + release,
   "concert-scores.js?v=" + release,
+  "thumb-planner.js?v=" + release,
   "instrument-layouts.js?v=" + release,
   "pad-articulation.js?v=" + release,
   "music.js?v=" + release,

@@ -271,7 +271,7 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire, instrumentLayouts) => {
         minimum: sustainSeconds[level] ?? sustainSeconds.esperto,
         ...(sustainVersion === 2 ? { version: 2, pronounced: pronouncedSustains[level] ?? pronouncedSustains.esperto } : {}),
       };
-      const family = layoutVersion === 1 || layoutVersion === 2 ? layoutFamily ?? sustainFamily ?? "ocarina" : undefined;
+      const family = [1, 2, 3].includes(layoutVersion) ? layoutFamily ?? sustainFamily ?? "ocarina" : undefined;
       const playable = makeAdaptivePlayChart(chart, mode, playSpeed, phrases, sustain, family);
       return family ? adaptInstrumentLayout(playable, family, layoutVersion, level) : playable;
     }

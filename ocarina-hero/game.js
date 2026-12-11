@@ -39,7 +39,8 @@
   const adaptiveFingering = "adaptive";
   const adaptiveRecordVersion = "gesti-v1";
   const sustainVersion = 2;
-  const layoutVersion = 2;
+  const layoutVersion = 3;
+  const compatibleLayouts = [layoutVersion, 2, 1];
   const bowPoints = 25;
   const sustainingFamilies = new Set(["ocarina", "fisarmonica", "violoncello"]);
   const audioKey = "ocarinaHero.audio.v1";
@@ -898,9 +899,9 @@
       const base = recordKey(performanceItem ?? song, performanceChoice(), level, assisted);
       const currentSustain = sustainRecordKey(base, primaryFamily());
       const version = level === $("game-mode").value ? playChart?.layoutVersion :
-        records.has(layoutRecordKey(currentSustain, 2)) ? 2 : 1;
+        compatibleLayouts.find((candidate) => records.has(layoutRecordKey(currentSustain, candidate))) ?? 1;
       const currentKey = assisted ? base : version ? layoutRecordKey(currentSustain, version) : currentSustain;
-      const available = assisted ? [base] : [currentKey, layoutRecordKey(currentSustain, version === 2 ? 1 : 2),
+      const available = assisted ? [base] : [currentKey, ...compatibleLayouts.map((candidate) => layoutRecordKey(currentSustain, candidate)),
         currentSustain, sustainRecordKey(base, primaryFamily(), 1), adaptiveRecordKey(base), base];
       const key = available.find((candidate) => records.has(candidate));
       const record = records.get(key);
@@ -1050,9 +1051,8 @@
           source.get(adaptiveRecordKey(previous))?.stars ?? 0,
           source.get(sustainRecordKey(previous, "ocarina"))?.stars ?? 0,
           source.get(sustainRecordKey(previous, "arpa"))?.stars ?? 0,
-          source.get(layoutRecordKey(sustainRecordKey(previous, "ocarina")))?.stars ?? 0,
-          source.get(layoutRecordKey(sustainRecordKey(previous, "arpa")))?.stars ?? 0,
-          source.get(layoutRecordKey(sustainRecordKey(previous, "arpa"), 2))?.stars ?? 0,
+          ...compatibleLayouts.flatMap((version) => ["ocarina", "arpa"].map((family) =>
+            source.get(layoutRecordKey(sustainRecordKey(previous, family), version))?.stars ?? 0)),
           source.get(sustainRecordKey(previous, "ocarina", 1))?.stars ?? 0,
           source.get(sustainRecordKey(previous, "arpa", 1))?.stars ?? 0,
           source.get(recordKey(item, choice, level, true))?.stars ?? 0);
@@ -1554,8 +1554,8 @@
       const title = document.createElement("small");
       title.textContent = role.title + " · " + gradeLabels[trackChart(role.score, "0").grade];
       copy.append(name, title);
-      const current = groupProgress.record(group.key, role.id, { version: groupScoreVersion(group, role, 2) }) ??
-        groupProgress.record(group.key, role.id, { version: groupScoreVersion(group, role) });
+      const current = compatibleLayouts.map((version) =>
+        groupProgress.record(group.key, role.id, { version: groupScoreVersion(group, role, version) })).find(Boolean);
       const record = current ?? groupProgress.record(group.key, role.id, { version: group.version });
       const state = document.createElement("span");
       state.className = "group-role-state";
@@ -2016,7 +2016,8 @@
     const key = recordKey(score, score === item ? choice : "0", level);
     const family = editionFamilies(score)[0];
     const current = sustainRecordKey(key, family);
-    const record = [layoutRecordKey(current, 2), layoutRecordKey(current), current, sustainRecordKey(key, family, 1), adaptiveRecordKey(key), key].map((candidate) => records.get(candidate))
+    const variants = compatibleLayouts.map((version) => layoutRecordKey(current, version));
+    const record = [...variants, current, sustainRecordKey(key, family, 1), adaptiveRecordKey(key), key].map((candidate) => records.get(candidate))
       .reduce((best, entry) => entry && betterRecord(entry, best) ? entry : best, null);
     if (record) {
       const score = document.createElement("span");
@@ -2417,6 +2418,7 @@
     if (playChart.targets.some((note) => note.compound?.kind === "arpeggio")) {
       hints.push("La scaletta suona un passaggio di note con un tocco.");
     }
+    if (playChart.targets.some((note) => note.rollFrom !== undefined)) hints.push("Passaggio unito da puntini · Tocca entrambe le tessere.");
     if (playChart.layouts?.violoncello) hints.push("Al segnale dell’archetto, sposta il dito di lato mantenendo la corda. Da tastiera, premi Spazio.");
     if (playChart.layouts?.arpa) hints.push("Scorri sulle sette corde per prendere le note a tempo.");
     if (slower) hints.push("Passaggio stretto. Prova il tempo al " + tempoPercent(Number(slower.value)) + ".");
@@ -2485,7 +2487,8 @@
   function challengeFingering(reference, item, choice, family) {
     const { level, speed } = reference;
     const current = { optimizeThumbs: adaptiveFingering, sustainFamily: family, sustainVersion, layoutVersion, layoutFamily: family };
-    const options = [current, { ...current, layoutVersion: 1 }, { optimizeThumbs: adaptiveFingering, sustainFamily: family, sustainVersion },
+    const options = [...compatibleLayouts.map((version) => ({ ...current, layoutVersion: version })),
+      { optimizeThumbs: adaptiveFingering, sustainFamily: family, sustainVersion },
       { optimizeThumbs: adaptiveFingering, sustainFamily: family },
       ...[adaptiveFingering, true, "v16", false].map((optimizeThumbs) => ({ optimizeThumbs }))];
     return options.find((fingering) => {
@@ -3199,7 +3202,7 @@
       const practice = playing && (Boolean(passagePractice) || changeTrial || song === harpWarmup ||
         $("game-format").value === "frase" || editorTrial?.item === song);
       const repeat = previousCoverage !== null;
-      const guide = practice && !repeat && !passagePractice ? $("game-guide").value : "0";
+      const guide = !practice || repeat ? "0" : passagePractice ? (passagePractice.heard ? "0" : "1") : $("game-guide").value;
       const guideVolume = guide === "1" ? .75 : guide === "2" ? .44 : 0;
       const guided = guideVolume > 0;
       const beat = Math.min(1.25, Math.max(.22, ((part.beats?.[1] - part.beats?.[0]) || part.beatDuration) / speed));
@@ -3289,6 +3292,7 @@
         record: playing && !playingGroup && !practice && (!incomingChallenge || (catalogAccess(song).unlocked && canPlayEdition(song, performanceItem))) ?
           performanceRecordKey(level) : null,
       };
+      if (passagePractice && guided) passagePractice.heard = true;
       loading = false;
       preparingPassagePractice = null;
       write(status, mode === "gioca" ? "Preparati" : "Ascolto in corso");
@@ -3455,6 +3459,8 @@
       reset();
       if (run.mode === "gioca") {
         result = run.round;
+        result.sourceChart = run.chart;
+        result.sourceSpeed = run.speed;
         const stars = starsFor(result.accuracy ?? 0, result.coverage);
         const scored = result.coverage > 0;
         write("results-title", !scored ? "Nessun gesto riuscito" : run.changeTrial ? "Cambio completato" :
@@ -3715,21 +3721,16 @@
     practice.button.focus({ preventScroll: true });
   }
 
-  function passageChart(phrase, speed) {
-    const planned = makePlayChart(chart, $("game-mode").value, {
-      speed, optimizeThumbs: adaptiveFingering, sustainFamily: primaryFamily(), sustainVersion,
-    });
-    return practicePhrase(planned, phrase.start, phrase.end);
+  function passageChart(part, phrase) {
+    const origin = part.from ?? 0;
+    return practicePhrase(part, Math.max(0, phrase.start - origin), phrase.end - origin);
   }
 
   function retryPhrase(index, button) {
     const phrase = phrases[index];
     if (!result || !phrase || loading || concertRun || incomingChallenge) return;
-    const normalSpeed = Number($("game-speed").value);
-    const minimum = Number($("game-speed").options[0].value);
-    const speed = Math.max(minimum, (Math.round(normalSpeed * 100) - 5) / 100);
     const passagePractice = {
-      index, part: passageChart(phrase, speed), speed, cleanPasses: 0,
+      index, part: passageChart(result.sourceChart, phrase), speed: result.sourceSpeed, cleanPasses: 0,
       result, challenge: resultChallenge, button,
     };
     start("gioca", { passagePractice });
@@ -3809,6 +3810,7 @@
       paintedLayouts.set(element, layout);
       element.dataset.family = family;
       element.toggleAttribute("data-split", split);
+      element.toggleAttribute("data-compact-manual", Boolean(layout?.compact));
       if (layout && layout.id !== "ocarina") element.dataset.layout = layout.id;
       else delete element.dataset.layout;
       element.setAttribute("aria-label", split ? "Fisarmonica · bassi a sinistra, melodia a destra"
@@ -3821,7 +3823,8 @@
         OcarinaHeroPadArticulation.setCello(pad, Boolean(lane) && family === "violoncello");
         if (!lane) continue;
         const { key, kind, column } = lane;
-        const label = playing && !layout && family === "arpa" ? "Corda " + (id + 1) : lane.label;
+        const label = playing && layout?.compact ? (kind === "white" ? "Bianco " + (id + 1) : "Nero " + (id - 3)) :
+          playing && !layout && family === "arpa" ? "Corda " + (id + 1) : lane.label;
         pad.dataset.keyKind = kind;
         pad.style.setProperty("--key-column", column);
         pad.setAttribute("aria-label", label + ", scorciatoia " + key);
@@ -4999,13 +5002,13 @@
     if (layout.id === "ocarina" || layout.id === "fisarmonica") return splitBounds;
     if (boundsByLayout.has(layout)) return boundsByLayout.get(layout);
     const manual = layout.id === "clavicembalo" || layout.id === "pianoforte";
-    const columns = manual ? 7 : layout.lanes.length;
+    const columns = layout.columns ?? (manual ? 7 : layout.lanes.length);
     const width = (rackGeometry?.width ?? 0) / columns;
     const left = rackGeometry?.left ?? 0;
     const result = [];
     for (const { id, column, kind, label } of layout.lanes) {
       const black = kind === "black";
-      result[id] = { x: left + (column + .5) * width, width: manual && black ? width * .7 : width,
+      result[id] = { x: left + (column + .5) * width, width: manual && black ? width * (layout.compact ? .74 : .7) : width,
         kind, black, label };
     }
     boundsByLayout.set(layout, result);
@@ -5020,7 +5023,71 @@
     return thumbColors[lane < 3 ? 0 : 1];
   }
 
-  function drawRunway(run, time, imminent, guideNotes, boundsList, family) {
+  const recoveryByRun = new WeakMap();
+
+  function beatRecovery(run, time, preview) {
+    if (!run || preview || run.paused !== null || time < 0) {
+      if (run) recoveryByRun.delete(run);
+      return null;
+    }
+    const round = run.round;
+    const position = time - round.offset;
+    let recovery = recoveryByRun.get(run);
+    if (!recovery || time < recovery.time - .01 || time - recovery.time > 1.2) {
+      recoveryByRun.set(run, {
+        time, cursor: round.cursor, hits: round.hits, last: round.last, miss: -Infinity,
+        beats: (run.chart.beats ?? []).map((start) => ({ start: start / run.speed })),
+        pulses: [], until: -Infinity, cooldown: -Infinity,
+      });
+      return null;
+    }
+    recovery.time = time;
+    const reentered = recovery.hits !== round.hits || round.last !== recovery.last && round.last?.rating === "hold";
+    recovery.hits = round.hits;
+    recovery.last = round.last;
+    if (reentered) {
+      recovery.pulses = [];
+      recovery.until = -Infinity;
+      recovery.miss = -Infinity;
+      recovery.cursor = round.cursor;
+      return null;
+    }
+    if (position > recovery.until) recovery.pulses = [];
+    if (recovery.cursor === round.cursor) return recovery.pulses.length ? recovery : null;
+
+    const { beats } = recovery;
+    const next = firstAfter(beats, position + .015, "start");
+    const measure = run.chart.beatsPerMeasure || 4;
+    const priorBeat = Math.max(0, next - 1);
+    const earlierBeat = beats[priorBeat - measure];
+    const laterBeat = beats[priorBeat + measure];
+    const bar = earlierBeat ? beats[priorBeat].start - earlierBeat.start
+      : laterBeat ? laterBeat.start - beats[priorBeat].start : measure * run.beat;
+    while (recovery.cursor < round.cursor) {
+      const missed = round.deadlines[recovery.cursor++];
+      if (missed.result !== "miss") continue;
+      const at = missed.windowEnd;
+      if (!recovery.pulses.length && position >= recovery.cooldown && at - recovery.miss <= bar) {
+        recovery.pulses = beats.slice(next, next + 2);
+        recovery.until = (recovery.pulses.at(-1)?.start ?? position) + .18;
+        recovery.cooldown = recovery.until + Math.min(run.beat, .6);
+      }
+      recovery.miss = at;
+    }
+    return recovery.pulses.length ? recovery : null;
+  }
+
+  function drawRecoveryPulse(pen, width, height, position, recovery) {
+    if (!recovery) return;
+    const pulse = recovery.pulses.find(({ start }) => position >= start && position < start + .18);
+    if (!pulse) return;
+    pen.globalAlpha = .92 - (position - pulse.start) / .20;
+    pen.fillStyle = "#ffe2a6";
+    pen.fillRect(1, height - 3, width - 2, 3);
+    pen.globalAlpha = 1;
+  }
+
+  function drawRunway(run, time, imminent, guideNotes, boundsList, family, recoveryTarget) {
     const states = [];
     for (const [lane, pad] of gamePads.entries()) {
       const visible = Boolean(boundsList[lane]?.width) && !pad.hidden;
@@ -5035,6 +5102,7 @@
       pad.toggleAttribute("data-cued", cue);
       pad.toggleAttribute("data-guide", visible && guideNotes.some((note) => note.pads.includes(lane)));
       pad.toggleAttribute("data-gold-target", goldCue);
+      pad.toggleAttribute("data-recovery-target", visible && Boolean(recoveryTarget?.pads.includes(lane)));
       const group = next && groupedNotes(next);
       const description = group ? `${groupNames[group.kind]}. ${group.notes.map(({ pitch }) => OcarinaMidi.noteName(pitch)).join(", ")}. Un tocco.` : null;
       if (description !== pad.getAttribute("aria-description")) {
@@ -5083,9 +5151,11 @@
 
   function drawGame(time) {
     if (rackGeometry?.round !== document.body.dataset.round) resizeGame();
+    const run = session?.mode === "gioca" ? session : null;
+    const preview = run && isPreview(run, time);
+    const recovery = beatRecovery(run, time, preview);
     const { pen, width, height } = gameField;
     if (!width || !height || !rackGeometry?.width) return;
-    const run = session?.mode === "gioca" ? session : null;
     const part = run?.chart ?? playChart;
     const notes = run?.round.notes ?? part.targets;
     const initialFamily = run?.family ?? primaryFamily();
@@ -5097,13 +5167,15 @@
     };
     const noteFamily = (note) => note.family ?? initialFamily;
     const usesFamily = (note) => !part.layoutVersion || noteFamily(note) === activeFamily;
-    const preview = run && isPreview(run, time);
     const position = preview ? time - run.previewFrom : run ? time - run.round.offset : time;
     const expires = preview ? position : position - .28;
     const line = height;
     const look = playChart.mode.look / scrollRate;
     const visible = visibleGameNotes(notes, expires, position + look + .32);
     const guideNotes = preview ? visible.filter((note) => note.start <= position && usesFamily(note)) : [];
+    const upcoming = (note) => note.status === "waiting" && note.start >= position - .015;
+    const recoveryTarget = recovery ? visible.find((note) => upcoming(note) && note.start <= recovery.until && usesFamily(note)) : null;
+    const focus = run && !preview && visible.length > 5 ? visible.filter(upcoming).slice(0, 2) : [];
     const travel = (line - 8) / look;
     const visibleSlideGap = slideGap * (run ? 1 : Number($("game-speed").value));
     pen.clearRect(0, 0, width, height);
@@ -5121,7 +5193,8 @@
     }
     const arriving = imminent ? notes.slice(firstAfter(notes, imminent.start - .000001, "start"),
       firstAfter(notes, imminent.start + .000001, "start")).filter((note) => note.status === "waiting" && usesFamily(note)) : [];
-    drawRunway(run, time, arriving, guideNotes, geometry(activeFamily), activeFamily);
+    drawRunway(run, time, arriving, guideNotes, geometry(activeFamily), activeFamily, recoveryTarget);
+    drawRecoveryPulse(pen, width, height, position, recovery);
 
     const labels = [];
     const previousByThumb = [];
@@ -5132,23 +5205,28 @@
       if (to.start > position + look) break;
       const family = noteFamily(to);
       const thumb = Math.floor(to.pads[0] / 3);
-      const from = to.attackId !== undefined ? previousByAttack.get(to.slideFrom)
+      const rolled = previousByAttack.get(to.rollFrom);
+      const linked = to.attackId !== undefined ? previousByAttack.get(to.slideFrom)
         : family === "arpa" ? previousArpa : previousByThumb[thumb];
+      const from = rolled ?? linked;
       if (to.attackId !== undefined) previousByAttack.set(to.attackId, to);
       previousArpa = family === "arpa" ? to : undefined;
       for (const lane of to.pads) previousByThumb[Math.floor(lane / 3)] = to;
       if (to.status === "played" || to.status === "missed" || from?.status === "missed" ||
-          !linkedSlide(from, to, visibleSlideGap, family)) continue;
+          (!rolled && !linkedSlide(from, to, visibleSlideGap, family))) continue;
       const [left] = from.pads;
       const [right] = to.pads;
       const bounds = geometry(family);
       if (!bounds[left]?.width || !bounds[right]?.width) continue;
-      pen.strokeStyle = run?.gold?.has(from) && run.gold.has(to) ? "#ffcb688f" : runwayColor(family, left, bounds[left]) + "85";
-      pen.lineWidth = 3;
+      pen.strokeStyle = rolled ? "#f6ce8edb"
+        : run?.gold?.has(from) && run.gold.has(to) ? "#ffcb688f" : runwayColor(family, left, bounds[left]) + "85";
+      pen.lineWidth = rolled ? 1.8 : 3;
+      if (rolled) pen.setLineDash([2, 4]);
       pen.beginPath();
       pen.moveTo(bounds[left].x, Math.min(line - 3, line - (from.start - position) * travel - 5));
       pen.lineTo(bounds[right].x, line - (to.start - position) * travel - 5);
       pen.stroke();
+      if (rolled) pen.setLineDash([]);
     }
     pen.lineWidth = 1;
     for (const note of visible) {
@@ -5167,6 +5245,10 @@
       const center = head - brickHeight / 2;
       const pair = note.pads.length === 2;
       const gold = Boolean(run?.gold?.has(note));
+      const foreground = focus.includes(note);
+      const distance = note.start - position;
+      const contrast = focus.length && !foreground && !gold && !guide && note.status !== "held"
+        ? Math.max(.65, .89 - Math.max(0, distance) * .19) : 1;
       const group = groupedNotes(note)?.kind;
       const chip = Boolean(group) || pair || brickHeight < (gold ? 21 : 16);
       const labelX = note.pads.reduce((sum, lane) => sum + bounds[lane].x, 0) / note.pads.length;
@@ -5216,7 +5298,14 @@
           }
         }
         const face = noteFace(brickWidth, brickHeight, tint, gold, guide);
+        pen.globalAlpha = contrast;
         pen.drawImage(face, left - 2, top - 2, brickWidth + 4, brickHeight + 4);
+        pen.globalAlpha = 1;
+        if (note === recoveryTarget || (foreground && !gold && distance < .9)) {
+          pen.strokeStyle = note === recoveryTarget ? "#ffe3aae0" : "#fff0cfa0";
+          rounded(pen, left + .5, top + .5, brickWidth - 1, brickHeight - 1, Math.min(5, brickHeight / 3));
+          pen.stroke();
+        }
         const labelOnBrick = fits && !chip;
         if (gold) {
           const diamondY = labelOnBrick ? top + 5.5 : center;
@@ -5660,7 +5749,7 @@
     }
     if (choice === "faster") {
       practice.speed = fasterPracticeSpeed(practice.speed);
-      practice.part = passageChart(phrases[practice.index], practice.speed);
+      practice.heard = false;
     }
     practice.cleanPasses = 0;
     start("gioca", { passagePractice: practice });
