@@ -3,11 +3,11 @@
 const OcarinaHeroEnsembleHUD = (() => {
   const gestures = {
     ocarina: "Tocca e tieni le note lunghe",
-    arpa: "Pizzica o scorri sulle corde",
-    fisarmonica: "Bassi a sinistra",
-    tamburo: "Alterna pelle e bordo",
+    arpa: "Scorri sulle sette corde",
+    fisarmonica: "Bassi a sinistra, melodia a destra",
+    tamburo: "Alterna bordo e tocco",
     clavicembalo: "Arpeggi e accordi a due mani",
-    violoncello: "Tieni il suono dell’arco",
+    violoncello: "Tieni la corda, poi cambia arco al segnale",
     pianoforte: "Lascia risuonare gli accordi",
   };
   const edge = .00001;

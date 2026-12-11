@@ -468,12 +468,14 @@ const OcarinaHeroInstrument = (() => {
     const start = audioStart(when);
     const pitchRate = family === "tamburo" ? 1 : 2 ** ((pitch - zone.root + zone.tune / 100) / 12);
     const sustained = sustainedSamples.has(family);
+    const accordionBass = family === "fisarmonica" && pulse;
     const expression = sustained && live && !pulse ? context.createGain() : null;
     const requested = Number.isFinite(duration) ? Math.max(.006, duration) : Infinity;
     const naturalLength = (zone.sound.buffer.duration - zone.offset) / pitchRate;
     const loop = sustained && !pulse && (zone.loop || (requested > naturalLength ? zone.inferredLoop : null));
     const skip = Number.isFinite(sampleOffset) ? Math.max(0, sampleOffset) : 0;
     let offset = zone.offset + skip * pitchRate;
+    if (accordionBass && !skip) offset += Math.min(.024, zone.sound.buffer.duration * .035);
     if (legato && !skip) offset += Math.min(.009, zone.sound.buffer.duration * .04);
     if (loop && offset >= loop.loopEnd) offset = loop.loopStart +
       (offset - loop.loopStart) % (loop.loopEnd - loop.loopStart);
@@ -496,20 +498,28 @@ const OcarinaHeroInstrument = (() => {
     const points = [[0, 0], [attack, level]];
     if (Number.isFinite(length)) {
       const damped = keyboardDamping && length < available;
-      const fade = Math.min(sustained ? (outgoingLegato ? .009 : .022) : damped ? keyboardDamping : .004, length * .30);
-      points.push([length - fade, level], [length, 0]);
+      const releaseFade = accordionBass ? .012 : outgoingLegato ? .009 : .022;
+      const fade = Math.min(sustained ? releaseFade : damped ? keyboardDamping : .004, length * .30);
+      points.push([length - fade, level * (accordionBass ? .80 : 1)], [length, 0]);
     }
-    if (expression) source.connect(expression);
+    const color = expression && (family === "violoncello" || family === "fisarmonica") ? context.createBiquadFilter() : null;
+    if (color) {
+      color.type = "highshelf";
+      color.frequency.value = family === "violoncello" ? 1800 : 2400;
+      source.connect(color).connect(expression);
+    } else if (expression) {
+      source.connect(expression);
+    }
     const resonances = family === "arpa" ? harpVoices : family === "pianoforte" || family === "clavicembalo" ? keyVoices : null;
     if (resonances) makeResonanceRoom(resonances, family === "arpa" ? 8 : 12, start, .030);
     const lead = voice(source, destination, start, points, {
-      nodes: expression ? [expression] : [], writtenDuration: musical ? duration : undefined,
+      nodes: color ? [color, expression] : expression ? [expression] : [], writtenDuration: musical ? duration : undefined,
       bufferSlice: { offset },
     });
     if (resonances) resonances.add(lead);
     duckEnsemble(start, volume, duck);
     if (sustained && zone.release && Number.isFinite(length)) {
-      const tail = scheduleAcousticRelease(acoustic, start, start + length, destination, level, {
+      const tail = scheduleAcousticRelease(acoustic, start, start + length, destination, level * (accordionBass ? .55 : 1), {
         releaseGroup, nextOnset, phraseEnd, backing,
       });
       if (tail) lead.layers.push(tail);
@@ -533,7 +543,9 @@ const OcarinaHeroInstrument = (() => {
       release.expression = (amount) => {
         if (!Number.isFinite(amount)) return;
         const pressure = Math.min(1, Math.max(0, amount));
-        expression.gain.setTargetAtTime(.72 + pressure * .56, Math.max(context.currentTime, start), .025);
+        const now = Math.max(context.currentTime, start);
+        expression.gain.setTargetAtTime(.72 + pressure * .56, now, .025);
+        color?.gain.setTargetAtTime((pressure - .5) * (family === "violoncello" ? 8 : 5), now, .035);
       };
     }
     return release;

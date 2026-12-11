@@ -105,14 +105,52 @@
   opacity: 1;
 }
 .workshop-key[data-lit] kbd, .workshop-key:active:not(:disabled) kbd { color: #46341e; }
-.music-workshop[data-mode="loop"] .workshop-key:nth-child(-n+3) { border-color: #95bbba; }
-.music-workshop[data-mode="loop"] .workshop-key:nth-child(4) { margin-inline-start: 4px; }
+.music-workshop[data-mode="loop"] .workshop-keys[data-family="ocarina"] .workshop-key:nth-child(-n+3) { border-color: #95bbba; }
+.music-workshop[data-mode="loop"] .workshop-keys[data-family="ocarina"] .workshop-key:nth-child(4) { margin-inline-start: 4px; }
+.workshop-keys[data-family="arpa"] {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0;
+  touch-action: none;
+}
+.workshop-keys[data-family="arpa"] .workshop-key {
+  position: relative;
+  border-color: #ad9bc078;
+  border-radius: 6px 6px 10px 10px;
+  background: linear-gradient(168deg, #3d3a56, #262a3d 78%);
+  touch-action: none;
+}
+.workshop-keys[data-family="arpa"] .workshop-key::before {
+  position: absolute;
+  inset: 5px auto 5px calc(50% - 1px);
+  width: 2px;
+  content: "";
+  background: linear-gradient(#c0aad6, #695e8a);
+  border-radius: 2px;
+  pointer-events: none;
+}
+.workshop-keys[data-family="arpa"] .workshop-key > :is(strong, kbd) {
+  position: relative;
+  padding-inline: 3px;
+  border-radius: 4px;
+  background: #23263a;
+}
+.workshop-keys[data-family="arpa"] .workshop-key > strong { font-size: clamp(.72rem, 3.2vw, .93rem); }
+.workshop-keys[data-family="arpa"] .workshop-key:is([data-lit], :active:not(:disabled)) {
+  background: linear-gradient(168deg, #775f94, #4a3e65);
+  border-color: #f0dfab;
+  color: #fff3d4;
+}
+.workshop-keys[data-family="arpa"] .workshop-key:is([data-lit], :active:not(:disabled))::before {
+  background: #e8d1ff;
+  box-shadow: 0 0 8px #d9b9ffa0;
+}
+.workshop-keys[data-family="arpa"] .workshop-key:is([data-lit], :active:not(:disabled)) > kbd { color: #f6e2b9; }
 .workshop-actions { margin-top: 14px; }
 .workshop-actions .button { min-height: 44px; }
 
 @media (max-width: 370px) {
   .workshop-keys { grid-template-columns: repeat(3, minmax(44px, 1fr)); gap: 5px; }
-  .music-workshop[data-mode="loop"] .workshop-key:nth-child(4) { margin-inline-start: 0; }
+  .music-workshop[data-mode="loop"] .workshop-keys[data-family="ocarina"] .workshop-key:nth-child(4) { margin-inline-start: 0; }
   .workshop-key { min-height: 49px; }
 }
 @media (orientation: landscape) and (max-height: 440px) {

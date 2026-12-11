@@ -1,6 +1,6 @@
 "use strict";
 
-const release = "articolazioni-37";
+const release = "pulsantiere-38";
 importScripts("guest-scores.js?v=" + release, "concert-scores.js?v=" + release, "instrument-looks.js?v=" + release);
 const root = new URL("./", self.location.href);
 const cachePrefix = "ocarina-hero-offline-";
@@ -51,6 +51,7 @@ const assets = new Set([
   "pad-sprites.css?v=" + release,
   "extended-instruments.css?v=" + release,
   "group-stage.css?v=" + release,
+  "family-controls.css?v=" + release,
   "score-link.js?v=" + release,
   "score-qr.js?v=" + release,
   "game.js?v=" + release,
@@ -61,6 +62,7 @@ const assets = new Set([
   "repertoire.js?v=" + release,
   "guest-scores.js?v=" + release,
   "concert-scores.js?v=" + release,
+  "instrument-layouts.js?v=" + release,
   "music.js?v=" + release,
   "bardbound-originals.js?v=" + release,
   "bardbound-music-data.js?v=" + release,
@@ -68,6 +70,7 @@ const assets = new Set([
   "ensemble-scores.js?v=" + release,
   "ensemble-play.js?v=" + release,
   "harmonic-scores.js?v=" + release,
+  "family-performances.js?v=" + release,
   "accompaniment.js?v=" + release,
   "group-scores.js?v=" + release,
   "group-progress.js?v=" + release,
