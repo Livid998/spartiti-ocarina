@@ -23,7 +23,8 @@
 }
 
 .tone-motion { display: none; }
-:is(#pads, #free-pads, #shop-keyboard, .workshop-keys):is([data-family="arpa"], [data-family="violoncello"]) .tone-motion {
+:is(#pads, #free-pads, #shop-keyboard, .workshop-keys):is([data-family="arpa"], [data-family="violoncello"])
+  > :is(.pad, [data-shop-note], .workshop-key) > .tone-motion {
   position: absolute;
   z-index: 1;
   inset: 9px 0 7px;
@@ -31,6 +32,14 @@
   padding: 0;
   pointer-events: none;
   background: transparent;
+}
+:is(#pads, #free-pads, #shop-keyboard, .workshop-keys):is([data-family="arpa"], [data-family="violoncello"])
+  > :is(.pad, [data-shop-note], .workshop-key) > :is(.pad-pitch, span:not([class]), strong, kbd):not([hidden]) {
+  position: relative;
+  z-index: 2;
+  border-radius: 3px;
+  color: #fff3d4;
+  background: #101d24ec;
 }
 :is(#pads, #free-pads)[data-polish-atlas]:is([data-family="arpa"], [data-family="violoncello"]) > .pad > .pad-face {
   inset: 0;
