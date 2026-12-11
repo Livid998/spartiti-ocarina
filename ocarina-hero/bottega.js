@@ -41,6 +41,7 @@ const OcarinaHeroShop = (() => {
       const key = document.createElement("kbd");
       key.setAttribute("aria-hidden", "true");
       pad.append(label, key);
+      OcarinaHeroPadArticulation.mount(pad);
       return pad;
     });
     keyboard.replaceChildren(...pads);
@@ -91,8 +92,8 @@ const OcarinaHeroShop = (() => {
       button.setAttribute("aria-pressed", String(option === look));
       icon.src = option.iconSrc ?? "assets/kit/variants/" + option.id + ".webp";
       icon.alt = "";
-      icon.width = 54;
-      icon.height = 54;
+      icon.width = 88;
+      icon.height = 76;
       icon.draggable = false;
       title.textContent = option.title;
       caption.textContent = {
@@ -157,11 +158,13 @@ const OcarinaHeroShop = (() => {
       const directory = look.scene ? "assets/kit/variants/" : "assets/shop/objects/";
       const source = look.shopSrc ?? directory + look.id + ".webp";
       if (art.getAttribute("src") !== source) art.src = source;
+      element("shop-seal").hidden = mode !== "equipped";
       element("shop-price-icon").hidden = mode !== "offer";
       element("shop-action-label").textContent = purchasing && mode === "offer" ? "Acquisto in corso…" : {
         locked: "Da sbloccare", equipped: "In uso", owned: "Equipaggia", offer: "Acquista · " + coinText(state.price || 0),
       }[mode];
       action.dataset.status = mode;
+      action.hidden = mode === "equipped" || mode === "locked";
       action.disabled = purchasing || mode === "locked" || mode === "equipped" || (mode === "offer" && state.price > state.balance);
       const course = element("shop-course");
       course.hidden = mode !== "locked";
@@ -176,9 +179,11 @@ const OcarinaHeroShop = (() => {
       element("shop-owned-count").textContent = options.filter(([, entry]) => entry.owned && entry.unlocked).length + " su " + options.length + " in collezione";
       const focus = document.activeElement?.dataset.shopVariant;
       const scroll = list.scrollLeft;
+      const sampleScroll = sampleList.scrollLeft;
       sampleList.replaceChildren(...samples.map(([option, entry]) => choice(option, entry)));
       list.replaceChildren(...options.map(([option, entry]) => choice(option, entry)));
       list.scrollLeft = scroll;
+      sampleList.scrollLeft = sampleScroll;
       if (focus) screen.querySelector('[data-shop-variant="' + focus + '"]')?.focus({ preventScroll: true });
     }
 
@@ -214,6 +219,7 @@ const OcarinaHeroShop = (() => {
       const pad = pads[index];
       pad.classList.toggle(className, down);
       pad.classList.toggle("is-released", !down && !pad.matches(".is-playing, .is-previewed"));
+      if (down && family === "arpa") OcarinaHeroPadArticulation.pluck(pad);
       if (pad.dataset.keyKind === "treble") paintBellows();
     }
 
@@ -223,7 +229,10 @@ const OcarinaHeroShop = (() => {
       take.held = false;
       pressed.delete(id);
       take.release?.();
-      if (![...pressed.values()].some((value) => value.index === take.index)) paintKey(take.index, "is-playing", false);
+      if (![...pressed.values()].some((value) => value.index === take.index)) {
+        paintKey(take.index, "is-playing", false);
+        OcarinaHeroPadArticulation.clearBow(pads[take.index]);
+      }
     }
 
     function clearPlaying() {
@@ -235,7 +244,10 @@ const OcarinaHeroShop = (() => {
         voice.release();
       }
       trailingVoices.clear();
-      for (const pad of pads) pad.classList.remove("is-ringing", "is-released");
+      for (const pad of pads) {
+        pad.classList.remove("is-ringing", "is-released");
+        OcarinaHeroPadArticulation.clear(pad);
+      }
       delete keyboard.dataset.bellows;
     }
 
@@ -248,7 +260,10 @@ const OcarinaHeroShop = (() => {
       selections.set(family, look);
       message();
       refresh();
-      if (changingFamily) list.scrollLeft = 0;
+      if (changingFamily) {
+        list.scrollLeft = 0;
+        sampleList.scrollLeft = 0;
+      }
     }
 
     function setKeyboard(open) {
@@ -363,6 +378,10 @@ const OcarinaHeroShop = (() => {
           trailingVoices.add(voice);
         } else {
           take.release = options => release(options ?? { natural: true });
+          if (family === "violoncello") {
+            take.expression = amount => voiceReleases.forEach(voice => voice.expression?.(amount));
+            if (take.pressure !== undefined) take.expression(take.pressure);
+          }
         }
       } catch {
         if (begun !== version) return;
@@ -376,9 +395,11 @@ const OcarinaHeroShop = (() => {
       const state = describe(family, item);
       if (!active || purchasing || !state.unlocked || state.equipped) return;
       if (state.owned) {
+        const restoreFocus = document.activeElement === element("shop-action");
         if (!equip(family, item)) return;
         message(describe(family, item).equipped ? item.title + " in uso." : "Timbro ripristinato · " + item.title);
         refresh();
+        if (restoreFocus && element("shop-action").hidden) element("shop-item-title").focus({ preventScroll: true });
         return;
       }
       if (state.price > state.balance) return;
@@ -424,6 +445,10 @@ const OcarinaHeroShop = (() => {
         pad.setPointerCapture(event.pointerId);
         if (family === "arpa") plucks.set(event.pointerId, { lane: index, x: event.clientX });
         pressKey(event.pointerId, index);
+        const take = pressed.get(event.pointerId);
+        if (take && family === "violoncello") {
+          take.bow = { origin: event.clientX, last: event.clientX, width: Math.max(1, pad.offsetWidth) };
+        }
       });
       for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) {
         pad.addEventListener(name, (event) => {
@@ -438,6 +463,16 @@ const OcarinaHeroShop = (() => {
       });
     }
     keyboard.addEventListener("pointermove", (event) => {
+      const take = pressed.get(event.pointerId);
+      if (take?.bow) {
+        const { origin, last, width } = take.bow;
+        const distance = (event.clientX - origin) / width;
+        take.pressure = Math.max(.12, Math.min(1, .55 + distance));
+        take.expression?.(take.pressure);
+        OcarinaHeroPadArticulation.bow(pads[take.index], take.pressure, distance, event.clientX - last);
+        take.bow.last = event.clientX;
+        return;
+      }
       const touch = plucks.get(event.pointerId);
       if (!touch) return;
       const dx = event.clientX - touch.x;

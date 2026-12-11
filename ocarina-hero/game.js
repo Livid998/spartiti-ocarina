@@ -173,13 +173,6 @@
   const ringingPads = new Map();
   const padAtlases = new Map();
   const padFrameAnimations = new Map();
-  const harpPluckFrames = [
-    { offset: 0, transform: "skewX(5deg)" },
-    { offset: .23, transform: "skewX(-4deg)" },
-    { offset: .45, transform: "skewX(2.5deg)" },
-    { offset: .65, transform: "skewX(-1.5deg)" },
-    { offset: 1, transform: "none" },
-  ];
   const padReturnFrames = [
     { backgroundPosition: "0% 100%", transform: "translateY(-1px)" },
     { backgroundPosition: "0% 100%", transform: "translateY(0)" },
@@ -615,7 +608,7 @@
     note.textContent = state.unlocked ? "" : state.details;
     button.hidden = state.unlocked || !state.purchaseId;
     button.disabled = !state.ready;
-    button.textContent = state.ready ? "Acquista · " + state.price + " gettoni" : "Servono " + state.price + " gettoni";
+    write("feature-buy-label", state.ready ? "Acquista · " + state.price + " gettoni" : "Servono " + state.price + " gettoni");
   }
 
   function renderSongShop() {
@@ -913,8 +906,12 @@
       const title = document.createElement("span");
       title.textContent = !assisted && key !== currentKey ? label + " · Record precedente" : label;
       const stars = document.createElement("strong");
-      stars.textContent = starText(record.stars);
+      stars.className = "feature-rating";
+      stars.setAttribute("role", "img");
       stars.setAttribute("aria-label", record.stars + " stelle su 3");
+      for (let index = 0; index < 3; index++) {
+        stars.append(editionIcon("assets/kit/feedback/star.webp", index < record.stars ? "earned" : "unearned"));
+      }
       const detail = document.createElement("small");
       detail.textContent = scoreText(record.score) + " · " + Math.round(record.speed * 100) + "%";
       row.append(title, stars, detail);
@@ -954,6 +951,7 @@
       .reduce((best, entry) => betterRecord(entry, best) ? entry : best, null);
     const historic = oldEnsemble || (!ensembleChoice && legacy);
     $("legacy-record").hidden = !historic;
+    $("feature-achievements").hidden = !items.length && !historic;
     if (historic) write("legacy-record", (oldEnsemble ? "Ensemble precedente" : "Record precedente") + " · " +
       starText(historic.stars) + " · " + scoreText(historic.score) + " · " + tempoPercent(historic.speed));
   }
@@ -1951,19 +1949,16 @@
     if (!scores) return null;
     const container = document.createElement("span");
     container.className = "song-edition-icons";
-    for (const [index, score] of scores.entries()) {
-      const badge = document.createElement("span");
-      badge.className = "song-edition-icon";
-      const locked = !canPlayEdition(item, score);
-      const families = editionFamilies(score);
-      badge.title = editionName(item, score) + (locked ? " · Da sbloccare" : "");
-      badge.setAttribute("role", "img");
-      badge.setAttribute("aria-label", badge.title + (families.length > 1 ?
-        " · " + families.map((family) => timbres[family].label).join(" e ") : ""));
-      for (const family of families) badge.append(editionIcon(familyIcon(family)));
-      const marker = locked ? "edition-lock" : families.length > 1 ? "badge-ensemble" : index === 0 ? "badge-base" : "";
-      if (marker) badge.append(editionIcon("assets/kit/pictograms/" + marker + ".webp", "edition-marker"));
-      container.append(badge);
+    const [base] = scores;
+    const family = editionFamilies(base)[0];
+    const instrument = editionIcon(familyIcon(family));
+    instrument.alt = instrument.title = editionName(item, base);
+    container.append(instrument);
+    const ensemble = scores.find((score) => editionFamilies(score).length > 1);
+    if (ensemble) {
+      const marker = editionIcon("assets/kit/pictograms/badge-ensemble.webp", "edition-marker");
+      marker.alt = marker.title = canPlayEdition(item, ensemble) ? "Ensemble" : "Ensemble da sbloccare";
+      container.append(marker);
     }
     return container;
   }
@@ -1993,7 +1988,7 @@
     const cover = document.createElement("img");
     cover.src = coverPath(item) ?? "assets/kit/pictograms/notes.webp";
     cover.alt = "";
-    cover.width = cover.height = 56;
+    cover.width = cover.height = 88;
     cover.decoding = "async";
     cover.loading = "lazy";
     cover.draggable = false;
@@ -2003,14 +1998,12 @@
     const title = document.createElement("strong");
     title.textContent = songTitle(item);
     const author = document.createElement("small");
+    author.className = "song-author";
     author.textContent = item.author;
     const metadata = document.createElement("small");
     metadata.className = "song-meta";
     metadata.textContent = [gradeLabels[grade], formatTime(duration)].join(" · ");
     const access = catalogAccess(item, evaluation);
-    if (!access.unlocked) metadata.append(document.createTextNode(" · " + access.details));
-    const illustrations = editionIcons(item);
-    if (illustrations) metadata.append(illustrations);
     description.append(title, author, metadata);
     const score = editions.get(item.id)?.[0] ?? item;
     const key = recordKey(score, score === item ? choice : "0", level);
@@ -2021,12 +2014,19 @@
     if (record) {
       const score = document.createElement("span");
       score.className = "song-record";
-      score.textContent = starText(record.stars) + " · " + gameModes[level].label;
+      score.append(editionIcon("assets/kit/feedback/star.webp"),
+        record.stars + "/3 · " + gameModes[level].label);
       score.setAttribute("aria-label", record.stars + " stelle su 3, " + scoreText(record.score));
       description.append(score);
     }
-    const arrow = editionIcon("assets/kit/pictograms/chevron-right.webp", "song-chevron");
-    button.append(symbol, description, arrow);
+    const side = document.createElement("span");
+    side.className = "song-card-marks";
+    const illustrations = editionIcons(item);
+    if (illustrations) side.append(illustrations);
+    const status = editionIcon("assets/kit/pictograms/" + (access.unlocked ? "chevron-right" : "edition-lock") + ".webp", "song-chevron");
+    if (!access.unlocked) status.alt = status.title = access.details;
+    side.append(status);
+    button.append(symbol, description, side);
     button.addEventListener("click", () => openSong(item));
     row.append(button);
     return row;
@@ -2036,8 +2036,7 @@
     const section = $("library-spotlight");
     section.hidden = !show;
     const list = $("spotlight-songs");
-    if (!show) return;
-    list.replaceChildren();
+    if (!show || list.childElementCount) return;
     for (const id of spotlightIds) {
       const item = presets.find((entry) => entry.id === id);
       if (!item) continue;
@@ -2046,24 +2045,18 @@
       button.className = "spotlight-song";
       button.type = "button";
       const art = document.createElement("img");
-      art.src = coverPath(item);
+      art.src = coverPath(item) ?? "assets/kit/pictograms/notes.webp";
       art.alt = "";
       art.decoding = "async";
       art.draggable = false;
+      const copy = document.createElement("span");
+      copy.className = "spotlight-copy";
       const title = document.createElement("strong");
       title.textContent = songTitle(item);
       const tag = document.createElement("small");
-      tag.textContent = libraryCategories.find(([category]) => category === item.category)?.[1] ?? item.author;
-      button.append(art, title, tag);
-      const illustrations = editionIcons(item);
-      if (illustrations) button.append(illustrations);
-      if (id === spotlightIds[0]) {
-        const action = document.createElement("span");
-        action.className = "spotlight-action";
-        action.setAttribute("aria-hidden", "true");
-        action.textContent = "Apri brano";
-        button.append(action);
-      }
+      tag.textContent = "In evidenza";
+      copy.append(tag, title);
+      button.append(art, copy, editionIcon("assets/kit/pictograms/chevron-right.webp", "spotlight-arrow"));
       button.addEventListener("click", () => openSong(item));
       row.append(button);
       list.append(row);
@@ -2078,6 +2071,9 @@
     const readyOnly = Boolean(journey && $("library-ready-only").checked);
     const terms = searchText($("library-search").value).trim().split(/\s+/).filter(Boolean);
     $("library-available").hidden = !journey;
+    const filterCount = Number(Boolean(difficulty)) + Number(readyOnly);
+    $("library-filter-count").hidden = !filterCount;
+    write("library-filter-count", String(filterCount));
     renderSpotlight(!genre && !difficulty && !terms.length && !readyOnly);
     for (const chip of $("brani").querySelectorAll("[data-genre]")) {
       chip.setAttribute("aria-pressed", String(chip.dataset.genre === genre));
@@ -2252,6 +2248,7 @@
     const scores = editions.get(song.id);
     for (const control of document.querySelectorAll("[data-arrangement-control]")) {
       control.hidden = !scores || Boolean(ensemblePreview || concertRun || campaignRun || campaignSolo || incomingChallenge);
+      if (control.id === "feature-arrangement") $("feature-editions").hidden = control.hidden;
       if (control.hidden) continue;
       const focus = control.contains(document.activeElement) ? document.activeElement.dataset.editionSelect : null;
       control.replaceChildren(...scores.map(renderEdition));
@@ -2408,9 +2405,9 @@
     const slower = part.needsSlowerTempo && !incomingChallenge && !concertRun
       ? [...$("game-speed").options].findLast((option) => Number(option.value) < Number(speed)) : null;
     const hints = [];
-    if (playChart.targets.some((note) => note.hold)) hints.push("Tieni le note con la coda fino a quando il tasto si illumina.");
+    if (playChart.targets.some((note) => note.hold)) hints.push("Tieni le note con la coda fino al lampo.");
     if (playChart.targets.some((note) => note.letRing)) hints.push("La nota con un anello risuona dopo un tocco.");
-    if (playChart.targets.some((note) => note.compound)) hints.push("Tessera con simbolo viola · Un solo tocco.");
+    if (playChart.targets.some((note) => note.compound)) hints.push("Tessera con simbolo · Un solo tocco.");
     if (playChart.layouts?.violoncello) hints.push("Al segnale dell’archetto, sposta il dito di lato mantenendo la corda. Da tastiera, premi Spazio.");
     if (playChart.layouts?.arpa) hints.push("Scorri sulle sette corde per prendere le note a tempo.");
     if (slower) hints.push("Passaggio stretto. Prova il tempo al " + tempoPercent(Number(slower.value)) + ".");
@@ -2884,6 +2881,10 @@
       return;
     }
     workshop.close();
+    if (screen === "brani") {
+      $("library-add").open = false;
+      $("library-refine").open = false;
+    }
     if ($("challenge-dialog").open) $("challenge-dialog").close();
     if (screen === "editor") editor.leave();
     if (screen === "bottega") shop.leave();
@@ -3011,6 +3012,7 @@
     $("game-stop").title = stopLabel;
     $("game-paused").hidden = !playRun || playing;
     $("game-resume").disabled = loading;
+    if (playRun && !playing) write("game-paused-song", $("game-title").textContent);
     const pauseStatus = loading ? "Preparazione dell’audio…" : $("game-status").textContent;
     $("game-pause-detail").hidden = !pauseStatus || pauseStatus === "In pausa";
     write("game-pause-detail", pauseStatus);
@@ -3448,6 +3450,7 @@
         const scored = result.coverage > 0;
         write("results-title", !scored ? "Nessun gesto riuscito" : run.changeTrial ? "Cambio completato" :
           instrumentTrial ? "Prova completata" : run.practice ? "Frase completata" : "Brano completato");
+        write("results-song-title", $("game-title").textContent);
         const name = journey ? profile.snapshot().name : "";
         $("results-player").hidden = !name;
         write("results-player", name);
@@ -3793,7 +3796,8 @@
   }
 
   function layoutForGame(family, part = playChart) {
-    return part?.layoutVersion ? part.layouts[family] : null;
+    if (part?.layoutVersion) return part.layouts[family];
+    return family === "pianoforte" || family === "clavicembalo" ? baseFreeLayouts[family] : null;
   }
 
   function paintPadKeyboard(element, family, look, split = false, layout = null) {
@@ -3878,21 +3882,14 @@
     for (const element of keyboards) {
       delete element.dataset.bellows;
       delete element.dataset.bow;
+      for (const pad of element.children) OcarinaHeroPadArticulation.clear(pad);
     }
   }
 
   function ringPad(pad, duration) {
     clearTimeout(ringingPads.get(pad));
     pad.style.setProperty("--ring-seconds", duration + "s");
-    const keyboard = pad.parentElement;
-    const atlas = keyboard.hasAttribute("data-pad-atlas") && keyboard.dataset.family === "arpa";
-    if (atlas) {
-      animatePadFace(pad, harpPluckFrames, Math.min(280, duration * 440));
-    } else if (pad.classList.contains("is-ringing") && !reducedMotion.matches) {
-      pad.classList.remove("is-ringing");
-      // Start a fresh string animation if the previous pluck is still ringing.
-      void pad.offsetWidth;
-    }
+    OcarinaHeroPadArticulation.pluck(pad);
     pad.classList.add("is-ringing");
     ringingPads.set(pad, setTimeout(() => {
       pad.classList.remove("is-ringing");
@@ -4271,6 +4268,7 @@
       face.className = "pad-face";
       face.setAttribute("aria-hidden", "true");
       button.append(face);
+      OcarinaHeroPadArticulation.mount(button);
       if (mode === "gioca") {
         button.style.setProperty("--receiver-offset", receiverOffsets[lane % 3]);
         const receiver = document.createElement("span");
@@ -4361,6 +4359,7 @@
   }
 
   function touchLane(exact, x, y, row, pads, run, time) {
+    if (row.dataset.layout === "pianoforte" || row.dataset.layout === "clavicembalo") return exact;
     const area = row.getBoundingClientRect();
     if (x < area.left || x > area.right || y < area.top - tapSlop || y > area.bottom + tapSlop) return exact;
     if (exact >= 0) {
@@ -4466,7 +4465,7 @@
         const distance = horizontal ? clientX - touch.originX : touch.originY - clientY;
         const amount = Math.max(.12, Math.min(1, .55 + distance / ((horizontal ? bounds.width : bounds.height) * 1.4)));
         run.voices.get(hold)?.expression?.(amount);
-        gamePads[input.lane].style.setProperty("--bow-pressure", String(amount));
+        OcarinaHeroPadArticulation.bow(gamePads[input.lane], amount, distance / bounds.width, clientX - touch.x);
         if (canChangeBow(run, hold, time)) {
           touch.bowX ??= touch.x;
           if (Math.abs(clientX - touch.bowX) >= 13 && changeBow(run, hold, time)) navigator.vibrate?.(16);
@@ -4535,6 +4534,7 @@
     // Capture keeps delivering movement to the first button. Hit-test the actual finger.
     const button = document.elementFromPoint(clientX, clientY)?.closest(".pad");
     const lane = pads.indexOf(button);
+    const previousX = touch.x;
     touch.x = clientX;
     touch.y = clientY;
     if (touch.layout === "violoncello" && inputs.has(id)) {
@@ -4543,7 +4543,7 @@
       const amount = Math.max(.12, Math.min(1, .5 + (clientX - touch.originX) / width));
       input.expression = amount;
       input.release?.expression?.(amount);
-      pads[input.lane].style.setProperty("--bow-pressure", String(amount));
+      OcarinaHeroPadArticulation.bow(pads[input.lane], amount, (clientX - touch.originX) / width, clientX - previousX);
       element.dataset.bow = amount > .55 ? "opening" : amount < .45 ? "closing" : "held";
       return;
     }
@@ -4711,7 +4711,7 @@
     if (!input) return;
     inputs.delete(id);
     input.release?.({ natural: true });
-    (screen === "suona" ? freePads : gamePads)[input.lane]?.style.removeProperty("--bow-pressure");
+    OcarinaHeroPadArticulation.clearBow((screen === "suona" ? freePads : gamePads)[input.lane]);
     if (screen === "suona" && !inputs.size) delete $("free-pads").dataset.bow;
     if (screen === "suona" && audio.timbre === "fisarmonica" && ![...inputs.values()].some(({ lane }) => lane >= 3)) {
       delete $("free-pads").dataset.bellows;
@@ -4999,7 +4999,7 @@
     const result = [];
     for (const { id, column, kind, label } of layout.lanes) {
       const black = kind === "black";
-      result[id] = { x: left + (column + .5) * width, width: manual ? width * (black ? .36 : .73) : width,
+      result[id] = { x: left + (column + .5) * width, width: manual && black ? width * .7 : width,
         kind, black, label };
     }
     boundsByLayout.set(layout, result);
@@ -5488,6 +5488,17 @@
       : "Impossibile salvare questa parte.";
     renderGroupResult();
   });
+  const libraryMenus = [$("library-add"), $("library-refine")];
+  for (const menu of libraryMenus) {
+    menu.addEventListener("toggle", () => {
+      if (menu.open) for (const other of libraryMenus) if (other !== menu) other.open = false;
+    });
+    menu.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || !menu.open) return;
+      menu.open = false;
+      menu.querySelector("summary").focus();
+    });
+  }
   $("library-search").addEventListener("input", renderLibrary);
   $("library-clear-filters").addEventListener("click", () => {
     $("genre-filter").value = "";

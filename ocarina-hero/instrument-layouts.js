@@ -7,7 +7,6 @@ const OcarinaHeroLayouts = (() => {
   const blackPitches = [61, 63, 66, 68, 70];
   const blackColumns = [.5, 1.5, 3.5, 4.5, 5.5];
   const openStrings = [36, 43, 50, 57];
-  const defaultAccidentals = [7, 9, 10, 8, 11];
   const keyboardPad = [0, 7, 1, 8, 2, 3, 9, 4, 10, 5, 11, 6];
   const stringPad = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6];
   const sixKeys = ["A", "S", "D", "J", "K", "L"];
@@ -29,20 +28,9 @@ const OcarinaHeroLayouts = (() => {
       names[Math.floor(blackColumns[index])] + "♯", "black", pitch, blackColumns[index])),
   ];
 
-  function forFamily(family, { level, notes } = {}) {
+  function forFamily(family) {
     const simple = { ocarina: fingerHoles, arpa: lyra, tamburo: drum, violoncello: cello, fisarmonica: bellows };
-    let lanes = simple[family] ?? keyboard;
-    if (family === "clavicembalo" && level !== "esperto") {
-      const use = new Map(defaultAccidentals.map(id => [id, 0]));
-      for (const note of notes ?? []) {
-        const id = keyboardPad[pitchClass(note.pitch)];
-        if (use.has(id)) use.set(id, use.get(id) + 1);
-      }
-      const primary = new Set([...use.keys()].sort((a, b) => use.get(b) - use.get(a)).slice(0, 3));
-      lanes = keyboard.flatMap(item => item.kind === "white" || primary.has(item.id) || use.get(item.id)
-        ? [{ ...item, primary: item.kind === "white" || primary.has(item.id) }] : []);
-    }
-    return { id: family === "arpa" ? "lira" : family, family, lanes, capacity };
+    return { id: family === "arpa" ? "lira" : family, family, lanes: simple[family] ?? keyboard, capacity };
   }
 
   function drumPitch(note) {
@@ -208,12 +196,12 @@ const OcarinaHeroLayouts = (() => {
     return slower;
   }
 
-  function adapt(chart, defaultFamily = "ocarina", level = "normale") {
+  function adapt(chart, defaultFamily = "ocarina") {
     const familyOf = note => note.family ?? defaultFamily;
     const layouts = { ...chart.layouts };
     const input = chart.targets ?? chart.notes;
     const targets = [];
-    const byFamily = new Map();
+    const families = new Set();
     const speed = chart.playSpeed;
     const mode = chart.mode;
     const positions = layouts.violoncello?.positions ?? celloPositions(input.flatMap(note =>
@@ -268,8 +256,7 @@ const OcarinaHeroLayouts = (() => {
       if (family === "ocarina") needsSlowerTempo ||= chart.needsSlowerTempo;
       else needsSlowerTempo = contactHints(adapted, family, speed) || needsSlowerTempo;
       targets.push(...adapted);
-      if (!byFamily.has(family)) byFamily.set(family, []);
-      for (const target of adapted) byFamily.get(family).push(...(target.compound?.notes ?? [target]));
+      families.add(family);
     }
     const byId = new Map(targets.map(target => [target.attackId, target]));
     for (const target of targets) {
@@ -277,8 +264,8 @@ const OcarinaHeroLayouts = (() => {
       if (!previous || previous.hold || target.hold || familyOf(previous) !== familyOf(target) ||
           previous.layoutFrom !== target.layoutFrom) delete target.slideFrom;
     }
-    for (const [family, notes] of byFamily) layouts[family] ??= forFamily(family, { level, notes });
-    layouts[defaultFamily] ??= forFamily(defaultFamily, { level });
+    for (const family of families) layouts[family] ??= forFamily(family);
+    layouts[defaultFamily] ??= forFamily(defaultFamily);
     if (layouts.violoncello && !layouts.violoncello.positions) layouts.violoncello = { ...layouts.violoncello, positions };
     return { ...chart, targets, layouts, layoutVersion: 1, layoutFamily: defaultFamily, needsSlowerTempo };
   }

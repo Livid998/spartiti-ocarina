@@ -116,9 +116,9 @@ const BardboundJourney = (() => {
         control.dataset.complete = String(Boolean(best));
         control.style.setProperty("--scene-tone", tone);
         if (state === selected) control.setAttribute("aria-current", "step");
-        const label = best ? medals[best.medal] : unlocked ? state.qualified.length + " / 3" : "Da raggiungere";
-        control.append(image(crestPath(crest), "course-crest", 42),
-          node("strong", "", chapter.title), node("small", "", label));
+        const label = best ? medals[best.medal] : unlocked ? state.qualified.length + " brani qualificati su 3" : "Da raggiungere";
+        control.setAttribute("aria-label", chapter.title + " · " + label);
+        control.append(image(crestPath(crest), "course-crest", 50), node("strong", "", chapter.title));
         control.addEventListener("click", () => choose(chapter.id));
         return control;
       });

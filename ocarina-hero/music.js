@@ -273,7 +273,7 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire, instrumentLayouts) => {
       };
       const family = layoutVersion === 1 ? layoutFamily ?? sustainFamily ?? "ocarina" : undefined;
       const playable = makeAdaptivePlayChart(chart, mode, playSpeed, phrases, sustain, family);
-      return family ? adaptInstrumentLayout(playable, family, level) : playable;
+      return family ? adaptInstrumentLayout(playable, family) : playable;
     }
     const notes = chart.notes.map((note) => ({ ...note }));
     if (!chart.sections) spaceGraceNotes(notes, chart.beats ?? [], phrases, playSpeed);
@@ -307,8 +307,8 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire, instrumentLayouts) => {
       written >= pronounced.written - .000001 && played >= pronounced.played - .000001);
   }
 
-  function adaptInstrumentLayout(chart, family, level) {
-    const playable = instrumentLayouts.adapt(chart, family, level);
+  function adaptInstrumentLayout(chart, family) {
+    const playable = instrumentLayouts.adapt(chart, family);
     markAdaptiveArticulations(playable.targets, chart.playSpeed);
     addLaneSpacing(playable.targets);
     return playable;
@@ -1082,8 +1082,7 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire, instrumentLayouts) => {
     const playable = { ...chart, duration: until - from, notes, ...excerpt,
       beats, from: origin + from, until: origin + until, ...(sections ? { sections } : {}) };
     if (chart.layoutVersion !== 1) return playable;
-    const level = Object.keys(gameModes).find(id => gameModes[id] === chart.mode);
-    return adaptInstrumentLayout(playable, chart.layoutFamily, level);
+    return adaptInstrumentLayout(playable, chart.layoutFamily);
   }
 
   function starsFor(accuracy, coverage) {

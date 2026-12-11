@@ -73,6 +73,7 @@ const OcarinaHeroWorkshop = (() => {
       const key = document.createElement("kbd");
       key.setAttribute("aria-hidden", "true");
       button.append(label, key);
+      OcarinaHeroPadArticulation.mount(button);
       button.addEventListener("click", (event) => {
         if (!event.detail) strike(lane);
       });
@@ -127,7 +128,10 @@ const OcarinaHeroWorkshop = (() => {
     function light(lane) {
       for (let index = 0; index < buttons.length; index++) {
         const lit = index === lane;
-        if (buttons[index].hasAttribute("data-lit") !== lit) buttons[index].toggleAttribute("data-lit", lit);
+        if (buttons[index].hasAttribute("data-lit") !== lit) {
+          buttons[index].toggleAttribute("data-lit", lit);
+          if (lit && keyboard.dataset.family === "arpa") OcarinaHeroPadArticulation.pluck(buttons[index]);
+        }
       }
     }
 

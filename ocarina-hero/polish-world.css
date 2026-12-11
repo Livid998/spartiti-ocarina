@@ -64,6 +64,10 @@
 .world-course-panel { min-width: 0; }
 
 /* A workshop foreground above the asset shelves. */
+#bottega {
+  background: radial-gradient(ellipse at 42% 2%, #52382758, transparent 26rem),
+    var(--polish-stitched-cloth, linear-gradient(157deg, #253229, #111f24 29rem));
+}
 #bottega .bottega-balance {
   min-height: 38px;
   min-width: 0;
@@ -78,7 +82,7 @@
 #bottega .bottega-balance output { font-variant-numeric: tabular-nums; }
 #bottega .bottega-balance img { width: 25px; height: 25px; }
 
-#bottega .bottega-families, #instrument-gallery .gallery-families {
+#instrument-gallery .gallery-families {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.57rem), 1fr));
   gap: 6px;
@@ -87,7 +91,7 @@
   overflow: visible;
 }
 
-#bottega .bottega-families button, #instrument-gallery .gallery-families .button {
+#instrument-gallery .gallery-families .button {
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -108,50 +112,135 @@
   overflow-wrap: normal;
 }
 
-#bottega .bottega-families button[aria-pressed="true"], #instrument-gallery .gallery-families button[aria-pressed="true"] {
+#instrument-gallery .gallery-families button[aria-pressed="true"] {
   border-color: var(--world-brass);
   background: linear-gradient(152deg, #3c332a, #1d3030);
   box-shadow: inset 0 0 0 1px #e3c08423;
 }
 
-#bottega .bottega-families img, #instrument-gallery .gallery-families .button img { width: 35px; height: 30px; object-fit: contain; }
+#instrument-gallery .gallery-families .button img { width: 39px; height: 34px; object-fit: contain; }
+
+#bottega .bottega-families {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0 0 10px;
+  gap: 5px;
+  overflow: auto hidden;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  padding: 2px 2px 3px;
+  border-bottom: 1px solid var(--world-line);
+}
+#bottega .bottega-families button {
+  flex: 0 0 auto;
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  min-width: max(80px, 5rem);
+  min-height: 53px;
+  gap: 2px;
+  padding: 2px 5px 5px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 7px 7px 0 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--world-muted);
+  font: 720 .72rem/1.15 var(--ui-font);
+  scroll-snap-align: start;
+}
+#bottega .bottega-families button[aria-pressed="true"] {
+  border-bottom-color: #e6bd77;
+  background: radial-gradient(ellipse at 50% 34%, #b17a4238, transparent 85%);
+  color: var(--world-cream);
+}
+#bottega .bottega-families img { width: 46px; height: 36px; object-fit: contain; }
 #bottega .bottega-layout, #bottega .bottega-display { min-width: 0; }
-#bottega .bottega-layout { gap: 18px; }
-#bottega .bottega-display { gap: 8px; align-content: start; }
+#bottega .bottega-layout { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+#bottega .bottega-display { gap: 7px; align-content: start; }
 
 #bottega .bottega-showcase {
+  --showcase-color: #b57943;
   display: grid;
-  grid-template-columns: minmax(0, 1.13fr) minmax(0, 1fr);
-  gap: 5px;
-  min-height: 145px;
-  align-items: center;
-  padding: 8px 10px 8px 6px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  padding: 4px;
   overflow: hidden;
   isolation: isolate;
-  border: 1px solid #b192605c;
-  border-radius: 14px;
-  background: radial-gradient(ellipse at 32% 51%, #ab7a43a0, transparent 62%), linear-gradient(155deg, #322421, #142626 75%);
-  box-shadow: inset 0 0 0 3px #241c174f, 0 10px 21px #00000036;
+  border: 1px solid #b8945f;
+  border-radius: 15px;
+  background: linear-gradient(140deg, #7a552f, #302820 66%);
+  box-shadow: 0 8px 18px #0005;
 }
-
-#bottega .bottega-showcase::after {
-  z-index: -1;
-  background: linear-gradient(10deg, #0b171bdf, transparent 40%), linear-gradient(90deg, transparent, #142628d9 100%);
+#bottega .bottega-showcase::before {
+  z-index: 3;
+  inset: -1px;
+  border: 0;
+  border-image: var(--polish-stitched-frame, none) var(--polish-stitched-frame-slice, 39) / 9px stretch;
 }
-
-#shop-display[data-family="arpa"] .bottega-showcase { background-color: #30382a; }
-#shop-display[data-family="fisarmonica"] .bottega-showcase { background-color: #341f1c; }
-#shop-display[data-family="violoncello"] .bottega-showcase { background-color: #263345; }
-#bottega .bottega-art { position: relative; z-index: 1; width: 100%; height: clamp(130px, 42vw, 235px); object-fit: contain; filter: drop-shadow(0 10px 8px #0008); }
-#bottega .bottega-item-copy { z-index: 1; min-width: 0; }
-#bottega .bottega-item-copy h2 { margin: 1px 0 4px; color: var(--world-cream); font: 750 clamp(1.43rem, 5.8vw, 2.45rem)/.99 var(--display); overflow-wrap: anywhere; }
-#bottega .bottega-item-copy p { margin-block: 4px; color: var(--world-muted); font-size: .81rem; line-height: 1.23; overflow-wrap: anywhere; }
-#bottega .bottega-item-copy .shop-item-family { color: #ead09a; font-size: .68rem; font-weight: 760; letter-spacing: .075em; text-transform: uppercase; }
-#bottega .bottega-item-copy .shop-sample-label { margin-top: 6px; color: #f2d89e; font-size: .66rem; }
-#bottega .bottega-actions, #bottega .bottega-actions:has(#shop-course[hidden]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.8rem), 1fr)); gap: 5px; }
+#bottega .bottega-showcase::after { content: none; }
+#bottega .bottega-portrait {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  height: clamp(119px, 39vw, 226px);
+  padding: 1px 9px;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 10px 10px 0 0;
+  background: radial-gradient(ellipse at 50% 58%, color-mix(in srgb, var(--showcase-color) 45%, transparent), #1611174a 62%, #111717b2),
+    url("assets/kit/scene/bottega.webp") 50% 78% / cover, #3a2a27;
+}
+#shop-display[data-family="arpa"] .bottega-showcase { --showcase-color: #a4a776; }
+#shop-display[data-family="fisarmonica"] .bottega-showcase { --showcase-color: #be7251; }
+#shop-display[data-family="violoncello"] .bottega-showcase { --showcase-color: #7294a1; }
+#bottega .bottega-art { position: relative; inset: auto; z-index: 1; width: 100%; height: 100%; min-height: 0; object-fit: contain; filter: drop-shadow(0 8px 7px #130a07b8); }
+#bottega .bottega-seal {
+  position: absolute;
+  inset: 12px 12px auto auto;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 7px 3px 4px;
+  border: 1px solid #d5ab60;
+  border-radius: 100px;
+  background: #4a2d24;
+  color: #ffe3a2;
+  box-shadow: inset 0 0 0 2px #e1bb702c, 0 2px 5px #0e0809b8;
+  font: 720 .68rem/1.15 var(--ui-font);
+}
+#bottega .bottega-seal img { width: 16px; height: 16px; object-fit: contain; }
+#bottega .bottega-item-copy {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 6px;
+  align-items: baseline;
+  align-content: center;
+  padding: 5px 10px 7px;
+  border-top: 1px solid #b78c5d76;
+  border-radius: 0 0 10px 10px;
+  background: radial-gradient(ellipse at 12% 0, #3e3128, transparent 82%), #1a2a2a;
+}
+#bottega .bottega-item-copy h2 { grid-area: 1 / 1; margin: 1px 0 2px; color: var(--world-cream); font: 750 clamp(1.47rem, 6.05vw, 2.5rem)/1.01 var(--display); overflow-wrap: anywhere; }
+#bottega .bottega-item-copy p { grid-column: 1 / -1; margin: 2px 0; color: var(--world-muted); font-size: .81rem; line-height: 1.23; overflow-wrap: anywhere; }
+#bottega .bottega-item-copy .shop-item-family { grid-area: 1 / 2; justify-self: end; color: #ead09a; font-size: .65rem; font-weight: 760; letter-spacing: .065em; text-transform: uppercase; }
+#bottega .bottega-item-copy .shop-sample-label { color: #f2d89e; font-size: .67rem; }
+#bottega .bottega-actions, #bottega .bottega-actions:has(#shop-course[hidden]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.45rem), 1fr)); gap: 5px; }
 #bottega .bottega-actions .button { min-height: 46px; gap: 4px; font-size: .81rem; text-wrap: balance; }
 #bottega #shop-action, #bottega #shop-course { grid-column: 1 / -1; }
-#bottega #shop-action[data-status="equipped"] { color: var(--world-spring); opacity: 1; background: #203b33; border-color: #80a58277; box-shadow: none; }
+#bottega #shop-try { grid-column: auto; }
+#bottega #shop-audition {
+  color: #ffe7b0;
+  border-color: #b68b526e;
+  background: radial-gradient(ellipse at left top, #664628, #362b24 85%);
+}
+#bottega #shop-audition[aria-pressed="true"] { border-color: #e2bf7d; }
 #bottega .bottega-requirement { border: 0; border-left: 2px solid var(--world-brass); border-radius: 0; background: #f5cd7a0b; color: var(--world-cream); }
 #bottega .bottega-keys { min-width: 0; }
 #bottega .bottega-keys button { min-width: 0; padding-inline: 1px; overflow-wrap: anywhere; }
@@ -273,33 +362,39 @@
 #bottega .bottega-catalogue-title :is(p, a) { margin: 0; color: var(--world-muted); }
 #bottega .bottega-list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.7rem), 1fr));
-  grid-auto-flow: row;
-  grid-auto-columns: auto;
-  gap: 7px;
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(max(90px, 6.25rem), 29%);
+  gap: 4px;
   margin: 0 0 15px;
-  padding: 0;
-  overflow: visible;
+  padding: 3px 2px 5px;
+  overflow: auto hidden;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
 }
+#bottega .bottega-list > li { min-width: 0; scroll-snap-align: start; }
 #bottega .bottega-choice {
   display: grid;
   align-content: start;
   justify-items: center;
   min-width: 0;
   width: 100%;
-  min-height: 93px;
+  min-height: 103px;
   height: 100%;
   gap: 2px;
-  padding: 5px 3px;
-  border: 1px solid var(--world-line);
-  border-radius: 9px;
-  background: radial-gradient(ellipse at 50% 25%, #2a4244, #10252c 72%);
+  padding: 4px 3px 5px;
+  border: 1px solid transparent;
+  border-bottom-color: #987b514a;
+  border-radius: 6px;
+  background: radial-gradient(ellipse at 50% 27%, #253d3b80, transparent 75%);
+  box-shadow: none;
   color: var(--world-cream);
 }
-#bottega .bottega-choice[aria-pressed="true"] { background: radial-gradient(ellipse at 50% 18%, #5d4737, #21302e 77%); border-color: var(--world-brass); }
+#bottega .bottega-choice[aria-pressed="true"] { background: radial-gradient(ellipse at 50% 25%, #654734, #21302d60 85%); border-color: #b8945a86; }
 #bottega .bottega-choice[data-status="equipped"] small { color: var(--world-spring); }
-#bottega .bottega-choice > img { width: 55px; height: 43px; object-fit: contain; }
-#bottega .bottega-choice strong { font-size: .8rem; line-height: 1.14; text-wrap: balance; }
+#bottega .bottega-choice > img { width: min(94%, 84px); height: 66px; object-fit: contain; }
+#bottega .bottega-choice strong { overflow-wrap: anywhere; font-size: .8rem; line-height: 1.14; text-wrap: balance; }
 #bottega .bottega-choice small { display: flex; justify-content: center; flex-wrap: wrap; gap: 3px; align-items: center; color: var(--world-muted); font-size: .66rem; }
 #bottega .bottega-choice small img { width: 15px; height: 15px; }
 #bottega .shop-song-cover { align-self: start; object-fit: cover; border-radius: 7px; border: 1px solid var(--world-line); }
@@ -324,27 +419,73 @@
 #percorso .course-progress { display: grid; gap: 3px; padding: 0; margin: 0 0 7px; border: 0; background: transparent; }
 #percorso .course-progress p { margin: 0; color: var(--world-muted); }
 #percorso .course-progress progress { height: 5px; }
-#percorso .course-map { padding: 0 0 3px; margin: 0 0 5px; scroll-snap-type: x proximity; }
-#percorso .course-panorama { padding: 2px 3px 3px; gap: 6px; }
+#percorso .course-map {
+  padding: 0 0 1px;
+  margin: 0 0 5px;
+  border: 1px solid #9c80577d;
+  border-radius: 12px;
+  background: #172a2c;
+  scroll-snap-type: x proximity;
+}
+#percorso .course-panorama {
+  isolation: isolate;
+  min-width: max(100%, 578px);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0;
+  padding: 4px 4px 6px;
+  aspect-ratio: auto;
+  background: radial-gradient(ellipse at 34% 0, #56472e4f, transparent 70%),
+    var(--polish-stitched-cloth, linear-gradient(160deg, #293d39, #18292e));
+}
+#percorso .course-panorama::before {
+  position: absolute;
+  z-index: -1;
+  inset: 56px 7.143% auto;
+  height: 1px;
+  border-top: 1px dashed #dfb86c9e;
+  content: "";
+}
 #percorso .course-map-scene:has(.course-crest) {
   display: grid;
   justify-items: center;
   align-content: start;
-  gap: 2px;
-  grid-template-rows: 30px minmax(1.63em, auto) auto;
-  min-width: 73px;
-  width: 5.55rem;
-  min-height: 72px;
-  padding: 3px 2px 4px;
-  border-color: var(--world-line);
-  background: linear-gradient(160deg, color-mix(in srgb, var(--scene-tone, #37564a) 36%, #13272d), #13272d);
-  box-shadow: inset 0 1px #ebce9415;
+  gap: 11px;
+  grid-template-rows: 42px minmax(1.63em, auto);
+  min-width: 0;
+  width: 100%;
+  min-height: 78px;
+  padding: 3px 2px 2px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
   scroll-snap-align: start;
 }
-#percorso .course-map-scene .course-crest { width: 30px; height: 30px; }
-#percorso .course-map-scene strong { font-size: .75rem; line-height: 1.05; text-wrap: balance; }
+#percorso .course-map-scene:has(.course-crest)::before {
+  position: absolute;
+  top: 48px;
+  right: auto;
+  left: calc(50% - 4px);
+  width: 8px;
+  height: 8px;
+  border: 1px solid #c9a771;
+  border-radius: 1px;
+  background: #3a4039;
+  box-shadow: 0 0 2px #0e1413;
+  transform: rotate(45deg);
+  content: "";
+}
+#percorso .course-map-scene:is([aria-current="step"], [data-complete="true"])::before {
+  background: #efcb83;
+  box-shadow: 0 0 4px #ffdb9a79;
+}
+#percorso .course-map-scene .course-crest { width: 46px; height: 42px; }
+#percorso .course-map-scene strong { font-size: .77rem; line-height: 1.05; text-wrap: balance; }
 #percorso .course-map-scene small { color: var(--world-muted); font-size: .66rem; }
-#percorso .course-map-scene[aria-current="step"] { border-color: var(--world-brass); background: linear-gradient(145deg, #3b392e, #182f32); }
+#percorso .course-map-scene[aria-current="step"] {
+  background: radial-gradient(ellipse at 50% 20%, #ca9d5064, #a2814231 39%, transparent 76%);
+  color: #ffe2a8;
+}
 #percorso .course-map-scene[data-unlocked="false"] .course-crest { filter: saturate(.72); }
 #percorso .bardbound-journey { min-width: 0; gap: 8px; }
 #percorso .bardbound-zone-art { min-height: clamp(115px, 33vw, 217px); gap: 7px; padding: 10px; border-radius: 12px; border-color: var(--world-line); }
@@ -366,21 +507,88 @@
 .world-return { margin: 0 0 5px; }
 .world-return a { display: inline-flex; min-height: 44px; align-items: center; gap: 6px; color: var(--world-cream); }
 
-/* The profile is indexed, with distinct shelves for collections and records. */
-#profilo .diary-rank-card { border-radius: 13px; border-color: #b8985770; background: radial-gradient(ellipse at 11% 0, #56402d, #213030 64%, #182731); box-shadow: inset 0 0 0 3px #745b3732; }
+/* The profile starts with the musician’s card and their current instrument. */
+#profilo .diary-rank-card {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 13px 10px 6px;
+  border: 1px solid #ae8755;
+  border-radius: 13px;
+  background: radial-gradient(ellipse at 15% 3%, #77523679, #1624283d 57%),
+    var(--polish-stitched-cloth, linear-gradient(144deg, #392f26, #1d312f 62%, #1a2a2e));
+  box-shadow: inset 0 0 0 3px #745b3732, 0 6px 15px #10121366;
+}
+#profilo .diary-rank-card::after {
+  position: absolute;
+  inset: 0;
+  border-image: var(--polish-stitched-frame, none) var(--polish-stitched-frame-slice, 39) / 9px stretch;
+  content: "";
+  pointer-events: none;
+}
 #profilo .diary-rank { min-width: 0; }
 #profilo input, #profilo select { min-width: 0; width: 100%; border-color: var(--world-line); background: #11252c; }
+#profilo #profile-name { min-height: 42px; background: #141d1ed1; border-radius: 6px; }
+#profilo .diary-name { max-width: 100%; }
+#profilo #profile-name-status:empty { display: none; }
 #profilo .diary-rank h2 { text-wrap: balance; }
-#profilo .profile-loadout { min-width: 0; }
-#profilo .profile-loadout > * { min-width: 0; border-color: var(--world-line); border-radius: 10px; background: #142a32; }
-#profilo .profile-instrument-picker { min-width: 0; grid-template-columns: minmax(30px, 48px) minmax(0, 1fr) auto; gap: 7px; }
-#profilo .profile-instrument-picker img { width: 100%; height: 47px; }
+#profilo .diary-rank::before { width: clamp(40px, 10.25vw, 55px); filter: drop-shadow(0 3px 6px #0005); }
+#profilo .profile-instrument-picker {
+  min-width: 0;
+  grid-template-columns: clamp(54px, 15vw, 74px) minmax(0, 1fr) auto;
+  gap: 6px;
+  padding: 5px 2px;
+  border: 0;
+  border-top: 1px solid #bf966169;
+  border-radius: 0;
+  background: transparent;
+}
+#profilo .profile-instrument-picker > img { width: 100%; height: 60px; filter: drop-shadow(0 4px 3px #0006); }
 #profilo .profile-instrument-copy { min-width: 0; overflow-wrap: anywhere; }
-#profilo .profile-change { white-space: normal; }
+#profilo .profile-change {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 4px 3px;
+  border: 0;
+  color: #f0c981;
+  white-space: normal;
+}
+#profilo .profile-change img { width: 14px; height: 14px; object-fit: contain; }
+#profilo .profile-next {
+  position: relative;
+  min-width: 0;
+  grid-template-columns: 39px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 9px 0;
+  padding: 4px 5px 4px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--world-line);
+  border-radius: 0;
+  background: transparent;
+}
+#profilo .profile-next-crest { width: 39px; height: 39px; object-fit: contain; }
+#profilo .profile-next a { display: grid; width: 44px; min-height: 44px; place-content: center; border-radius: 8px; }
+#profilo .profile-next a:hover { background: #d3a9662a; }
+#profilo .profile-next a::after { position: absolute; inset: 0; content: ""; }
 #profilo .diary-stats, #profilo .profile-index { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.2rem), 1fr)); gap: 5px; }
-#profilo .diary-stats > div { min-width: 0; border: 0; border-left: 2px solid var(--world-line); background: linear-gradient(120deg, #173139, #11252d); border-radius: 0 8px 8px 0; }
+#profilo .diary-stats { gap: 1px; border-top: 1px solid var(--world-line); border-bottom: 1px solid var(--world-line); }
+#profilo .diary-stats > div { min-width: 0; padding: 6px 8px; border: 0; border-inline-start: 1px solid var(--world-line); background: #17313951; border-radius: 0; }
+#profilo .diary-stats dt { display: flex; align-items: center; gap: 5px; }
+#profilo .diary-stats dt img { width: 19px; height: 19px; flex: 0 0 auto; object-fit: contain; }
 #profilo .diary-stats :is(dt,dd) { overflow-wrap: anywhere; }
-#profilo .profile-index > button { border-color: var(--world-line); background: #142a32; color: var(--world-cream); }
+#profilo .profile-index > button {
+  justify-content: start;
+  padding: 5px 4px;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--world-line);
+  color: var(--world-cream);
+}
+#profilo .profile-index > button img { width: 27px; height: 27px; object-fit: contain; }
+#profilo .profile-index > button:hover { background: #e4b5711a; }
 #profilo .profile-save-jump { align-items: center; gap: 6px; min-height: 44px; }
 #profilo .profile-section { min-width: 0; padding: 10px 0 0; border: 0; border-top: 1px solid var(--world-line); border-radius: 0; background: transparent; }
 #profilo .profile-section-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 8px; }
@@ -400,23 +608,8 @@
 .world-empty { display: block; grid-column: 1 / -1; color: var(--world-muted); }
 #world-action-dialog { min-width: 0; background: linear-gradient(150deg, #20343a, #102028); border-color: var(--world-brass); }
 
-@media (max-width: 690px) {
-  #bottega .bottega-families {
-    display: flex;
-    max-width: 100%;
-    min-width: 0;
-    overflow: auto hidden;
-    overscroll-behavior-inline: contain;
-    scroll-snap-type: x proximity;
-    scrollbar-width: thin;
-    padding-block: 1px 5px;
-  }
-  #bottega .bottega-families button { min-width: max(86px, 5.5rem); flex: 0 0 auto; width: auto; scroll-snap-align: start; padding-inline: 6px; }
-}
-
 @media (max-width: 410px) {
   #instrument-gallery .gallery-families { grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.56rem), 1fr)); }
-  #bottega .bottega-layout { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -424,15 +617,17 @@
 }
 
 @media (max-width: 365px) {
+  #bottega .bottega-heading { margin-bottom: 6px; }
+  #bottega .shop-segments { margin-bottom: 7px; }
+  #bottega .bottega-families { margin-bottom: 8px; }
+  #bottega .bottega-portrait { height: 116px; }
   #percorso .course-progress p { font-size: .74rem; }
   #percorso .course-segments { margin-bottom: 6px; }
   #percorso .world-course-panel { gap: 4px; }
   #percorso .bardbound-zone-art { min-height: 91px; }
-  #percorso .course-map-scene:has(.course-crest) { min-height: 64px; }
   #percorso .bardbound-journey { gap: 5px; }
   #percorso .bardbound-dialogue { padding-block: 4px; }
-  #profilo .profile-instrument-picker { grid-template-columns: 40px minmax(0, 1fr); }
-  #profilo .profile-change { grid-column: 2; justify-self: start; }
+  #profilo .profile-instrument-picker { grid-template-columns: 50px minmax(0, 1fr) auto; }
   #instrument-gallery .gallery-looks li.gallery-row { grid-template-columns: minmax(0, 1fr); }
   #instrument-gallery .gallery-looks .gallery-preview { justify-self: end; }
 }

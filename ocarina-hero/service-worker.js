@@ -1,6 +1,6 @@
 "use strict";
 
-const release = "arazzo-rifinito-39";
+const release = "arazzo-strumenti-40";
 importScripts("guest-scores.js?v=" + release, "concert-scores.js?v=" + release, "instrument-looks.js?v=" + release,
   "cover-art.js?v=" + release);
 const root = new URL("./", self.location.href);
@@ -54,6 +54,7 @@ const assets = new Set([
   "extended-instruments.css?v=" + release,
   "group-stage.css?v=" + release,
   "family-controls.css?v=" + release,
+  "instrument-decks.css?v=" + release,
   ...["core", "library", "world", "game", "pads"].map((section) => "polish-" + section + ".css?v=" + release),
   "cover-art.js?v=" + release,
   "score-link.js?v=" + release,
@@ -67,6 +68,7 @@ const assets = new Set([
   "guest-scores.js?v=" + release,
   "concert-scores.js?v=" + release,
   "instrument-layouts.js?v=" + release,
+  "pad-articulation.js?v=" + release,
   "music.js?v=" + release,
   "bardbound-originals.js?v=" + release,
   "bardbound-music-data.js?v=" + release,
@@ -106,6 +108,8 @@ const assets = new Set([
   "assets/kit/brand/launcher-180.png",
   "assets/kit/brand/launcher-192.png",
   "assets/polish/brand/mark.webp",
+  ...["tessuto", "cornice", "piano-avorio", "piano-ebano", "cembalo-avorio", "cembalo-ebano"]
+    .map((name) => "assets/polish/trame/" + name + ".webp"),
   ...["brani", "percorso", "suona", "bottega", "profilo"].map((section) => "assets/polish/navigation/" + section + ".webp"),
   ...OcarinaHeroCoverArt.paths,
   ...["bosco", "lago", "deserto", "borgo", "torre", "passo", "castello"]
