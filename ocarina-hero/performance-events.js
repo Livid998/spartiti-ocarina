@@ -277,6 +277,7 @@ const OcarinaHeroPerformanceEvents = (() => {
     const families = { ocarina: 1, arpa: 2, fisarmonica: 3, tamburo: 4, clavicembalo: 5, pianoforte: 6, violoncello: 7 };
     if (chart.adaptive) add(0x67657331);
     if (chart.sustain) add(0x736f7331);
+    if (chart.sustain?.version === 2) add(2);
     add(Math.round(chart.duration * 1e6));
     add(notes.length);
     for (const timing of ["hit", "perfect", "pair", "release", "releaseRatio", "goodPoints"]) {
@@ -295,6 +296,7 @@ const OcarinaHeroPerformanceEvents = (() => {
         add(note.slideFrom ?? -1);
         add(note.pulse ? 1 : 0);
       }
+      if (chart.sustain?.version === 2) add(note.letRing ? 1 : 0);
       if (note.compound) {
         add(0x636f6d70);
         add(({ chord: 1, triplet: 2, ornament: 3 })[note.compound.kind] ?? 0);
