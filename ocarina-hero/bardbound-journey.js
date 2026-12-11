@@ -2,12 +2,12 @@
 
 const BardboundJourney = (() => {
   const locations = [
-    ["bosco", "#315548"], ["lago", "#2b5568"], ["tamburo", "#845435"],
-    ["festa", "#884633"], ["salotto", "#674153"], ["notturno", "#3d4266"],
-    ["orchestra", "#766044"],
+    ["bosco", "#315548"], ["lago", "#2b5568"], ["deserto", "#845435"],
+    ["borgo", "#884633"], ["torre", "#674153"], ["passo", "#3d4266"],
+    ["castello", "#766044"],
   ];
   const medals = ["Completata", "Bronzo", "Argento", "Oro"];
-  const crestPath = (crest) => "assets/kit/" + (crest === "tamburo" ? "instruments/" : "locations/") + crest + ".webp";
+  const crestPath = (crest) => "assets/kit/locations/" + crest + ".webp";
 
   function node(tag, className, value) {
     const element = document.createElement(tag);

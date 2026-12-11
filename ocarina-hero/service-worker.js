@@ -1,7 +1,8 @@
 "use strict";
 
-const release = "articolazioni-37";
-importScripts("guest-scores.js?v=" + release, "concert-scores.js?v=" + release, "instrument-looks.js?v=" + release);
+const release = "arazzo-rifinito-39";
+importScripts("guest-scores.js?v=" + release, "concert-scores.js?v=" + release, "instrument-looks.js?v=" + release,
+  "cover-art.js?v=" + release);
 const root = new URL("./", self.location.href);
 const cachePrefix = "ocarina-hero-offline-";
 const cacheName = cachePrefix + release;
@@ -19,14 +20,15 @@ const covers = [
 ];
 const kitImages = {
   covers: [...covers, "corde-del-vento", ...OcarinaHeroConcert.songs.map(({ id }) => id)],
-  feedback: ["bene", "combo", "early", "gettone", "gold", "late", "lock", "medal", "milestone", "miss", "perfect", "star"],
+  feedback: ["bene", "combo", "early", "gettone", "gold", "hold", "late", "lock", "medal", "milestone", "miss", "pair", "perfect", "star", "star-empty"],
   instruments: Object.keys(OcarinaHeroLooks),
   keys: ["left", "right"].flatMap((side) => ["gold", "idle", "press"].map((state) => side + "-" + state)),
-  locations: ["bosco", "concerto", "festa", "lago", "mondo", "notturno", "orchestra", "salotto"],
+  locations: ["bosco", "lago", "deserto", "borgo", "torre", "passo", "castello", "concerto", "festa", "mondo", "notturno", "orchestra", "salotto"],
   pictograms: [
     "back", "badge-base", "badge-ensemble", "battery", "book", "check", "chevron-left", "chevron-right", "close", "diamond", "diario", "edition-lock", "external",
-    "game", "gear", "headphones", "import", "info", "landscape", "lock", "map", "minus", "notes", "pause", "play",
-    "plus", "portrait", "qr", "redo", "restart", "search", "share", "shop", "star", "trophy", "undo", "wifi",
+    "bow-cue", "camera", "copy", "delete", "download", "duplicate", "filter", "game", "gear", "headphones", "image",
+    "import", "info", "landscape", "lock", "map", "minus", "notes", "pause", "play",
+    "plus", "portrait", "qr", "redo", "restart", "save", "search", "share", "shop", "star", "stop", "trophy", "undo", "warning", "wifi",
   ],
   scene: ["bottega"],
   studies: ["arpa-corte", "arpa-salice", "fisarmonica-cantastorie", "fisarmonica-festa", "fisarmonica-notturna", "tamburo-cornice"],
@@ -51,6 +53,9 @@ const assets = new Set([
   "pad-sprites.css?v=" + release,
   "extended-instruments.css?v=" + release,
   "group-stage.css?v=" + release,
+  "family-controls.css?v=" + release,
+  ...["core", "library", "world", "game", "pads"].map((section) => "polish-" + section + ".css?v=" + release),
+  "cover-art.js?v=" + release,
   "score-link.js?v=" + release,
   "score-qr.js?v=" + release,
   "game.js?v=" + release,
@@ -61,6 +66,7 @@ const assets = new Set([
   "repertoire.js?v=" + release,
   "guest-scores.js?v=" + release,
   "concert-scores.js?v=" + release,
+  "instrument-layouts.js?v=" + release,
   "music.js?v=" + release,
   "bardbound-originals.js?v=" + release,
   "bardbound-music-data.js?v=" + release,
@@ -68,6 +74,7 @@ const assets = new Set([
   "ensemble-scores.js?v=" + release,
   "ensemble-play.js?v=" + release,
   "harmonic-scores.js?v=" + release,
+  "family-performances.js?v=" + release,
   "accompaniment.js?v=" + release,
   "group-scores.js?v=" + release,
   "group-progress.js?v=" + release,
@@ -98,15 +105,17 @@ const assets = new Set([
   "assets/kit/brand/launcher.png",
   "assets/kit/brand/launcher-180.png",
   "assets/kit/brand/launcher-192.png",
+  "assets/polish/brand/mark.webp",
+  ...["brani", "percorso", "suona", "bottega", "profilo"].map((section) => "assets/polish/navigation/" + section + ".webp"),
+  ...OcarinaHeroCoverArt.paths,
   ...["bosco", "lago", "deserto", "borgo", "torre", "passo", "castello"]
     .map((id) => "assets/kit/scene/bardbound-" + id + ".jpg"),
   ...Object.entries(kitImages).flatMap(([folder, names]) => names.map((name) => "assets/kit/" + folder + "/" + name + ".webp")),
-  ...Object.values(OcarinaHeroLooks).flatMap((options) => options.filter((look) => !look.shopSrc)
-    .map(({ id }) => "assets/pad-sprites/" + id + ".webp")),
   ...images.map((name) => "assets/icons/" + name + ".png"),
   ...covers.map((name) => "assets/covers/" + name + ".jpg"),
   ...OcarinaHeroConcert.songs.map(({ id }) => "assets/covers/" + id + ".webp"),
-  ...Object.values(OcarinaHeroLooks).flatMap((options) => options.map(({ src }) => src)),
+  ...Object.values(OcarinaHeroLooks).flatMap((options) => options.flatMap(({ src, shopSrc, iconSrc, padSrc }) =>
+    [src, shopSrc, iconSrc, padSrc].filter(Boolean))),
   ...Object.keys(OcarinaHeroLooks).filter((family) => !OcarinaHeroLooks[family][0].shopSrc)
     .map((family) => "assets/shop/families/" + family + ".webp"),
   ...Object.values(OcarinaHeroLooks).flatMap((options) => options.filter((look) => !look.shopSrc).flatMap(({ id }) =>

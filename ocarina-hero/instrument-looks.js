@@ -73,13 +73,12 @@ const OcarinaHeroLooks = {
 
 const illustratedLyres = new Set(["noce", "arpa-luna", "arpa-miele", "arpa-salice", "arpa-corte"]);
 const originalOcarinaPads = new Set(["rame", "crepuscolo", "salvia", "primavera", "ambra", "granata", "foglia", "meridiana", "brina"]);
-const instrumentFinishes = {
-  "ocarina-freepats": "terracotta", "ocarina-vcsl-small": "laguna", "ocarina-vcsl-typical": "cobalto",
-  "arpa-luna": "argento", "arpa-miele": "miele", "arpa-salice": "salice", "arpa-corte": "corte",
-  "arpa-etherealwinds": "acqua", "fisarmonica-cantastorie": "bordeaux", "fisarmonica-festa": "corallo",
-  "fisarmonica-notturna": "cobalto", "fisarmonica-hohner": "salice", "fisarmonica-ircam": "argento",
-  "tamburo-vcsl": "salice", "clavicembalo-vcsl": "miele", "violoncello-karoryfer": "terracotta", "pianoforte-vcsl": "argento",
-};
+const illustratedKeyboards = new Set([
+  "ocarina-freepats", "ocarina-vcsl-small", "ocarina-vcsl-typical",
+  "arpa-luna", "arpa-miele", "arpa-salice", "arpa-corte", "arpa-etherealwinds",
+  "fisarmonica-cantastorie", "fisarmonica-festa", "fisarmonica-notturna", "fisarmonica-hohner", "fisarmonica-ircam",
+  "tamburo-vcsl", "clavicembalo-vcsl", "violoncello-karoryfer", "pianoforte-vcsl",
+]);
 
 for (const [family, options] of Object.entries(OcarinaHeroLooks)) {
   for (const look of options) {
@@ -89,8 +88,9 @@ for (const [family, options] of Object.entries(OcarinaHeroLooks)) {
       look.shopSrc = look.src;
       look.iconSrc = art + "-icon.webp";
     }
-    look.padSrc = originalOcarinaPads.has(look.id) ? "assets/pad-sprites/" + look.id + ".webp" : "assets/polish/pads/" + family + ".webp";
-    look.finish = instrumentFinishes[look.id] ?? "";
+    look.padSrc = originalOcarinaPads.has(look.id)
+      ? "assets/pad-sprites/" + look.id + ".webp"
+      : "assets/polish/pads/" + (illustratedKeyboards.has(look.id) ? look.id : family) + ".webp";
   }
 }
 

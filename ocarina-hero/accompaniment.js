@@ -453,8 +453,12 @@ const OcarinaHeroAccompaniment = (({ tempoTimeline }, ensembleScores, concertSco
     const render = (rows, options) => makeEnsemble(rows, { from, until, speed, secondsAt,
       mix: scoreMix(track, secondsAt, speed), trim: backingTrims[trackKey] ?? 1, ...options });
     const writtenEdition = repertoire?.backingFor(songId);
-    const renderWritten = (rows, separateLead = true) => render(writtenEdition ? [...rows, ...writtenEdition] : rows,
-      { dynamic: true, separateLead });
+    const renderWritten = (rows, separateLead = true) => {
+      if (writtenEdition) rows = [...rows, ...writtenEdition];
+      const performed = typeof module === "object" ? require("./family-performances.js") :
+        typeof OcarinaHeroFamilyPerformances === "undefined" ? null : OcarinaHeroFamilyPerformances;
+      return render(performed?.backingRows(rows, track) ?? rows, { dynamic: true, separateLead });
+    };
     if (sourceId === songId && writtenEdition) return renderWritten([]);
     const performance = performances.backingFor(sourceId, concertScores.backing, harmonicScores, ticksPerBeat);
     if (Array.isArray(performance)) return renderWritten(performance);

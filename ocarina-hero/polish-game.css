@@ -147,7 +147,7 @@ body[data-round="paused"] #gioca .game-floor > #pads { grid-area: 1 / 1; }
 body[data-round="paused"] #gioca .game-floor > .game-caption { grid-area: 2 / 1; }
 body[data-round="paused"] #gioca .game-floor > .game-embroidery { grid-area: 1 / 1; }
 
-@media (pointer: coarse) and (max-width: 700px) {
+@media (any-pointer: coarse) {
   body[data-round="paused"] #gioca:not([data-game-orientation]) {
     --play-edge: clamp(12px, calc((100vw - 336px) / 2), 24px);
     padding-left: max(var(--play-edge), env(safe-area-inset-left));
@@ -185,12 +185,21 @@ body[data-round="paused"] #gioca .game-floor > .game-embroidery { grid-area: 1 /
   border-color: transparent;
   background: linear-gradient(90deg, transparent, #142b30a8 42%, #142b30a8 64%, transparent);
   box-shadow: none;
+  grid-template-columns: minmax(0, .76fr) minmax(0, 1.35fr) minmax(98px, 1.18fr);
 }
 
 #gioca .game-conductor :is(.combo-display, .judgment, #gold-hud) { border-radius: 7px; backdrop-filter: none; }
 #gioca .game-conductor .combo-display { background: #292a21; }
 #gioca .game-conductor .judgment { background: var(--judgment-ground); }
-#gioca .game-conductor #gold-hud { background: #392c1b; }
+#gioca .game-conductor #gold-hud {
+  justify-self: stretch;
+  padding: 3px 4px;
+  background: #392c1b;
+  font-size: clamp(.72rem, 2.7vw, .8rem);
+}
+#gioca #gold-progress { overflow: visible; text-align: center; }
+#gioca #gold-steps { display: inline-flex; grid-column: 2; justify-content: center; gap: 3px; }
+#gioca #gold-steps i { width: 5px; height: 5px; border-radius: 1px; transform: rotate(45deg); }
 #gioca .game-floor .pad:focus-visible, #free-pads .pad:focus-visible { outline: 2px solid var(--play-paper); outline-offset: -3px; }
 
 #gioca .game-paused {
@@ -400,6 +409,37 @@ body[data-round="paused"] #gioca .game-floor > .game-embroidery { grid-area: 1 /
 }
 .music-workshop .workshop-actions .button { flex: 1 1 auto; min-height: 44px; }
 .music-workshop .workshop-key:focus-visible { outline: 2px solid var(--play-paper); outline-offset: -3px; }
+.music-workshop .workshop-keys[data-pad-art] .workshop-key { position: relative; }
+.music-workshop .workshop-keys[data-pad-art] .workshop-key::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  width: auto;
+  background: var(--workshop-pad) var(--workshop-frame, 0%) 0 / 200% 200% no-repeat;
+  box-shadow: none;
+  pointer-events: none;
+}
+.music-workshop .workshop-keys[data-pad-art] .workshop-key:is([data-lit], :active:not(:disabled)) {
+  --workshop-frame: 100%;
+}
+.music-workshop .workshop-keys[data-pad-art] .workshop-key > :is(strong, kbd) {
+  position: relative;
+  padding-inline: 3px;
+  border-radius: 3px;
+  background: #102127ed;
+  color: #fff3d4;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .music-workshop .workshop-keys[data-pad-art][data-family="arpa"] .workshop-key[data-lit]::before {
+    animation: workshop-pluck 210ms ease-out both;
+  }
+}
+@keyframes workshop-pluck {
+  0%, 100% { transform: none; }
+  15% { transform: skewX(5deg); }
+  38% { transform: skewX(-4deg); }
+  63% { transform: skewX(2deg); }
+}
 .music-workshop .workshop-status {
   min-height: 44px;
   padding: 8px 10px;

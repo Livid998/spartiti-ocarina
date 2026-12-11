@@ -278,6 +278,7 @@ const OcarinaHeroPerformanceEvents = (() => {
     if (chart.adaptive) add(0x67657331);
     if (chart.sustain) add(0x736f7331);
     if (chart.sustain?.version === 2) add(2);
+    if (chart.layoutVersion) add(0x73747230 + chart.layoutVersion);
     add(Math.round(chart.duration * 1e6));
     add(notes.length);
     for (const timing of ["hit", "perfect", "pair", "release", "releaseRatio", "goodPoints"]) {

@@ -141,7 +141,6 @@ const OcarinaHeroShop = (() => {
       const padSource = look.padSrc ?? (look.shopSrc ? "" : `assets/pad-sprites/${look.id}.webp`);
       keyboard.toggleAttribute("data-pad-atlas", Boolean(padSource));
       keyboard.toggleAttribute("data-custom-atlas", padSource.startsWith("assets/polish/"));
-      keyboard.dataset.finish = look.finish ?? "";
       if (padSource) keyboard.style.setProperty("--shop-pad-atlas", `url("${padSource}")`);
       else keyboard.style.removeProperty("--shop-pad-atlas");
       for (const [index, pad] of pads.entries()) {
@@ -196,7 +195,7 @@ const OcarinaHeroShop = (() => {
     function paintAudition(playing) {
       element("shop-audition").setAttribute("aria-pressed", String(playing));
       element("shop-audition-label").textContent = playing ? "Ferma" : "Ascolta";
-      element("shop-audition-icon").src = playing ? "assets/icons/stop.png" : "assets/kit/pictograms/play.webp";
+      element("shop-audition-icon").src = playing ? "assets/kit/pictograms/stop.webp" : "assets/kit/pictograms/play.webp";
       element("shop-phrase").hidden = !playing;
       if (playing) return;
       for (const marker of markers) marker.className = "";

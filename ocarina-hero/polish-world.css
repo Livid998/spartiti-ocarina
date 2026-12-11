@@ -222,17 +222,6 @@
 #bottega #shop-keyboard[data-custom-atlas] {
   --shop-sprite-color: none;
 }
-#bottega #shop-keyboard[data-finish="terracotta"] { --shop-sprite-color: sepia(.36) saturate(1.7); }
-#bottega #shop-keyboard[data-finish="laguna"] { --shop-sprite-color: hue-rotate(-21deg) saturate(1.34); }
-#bottega #shop-keyboard[data-finish="cobalto"] { --shop-sprite-color: hue-rotate(29deg) saturate(1.21); }
-#bottega #shop-keyboard[data-finish="argento"] { --shop-sprite-color: saturate(.34) brightness(1.2); }
-#bottega #shop-keyboard[data-finish="miele"] { --shop-sprite-color: sepia(.48) saturate(1.24) brightness(1.13); }
-#bottega #shop-keyboard[data-finish="salice"] { --shop-sprite-color: hue-rotate(26deg) saturate(.72); }
-#bottega #shop-keyboard[data-finish="corte"] { --shop-sprite-color: sepia(.28) saturate(1.46) contrast(1.13); }
-#bottega #shop-keyboard[data-finish="acqua"] { --shop-sprite-color: hue-rotate(116deg) saturate(.88) brightness(1.13); }
-#bottega #shop-keyboard[data-finish="bordeaux"] { --shop-sprite-color: hue-rotate(-30deg) saturate(1.35); }
-#bottega #shop-keyboard[data-finish="corallo"] { --shop-sprite-color: hue-rotate(-15deg) saturate(1.36) brightness(1.12); }
-#bottega #shop-keyboard[data-custom-atlas] button::before { filter: var(--shop-sprite-color, none); }
 #bottega #shop-keyboard[data-custom-atlas][data-layout="lira"] button { --shop-pad-frame: 0 0; }
 #bottega #shop-keyboard[data-custom-atlas][data-layout="lira"] button.is-ringing { --shop-pad-frame: 0 100%; }
 #bottega #shop-keyboard[data-custom-atlas][data-layout="lira"] button:is(.is-playing,.is-previewed) { --shop-pad-frame: 100% 0; }
