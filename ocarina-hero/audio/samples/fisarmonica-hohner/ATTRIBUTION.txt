@@ -1,0 +1,7 @@
+Button Accordion HN by FreePats. Recorded by Jeff Stauffer, processed and mapped by michael02022, with the intermediation of Piotr Barz.
+
+Source: https://freepats.zenvoid.org/Organ/accordion.html
+Release (2024-03-29): https://github.com/freepats/button-accordion-HN/releases/download/2024-03-29/ButtonAccordionHN-SFZ%2BWAV-20240329.7z
+License: CC0 1.0 Universal — https://creativecommons.org/publicdomain/zero/1.0/
+
+The WAV files are byte-for-byte copies of the originals under local names. The manifest preserves the published SFZ MIDI pitches, tuning, loop and release positions. Main playback offsets and gains are adapted to the game's shorter notes.

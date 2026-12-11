@@ -1,0 +1,10 @@
+TinySOL, version 1.0 (2020), by Carmine-Emanuele Cella, Daniele Ghisi, Vincent Lostanlen, Fabien Lévy, Joshua Fineberg and Yan Maresz. Accordion recordings from IRCAM’s Studio On Line (SOL).
+
+Source: https://zenodo.org/records/3632193
+DOI: https://doi.org/10.5281/zenodo.3632193
+Archive: https://zenodo.org/records/3632193/files/TinySOL.zip?download=1
+License: Creative Commons Attribution 4.0 International — https://creativecommons.org/licenses/by/4.0/
+
+Selected ordinary accordion recordings at mezzo-forte and fortissimo. WAV files are byte-for-byte copies of the archival recordings under local names. The manifest adds keyboard ranges and non-destructive playback offsets, sustain loop positions and, where available, a reference to the original recorded release.
+
+The dataset and its contents are supplied as-is, with the original archive's limitations of liability and warranties.

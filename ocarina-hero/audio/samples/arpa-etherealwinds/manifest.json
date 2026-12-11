@@ -1,0 +1,89 @@
+{
+  "id": "arpa-etherealwinds",
+  "family": "arpa",
+  "title": "Etherealwinds Harp II: Community Edition",
+  "source": "https://versilian-studios.com/etherealwinds-harp/",
+  "license": "CC-BY-4.0",
+  "attribution": "Jordi Francis (Etherealwinds) e Versilian Studios LLC",
+  "zones": [
+    {
+      "file": "audio/samples/arpa-etherealwinds/EWHarp_Normal_C2_v2_RR1.wav",
+      "root": 48,
+      "sampleRate": 44100,
+      "gain": 2.49
+    },
+    {
+      "file": "audio/samples/arpa-etherealwinds/EWHarp_Normal_E2_v2_RR1.wav",
+      "root": 52,
+      "sampleRate": 44100,
+      "gain": 3.27
+    },
+    {
+      "file": "audio/samples/arpa-etherealwinds/EWHarp_Normal_G2_v2_RR1.wav",
+      "root": 55,
+      "sampleRate": 44100,
+      "gain": 4
+    },
+    {
+      "file": "audio/samples/arpa-etherealwinds/EWHarp_Normal_B2_v2_RR1.wav",
+      "root": 59,
+      "sampleRate": 44100,
+      "gain": 1.57
+    },
+    {
+      "file": "audio/samples/arpa-etherealwinds/EWHarp_Normal_D3_v2_RR1.wav",
+      "root": 62,
+      "sampleRate": 44100,
+      "gain": 3.23
+    },
+    {
+      "file": "audio/samples/arpa-etherealwinds/EWHarp_Normal_E3_v2_RR1.wav",
+      "root": 64,
+      "sampleRate": 44100,
+      "gain": 0.94
+    },
+    {
+      "file": "audio/samples/arpa-etherealwinds/EWHarp_Normal_G3_v2_RR1.wav",
+      "root": 67,
+      "sampleRate": 44100,
+      "gain": 1.83
+    },
+    {
+      "file": "audio/samples/arpa-etherealwinds/EWHarp_Normal_B3_v2_RR1.wav",
+      "root": 71,
+      "sampleRate": 44100,
+      "gain": 0.73
+    },
+    {
+      "file": "audio/samples/arpa-etherealwinds/EWHarp_Normal_D4_v2_RR1.wav",
+      "root": 74,
+      "sampleRate": 44100,
+      "gain": 4
+    },
+    {
+      "file": "audio/samples/arpa-etherealwinds/EWHarp_Normal_E4_v2_RR1.wav",
+      "root": 76,
+      "sampleRate": 44100,
+      "gain": 3.3
+    },
+    {
+      "file": "audio/samples/arpa-etherealwinds/EWHarp_Normal_G4_v2_RR1.wav",
+      "root": 79,
+      "sampleRate": 44100,
+      "gain": 4
+    },
+    {
+      "file": "audio/samples/arpa-etherealwinds/EWHarp_Normal_B4_v2_RR1.wav",
+      "root": 83,
+      "sampleRate": 44100,
+      "gain": 2.08
+    },
+    {
+      "file": "audio/samples/arpa-etherealwinds/EWHarp_Normal_D5_v2_RR1.wav",
+      "root": 86,
+      "sampleRate": 44100,
+      "gain": 4
+    }
+  ],
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+}

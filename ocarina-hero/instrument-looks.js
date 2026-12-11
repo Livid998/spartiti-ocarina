@@ -1,5 +1,10 @@
 "use strict";
 
+function sampledInstrument(family, id, title, voice, art) {
+  return { id, title, voice, timbre: id, sample: true, src: art, shopSrc: art,
+    iconSrc: "assets/kit/instruments/" + family + ".webp" };
+}
+
 const OcarinaHeroLooks = {
   ocarina: [
     { id: "rame", title: "Rame", src: "assets/ocarina-rame.png", timbre: "ocarina-rame", voice: "Calda e scura" },
@@ -11,6 +16,9 @@ const OcarinaHeroLooks = {
     { id: "foglia", title: "Foglia", src: "assets/ocarina-foglia.webp", timbre: "ocarina-foglia", voice: "Brillante e vivace" },
     { id: "meridiana", title: "Meridiana", src: "assets/ocarina-meridiana.webp", timbre: "ocarina-meridiana", voice: "Limpida con un filo di soffio", reward: "Completa Bosco" },
     { id: "brina", title: "Brina", src: "assets/ocarina-brina.webp", timbre: "ocarina-brina", voice: "Soffice con riflessi argentini" },
+    sampledInstrument("ocarina", "ocarina-freepats", "FreePats", "Ocarina acustica", "assets/shop/objects/rame.webp"),
+    sampledInstrument("ocarina", "ocarina-vcsl-small", "VCSL · Piccola", "Ocarina piccola", "assets/shop/objects/rame.webp"),
+    sampledInstrument("ocarina", "ocarina-vcsl-typical", "VCSL · Tipica", "Ocarina di taglia standard", "assets/shop/objects/rame.webp"),
   ],
   arpa: [
     { id: "noce", title: "Noce e ottone", src: "assets/arpa.webp", timbre: "arpa-noce", voice: "Corposa e legnosa" },
@@ -20,6 +28,7 @@ const OcarinaHeroLooks = {
       timbre: "arpa-salice", voice: "Pizzico chiaro, risposta rapida" },
     { id: "arpa-corte", title: "Arpa di corte", src: "assets/kit/variants/arpa-corte.webp", shopSrc: "assets/kit/variants/arpa-corte.webp",
       timbre: "arpa-corte", voice: "Piena e risonante, con una lunga coda" },
+    sampledInstrument("arpa", "arpa-etherealwinds", "Etherealwinds Harp II", "Arpa pizzicata", "assets/shop/objects/noce.webp"),
   ],
   fisarmonica: [
     { id: "fisarmonica-noce", title: "Noce e madreperla", src: "assets/fisarmonica.webp", timbre: "fisarmonica-noce", voice: "Ance rotonde, leggero tremolo" },
@@ -32,26 +41,33 @@ const OcarinaHeroLooks = {
     { id: "fisarmonica-notturna", title: "Notturna", src: "assets/kit/variants/fisarmonica-notturna.webp",
       shopSrc: "assets/kit/variants/fisarmonica-notturna.webp", timbre: "fisarmonica-notturna",
       voice: "Scura e morbida, mantice ampio" },
+    sampledInstrument("fisarmonica", "fisarmonica-hohner", "Hohner a bottoni", "Fisarmonica Hohner", "assets/shop/objects/fisarmonica-noce.webp"),
+    sampledInstrument("fisarmonica", "fisarmonica-ircam", "IRCAM TinySOL", "Fisarmonica dalla raccolta TinySOL",
+      "assets/shop/objects/fisarmonica-noce.webp"),
   ],
   tamburo: [
     { id: "tamburo-cornice", title: "Tamburo a cornice", src: "assets/kit/variants/tamburo-cornice.webp",
       shopSrc: "assets/kit/variants/tamburo-cornice.webp", timbre: "tamburo-cornice",
       voice: "Centro grave, bordo secco" },
+    sampledInstrument("tamburo", "tamburo-vcsl", "VCSL · Tamburo", "Tamburo a cornice", "assets/kit/variants/tamburo-cornice.webp"),
   ],
   clavicembalo: [
     { id: "clavicembalo", title: "Clavicembalo del Salotto", src: "assets/kit/variants/clavicembalo.webp",
       shopSrc: "assets/kit/variants/clavicembalo.webp", timbre: "clavicembalo",
       voice: "Corde pizzicate, attacco netto" },
+    sampledInstrument("clavicembalo", "clavicembalo-vcsl", "Flemish Harpsichord", "Clavicembalo fiammingo", "assets/kit/variants/clavicembalo.webp"),
   ],
   violoncello: [
     { id: "violoncello", title: "Violoncello lunare", src: "assets/kit/variants/violoncello.webp",
       shopSrc: "assets/kit/variants/violoncello.webp", timbre: "violoncello",
       voice: "Arco caldo, risonanza profonda" },
+    sampledInstrument("violoncello", "violoncello-karoryfer", "Karoryfer × bigcat", "Violoncello ad arco", "assets/kit/variants/violoncello.webp"),
   ],
   pianoforte: [
     { id: "pianoforte", title: "Pianoforte da concerto", src: "assets/kit/variants/pianoforte.webp",
       shopSrc: "assets/kit/variants/pianoforte.webp", timbre: "pianoforte",
       voice: "Martelletti morbidi, note risonanti" },
+    sampledInstrument("pianoforte", "pianoforte-vcsl", "Kawai Grand", "Pianoforte a coda", "assets/kit/variants/pianoforte.webp"),
   ],
 };
 

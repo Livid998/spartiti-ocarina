@@ -1,0 +1,73 @@
+{
+  "id": "ocarina-vcsl-small",
+  "family": "ocarina",
+  "title": "VCSL Ocarina Small",
+  "source": "https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e",
+  "license": "CC0-1.0",
+  "attribution": "Versilian Studios LLC",
+  "zones": [
+    {
+      "file": "audio/samples/ocarina-vcsl-small/ocarina_A#4_sustain0.wav",
+      "root": 70,
+      "sampleRate": 44100,
+      "gain": 3.2
+    },
+    {
+      "file": "audio/samples/ocarina-vcsl-small/ocarina_C5_sustain0.wav",
+      "root": 72,
+      "sampleRate": 44100,
+      "gain": 2.17
+    },
+    {
+      "file": "audio/samples/ocarina-vcsl-small/ocarina_D5_sustain0.wav",
+      "root": 74,
+      "sampleRate": 44100,
+      "gain": 1.01
+    },
+    {
+      "file": "audio/samples/ocarina-vcsl-small/ocarina_E5_sustain0.wav",
+      "root": 76,
+      "sampleRate": 44100,
+      "gain": 1.47
+    },
+    {
+      "file": "audio/samples/ocarina-vcsl-small/ocarina_F5_sustain0.wav",
+      "root": 77,
+      "sampleRate": 44100,
+      "gain": 1.44
+    },
+    {
+      "file": "audio/samples/ocarina-vcsl-small/ocarina_G5_sustain0.wav",
+      "root": 79,
+      "sampleRate": 44100,
+      "gain": 0.7
+    },
+    {
+      "file": "audio/samples/ocarina-vcsl-small/ocarina_G#5_sustain0.wav",
+      "root": 80,
+      "sampleRate": 44100,
+      "gain": 0.92
+    },
+    {
+      "file": "audio/samples/ocarina-vcsl-small/ocarina_A5_sustain0.wav",
+      "root": 81,
+      "sampleRate": 44100,
+      "gain": 0.51,
+      "offset": 353
+    },
+    {
+      "file": "audio/samples/ocarina-vcsl-small/ocarina_A#5_sustain0.wav",
+      "root": 82,
+      "sampleRate": 44100,
+      "gain": 0.8
+    },
+    {
+      "file": "audio/samples/ocarina-vcsl-small/ocarina_B5_sustain0.wav",
+      "root": 83,
+      "sampleRate": 44100,
+      "gain": 0.84,
+      "offset": 353
+    }
+  ],
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+}

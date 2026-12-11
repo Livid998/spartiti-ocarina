@@ -1,0 +1,132 @@
+{
+  "id": "ocarina-freepats",
+  "family": "ocarina",
+  "title": "FreePats Ocarina",
+  "source": "https://freepats.zenvoid.org/Wind/ocarina.html",
+  "license": "CC0-1.0",
+  "attribution": "Xavimart, Gonzalo e Roberto / FreePats",
+  "zones": [
+    {
+      "file": "audio/samples/ocarina-freepats/F#4.wav",
+      "root": 66,
+      "low": 60,
+      "high": 70,
+      "sampleRate": 48000,
+      "loopStart": 14805,
+      "loopEnd": 45028,
+      "gain": 0.46
+    },
+    {
+      "file": "audio/samples/ocarina-freepats/C#5_01.wav",
+      "root": 73,
+      "low": 71,
+      "high": 73,
+      "sampleRate": 48000,
+      "loopStart": 39558,
+      "loopEnd": 150555,
+      "gain": 0.45,
+      "offset": 384
+    },
+    {
+      "file": "audio/samples/ocarina-freepats/D5_01.wav",
+      "root": 74,
+      "low": 74,
+      "high": 75,
+      "sampleRate": 48000,
+      "loopStart": 23402,
+      "loopEnd": 75314,
+      "gain": 0.49
+    },
+    {
+      "file": "audio/samples/ocarina-freepats/E5_01.wav",
+      "root": 76,
+      "low": 76,
+      "high": 76,
+      "sampleRate": 48000,
+      "loopStart": 16668,
+      "loopEnd": 63257,
+      "gain": 0.53
+    },
+    {
+      "file": "audio/samples/ocarina-freepats/F5_01.wav",
+      "root": 77,
+      "low": 77,
+      "high": 77,
+      "sampleRate": 48000,
+      "loopStart": 82197,
+      "loopEnd": 206246,
+      "gain": 0.56
+    },
+    {
+      "file": "audio/samples/ocarina-freepats/F#5_01.wav",
+      "root": 78,
+      "low": 78,
+      "high": 78,
+      "sampleRate": 48000,
+      "loopStart": 64197,
+      "loopEnd": 168033,
+      "gain": 0.51
+    },
+    {
+      "file": "audio/samples/ocarina-freepats/G5_01.wav",
+      "root": 79,
+      "low": 79,
+      "high": 79,
+      "sampleRate": 48000,
+      "loopStart": 36058,
+      "loopEnd": 163115,
+      "gain": 0.51
+    },
+    {
+      "file": "audio/samples/ocarina-freepats/G#5_01.wav",
+      "root": 80,
+      "low": 80,
+      "high": 80,
+      "sampleRate": 48000,
+      "loopStart": 52531,
+      "loopEnd": 184024,
+      "gain": 0.5
+    },
+    {
+      "file": "audio/samples/ocarina-freepats/A5_01.wav",
+      "root": 81,
+      "low": 81,
+      "high": 81,
+      "sampleRate": 48000,
+      "loopStart": 70297,
+      "loopEnd": 218777,
+      "gain": 0.5
+    },
+    {
+      "file": "audio/samples/ocarina-freepats/A#5_01.wav",
+      "root": 82,
+      "low": 82,
+      "high": 82,
+      "sampleRate": 48000,
+      "loopStart": 87003,
+      "loopEnd": 193434,
+      "gain": 0.49
+    },
+    {
+      "file": "audio/samples/ocarina-freepats/B5_01.wav",
+      "root": 83,
+      "low": 83,
+      "high": 85,
+      "sampleRate": 48000,
+      "loopStart": 13758,
+      "loopEnd": 81515,
+      "gain": 0.47
+    },
+    {
+      "file": "audio/samples/ocarina-freepats/E6.wav",
+      "root": 88,
+      "low": 86,
+      "high": 92,
+      "sampleRate": 48000,
+      "loopStart": 3797,
+      "loopEnd": 62614,
+      "gain": 0.51
+    }
+  ],
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+}

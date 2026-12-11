@@ -1,0 +1,71 @@
+{
+  "id": "clavicembalo-vcsl",
+  "family": "clavicembalo",
+  "title": "VCSL Flemish Harpsichord",
+  "source": "https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e",
+  "license": "CC0-1.0",
+  "attribution": "Versilian Studios LLC",
+  "zones": [
+    {
+      "file": "audio/samples/clavicembalo-vcsl/HarpsiRH_Low_Far_C3_rr1.wav",
+      "root": 48,
+      "sampleRate": 44100,
+      "gain": 0.81
+    },
+    {
+      "file": "audio/samples/clavicembalo-vcsl/HarpsiRH_Low_Far_E3_rr1.wav",
+      "root": 52,
+      "sampleRate": 44100,
+      "gain": 1.04
+    },
+    {
+      "file": "audio/samples/clavicembalo-vcsl/HarpsiRH_Low_Far_G#3_rr1.wav",
+      "root": 56,
+      "sampleRate": 44100,
+      "gain": 1.2
+    },
+    {
+      "file": "audio/samples/clavicembalo-vcsl/HarpsiRH_Low_Far_C4_rr1.wav",
+      "root": 60,
+      "sampleRate": 44100,
+      "gain": 0.6
+    },
+    {
+      "file": "audio/samples/clavicembalo-vcsl/HarpsiRH_Low_Far_E4_rr1.wav",
+      "root": 64,
+      "sampleRate": 44100,
+      "gain": 0.48
+    },
+    {
+      "file": "audio/samples/clavicembalo-vcsl/HarpsiRH_Low_Far_G#4_rr1.wav",
+      "root": 68,
+      "sampleRate": 44100,
+      "gain": 0.97
+    },
+    {
+      "file": "audio/samples/clavicembalo-vcsl/HarpsiRH_High_Far_C5_rr1.wav",
+      "root": 72,
+      "sampleRate": 44100,
+      "gain": 1.46
+    },
+    {
+      "file": "audio/samples/clavicembalo-vcsl/HarpsiRH_High_Far_E5_rr1.wav",
+      "root": 76,
+      "sampleRate": 44100,
+      "gain": 1.58
+    },
+    {
+      "file": "audio/samples/clavicembalo-vcsl/HarpsiRH_High_Far_A#5_rr1.wav",
+      "root": 82,
+      "sampleRate": 44100,
+      "gain": 3.4
+    },
+    {
+      "file": "audio/samples/clavicembalo-vcsl/HarpsiRH_High_Far_C6_rr1.wav",
+      "root": 84,
+      "sampleRate": 44100,
+      "gain": 4
+    }
+  ],
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+}

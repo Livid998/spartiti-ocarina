@@ -1,0 +1,89 @@
+{
+  "id": "ocarina-vcsl-typical",
+  "family": "ocarina",
+  "title": "VCSL Ocarina Typical",
+  "source": "https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e",
+  "license": "CC0-1.0",
+  "attribution": "Versilian Studios LLC",
+  "zones": [
+    {
+      "file": "audio/samples/ocarina-vcsl-typical/StdOcarina_Sus_A3.wav",
+      "root": 57,
+      "sampleRate": 44100,
+      "releaseFile": "audio/samples/ocarina-vcsl-typical/StdOcarina_Sus_A3_rel.wav",
+      "gain": 1.2
+    },
+    {
+      "file": "audio/samples/ocarina-vcsl-typical/StdOcarina_Sus_B3.wav",
+      "root": 59,
+      "sampleRate": 44100,
+      "releaseFile": "audio/samples/ocarina-vcsl-typical/StdOcarina_Sus_B3_rel.wav",
+      "gain": 0.52
+    },
+    {
+      "file": "audio/samples/ocarina-vcsl-typical/StdOcarina_Sus_C#4.wav",
+      "root": 61,
+      "sampleRate": 44100,
+      "releaseFile": "audio/samples/ocarina-vcsl-typical/StdOcarina_Sus_C#4_rel.wav",
+      "gain": 0.82
+    },
+    {
+      "file": "audio/samples/ocarina-vcsl-typical/StdOcarina_Sus_D4.wav",
+      "root": 62,
+      "sampleRate": 44100,
+      "releaseFile": "audio/samples/ocarina-vcsl-typical/StdOcarina_Sus_D4_rel.wav",
+      "gain": 0.78
+    },
+    {
+      "file": "audio/samples/ocarina-vcsl-typical/StdOcarina_Sus_E4.wav",
+      "root": 64,
+      "sampleRate": 44100,
+      "releaseFile": "audio/samples/ocarina-vcsl-typical/StdOcarina_Sus_E4_rel.wav",
+      "gain": 1.46
+    },
+    {
+      "file": "audio/samples/ocarina-vcsl-typical/StdOcarina_Sus_F#4.wav",
+      "root": 66,
+      "sampleRate": 44100,
+      "releaseFile": "audio/samples/ocarina-vcsl-typical/StdOcarina_Sus_F#4_rel.wav",
+      "gain": 0.44
+    },
+    {
+      "file": "audio/samples/ocarina-vcsl-typical/StdOcarina_Sus_G#4.wav",
+      "root": 68,
+      "sampleRate": 44100,
+      "releaseFile": "audio/samples/ocarina-vcsl-typical/StdOcarina_Sus_G#4_rel.wav",
+      "gain": 0.55
+    },
+    {
+      "file": "audio/samples/ocarina-vcsl-typical/StdOcarina_Sus_A4.wav",
+      "root": 69,
+      "sampleRate": 44100,
+      "releaseFile": "audio/samples/ocarina-vcsl-typical/StdOcarina_Sus_A4_rel.wav",
+      "gain": 0.41
+    },
+    {
+      "file": "audio/samples/ocarina-vcsl-typical/StdOcarina_Sus_A#4.wav",
+      "root": 70,
+      "sampleRate": 44100,
+      "releaseFile": "audio/samples/ocarina-vcsl-typical/StdOcarina_Sus_A#4_rel.wav",
+      "gain": 0.48
+    },
+    {
+      "file": "audio/samples/ocarina-vcsl-typical/StdOcarina_Sus_C5.wav",
+      "root": 72,
+      "sampleRate": 44100,
+      "releaseFile": "audio/samples/ocarina-vcsl-typical/StdOcarina_Sus_C5_rel.wav",
+      "gain": 0.95
+    },
+    {
+      "file": "audio/samples/ocarina-vcsl-typical/StdOcarina_Sus_C#5.wav",
+      "root": 73,
+      "sampleRate": 44100,
+      "releaseFile": "audio/samples/ocarina-vcsl-typical/StdOcarina_Sus_C#5_rel.wav",
+      "gain": 0.57,
+      "offset": 3440
+    }
+  ],
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+}

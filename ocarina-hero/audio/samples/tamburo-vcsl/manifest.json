@@ -1,0 +1,29 @@
+{
+  "id": "tamburo-vcsl",
+  "family": "tamburo",
+  "title": "VCSL Frame Drum",
+  "source": "https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e",
+  "license": "CC0-1.0",
+  "attribution": "Versilian Studios LLC",
+  "zones": [
+    {
+      "file": "audio/samples/tamburo-vcsl/HDrumL_Hit_v3_rr1_Sum.wav",
+      "root": 36,
+      "sampleRate": 44100,
+      "gain": 0.66
+    },
+    {
+      "file": "audio/samples/tamburo-vcsl/HDrumS_HitMuted_v3_rr1_Sum.wav",
+      "root": 38,
+      "sampleRate": 44100,
+      "gain": 1.56
+    },
+    {
+      "file": "audio/samples/tamburo-vcsl/HDrumS_Hit_v3_rr1_Sum.wav",
+      "root": 42,
+      "sampleRate": 44100,
+      "gain": 2.15
+    }
+  ],
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+}

@@ -156,7 +156,7 @@
   const audio = readAudio();
   const looks = readLooks();
   let legacyHarp = readLegacyHarp();
-  if (!hasInstrument(audio.timbre)) audio.timbre = "ocarina";
+  if (!canSelectTimbre(audio.timbre)) audio.timbre = "ocarina";
   let galleryFamily = audio.timbre;
   let gallerySections = [];
   let galleryPreview = 0;
@@ -253,7 +253,7 @@
   const shop = OcarinaHeroShop.create({ looks: OcarinaHeroLooks, instrument,
     describe(family, look) {
       const price = profile.price(look.id);
-      const missing = !hasInstrument(family);
+      const missing = !look.sample && !hasInstrument(family) && !canBorrowBaseLook(family, look);
       return {
         price, owned: !price || profile.owns(look.id),
         unlocked: !missing && (!look.reward || courseRewards().has(look.id)),
@@ -674,6 +674,37 @@
       editionStars(source, trials[family]) > 0;
   }
 
+  function canSelectTimbre(family) {
+    return hasInstrument(family) || OcarinaHeroLooks[family]?.some((look) => look.sample && look.id === looks[family]);
+  }
+
+  async function prepareSamples(pitches, signal) {
+    const timbres = [...pitches.keys()].filter(instrument.isSampleTimbre);
+    if (!timbres.length || signal?.aborted) return false;
+    const ready = await instrument.prepareSamples(timbres, { pitches, signal });
+    if (signal?.aborted) return false;
+    if (ready.size !== timbres.length) throw new Error("Un suono campionato non è disponibile. Controlla la connessione e riprova.");
+    return true;
+  }
+
+  function samplePitches(notes, cues, voiceFor) {
+    const pitches = new Map();
+    function add(timbre, pitch) {
+      if (!instrument.isSampleTimbre(timbre) || !Number.isInteger(pitch)) return;
+      if (!pitches.has(timbre)) pitches.set(timbre, new Set());
+      pitches.get(timbre).add(pitch);
+    }
+    for (const note of notes) {
+      add(voiceFor(note.family), note.pitch);
+      for (const voice of groupedNotes(note)?.notes ?? []) add(voiceFor(voice.family ?? note.family), voice.pitch);
+    }
+    for (const cue of cues) {
+      if (cue.type === "group-voice") add(cue.timbre ?? voiceFor(cue.family), cue.pitch);
+      else if (cue.type === "note" || cue.type === "guide") add(cue.timbre, cue.pitch);
+    }
+    return pitches;
+  }
+
   function playLead(pitch, when, duration, options = {}) {
     return instrument.note(pitch, when, duration, { ...options, timbre: options.timbre ?? equippedLooks?.[audio.timbre]?.timbre ?? audio.timbre });
   }
@@ -776,7 +807,7 @@
     const length = cue.duration - since;
     if (length <= 0) return;
     playLead(cue.pitch, when, length, { channel: cue, musical: true, backing: true, pulse: cue.pulse,
-      timbre: cue.timbre ?? run.voiceFor(cue.family), volume: .69 * (cue.velocity ?? 1) });
+      timbre: cue.timbre ?? run.voiceFor(cue.family), sampleOffset: since, volume: .69 * (cue.velocity ?? 1) });
   }
 
   function readRecords(key = recordsKey) {
@@ -2096,7 +2127,7 @@
   }
 
   function lookIcon(look) {
-    return "assets/kit/variants/" + look.id + ".webp";
+    return look.iconSrc ?? "assets/kit/variants/" + look.id + ".webp";
   }
 
   function updateArrangementControls() {
@@ -2492,7 +2523,7 @@
     Object.assign(editionSettings, nextEditions);
     Object.assign(looks, nextLooks);
     Object.assign(audio, nextAudio);
-    if (!hasInstrument(audio.timbre)) audio.timbre = "ocarina";
+    if (!canSelectTimbre(audio.timbre)) audio.timbre = "ocarina";
     $("game-scroll").value = String(scrollRate);
     profile.merge(nextProfile);
     if (incoming.bardboundLegacy || legacyDiary) inheritedCatalog = true;
@@ -2571,9 +2602,11 @@
     return item.id;
   }
 
-  async function prepareEditorAudio() {
+  async function prepareEditorAudio(pitches) {
     const token = runToken;
     await instrument.prepare();
+    const timbre = equippedLooks[audio.timbre].timbre;
+    await prepareSamples(new Map([[timbre, new Set(pitches)]]));
     return screen === "editor" && token === runToken;
   }
 
@@ -2784,6 +2817,7 @@
     cancelAnimationFrame(frame);
     cancelRotationResume();
     instrument.stop();
+    instrument.setSampleMix(false);
     inputs.clear();
     padTouches.clear();
     clearPadMotion();
@@ -3005,14 +3039,6 @@
       const family = primaryFamily();
       const looksAtStart = equippedLooks;
       const voiceFor = (voiceFamily) => looksAtStart[voiceFamily ?? family].timbre;
-      const arranged = playing && $("game-performance-arranged").checked && performanceArrangement.supports(performanceItem.id, family)
-        ? await prepareArrangedLead(round, part, family, speed, voiceFor) : null;
-      if (token !== runToken) return;
-      if (playing && touchLandscape.matches && !passagePractice) {
-        loading = false;
-        refresh();
-        return;
-      }
       const sections = part.sections?.map((section) => ({ ...section, start: section.start / speed })) ?? [];
       const playingGroup = playing ? groupRun : null;
       const counterpart = playingGroup?.group.roles.find(({ id }) => id !== playingGroup.role.id);
@@ -3048,12 +3074,35 @@
         }
       }
       cues.sort((a, b) => a.start - b.start);
+      const pitches = samplePitches(round.notes, cues, voiceFor);
+      let sampleMix = false;
+      if (pitches.size) {
+        const controller = new AbortController();
+        preparingLead = controller;
+        write(status, "Carico i campioni originali…");
+        refresh();
+        try {
+          sampleMix = await prepareSamples(pitches, controller.signal);
+        } finally {
+          if (preparingLead === controller) preparingLead = null;
+        }
+      }
+      if (token !== runToken) return;
+      const arranged = playing && $("game-performance-arranged").checked && performanceArrangement.supports(performanceItem.id, family)
+        ? await prepareArrangedLead(round, part, family, speed, voiceFor) : null;
+      if (token !== runToken) return;
+      if (playing && touchLandscape.matches && !passagePractice) {
+        loading = false;
+        refresh();
+        return;
+      }
+      instrument.setSampleMix(sampleMix);
       instrument.setMix(audio);
       session = {
         mode, round, speed, lead, beat, from, started: instrument.time + (guided ? -previewFrom + .14 : lead), paused: null,
         connectedPhrases: playing ? connectedPhrases(round.notes, family) : null, playedUntil: -Infinity,
         phrasedVoices: playing ? new WeakMap() : null,
-        family, voiceFor, arranged, sections, beats: sections.length ? part.beats.map((start) => start / speed) : [],
+        family, voiceFor, arranged, pitches, sampleMix, sections, beats: sections.length ? part.beats.map((start) => start / speed) : [],
         goal: practice ? null : phraseGoal, challenge: incomingChallenge, chart: part,
         group: playingGroup, campaign: playing && !practice ? campaignRun : null, fixedConcert: Boolean(concertRun),
         counterpart, take, takeEvents: playingGroup && !practice ? [] : null,
@@ -3123,6 +3172,7 @@
     refresh();
     try {
       await instrument.prepare();
+      await prepareSamples(run.pitches);
       if (run !== session || (rotation && rotation !== rotationPause)) return;
       if (document.hidden || (run.mode === "gioca" && touchLandscape.matches)) {
         if (rotation) rotation.resuming = false;
@@ -3130,6 +3180,7 @@
         refresh();
         return;
       }
+      instrument.setSampleMix(run.sampleMix);
       const time = run.paused;
       run.started = instrument.time - time;
       run.paused = null;
@@ -3152,6 +3203,7 @@
           if (note.end / speed <= position || note.family === "arpa") continue;
           const mix = preview ? { channel: "guide", volume: run.guideVolume } : {};
           playLead(note.pitch, instrument.time, note.end / speed - position, { ...mix, timbre: run.voiceFor(note.family),
+            sampleOffset: position - note.start / speed,
             ...(note.pulse ? { channel: preview ? "guide-bass" : "accordion-bass" } : {}) });
         }
       }
@@ -3753,30 +3805,44 @@
     galleryPreview++;
     for (const releaseVoice of galleryVoices) releaseVoice?.();
     galleryVoices = [];
+    instrument.setSampleMix(session?.sampleMix ?? false);
   }
 
   async function previewInstrument(family, look) {
     stopInstrumentPreview();
     const token = galleryPreview;
+    const notes = {
+      fisarmonica: [48, 64, 67, 72], tamburo: [36, 38, 36, 42], clavicembalo: [55, 60, 64, 67],
+      violoncello: [43, 48, 55, 59], pianoforte: [48, 60, 64, 67],
+    }[family] ?? [60, 64, 67, 72];
     try {
       await instrument.prepare();
       if (token !== galleryPreview || !$("instrument-gallery").open) return;
-      const notes = {
-        fisarmonica: [48, 64, 67, 72], tamburo: [36, 38, 36, 42], clavicembalo: [55, 60, 64, 67],
-        violoncello: [43, 48, 55, 59], pianoforte: [48, 60, 64, 67],
-      }[family] ?? [60, 64, 67, 72];
+      if (look.sample) {
+        write("gallery-status", "Caricamento dei campioni…");
+        const pitches = new Map([[look.timbre, new Set(notes)]]);
+        const ready = await instrument.prepareSamples([look.timbre], { pitches });
+        if (token !== galleryPreview || !$("instrument-gallery").open) return;
+        if (!ready.has(look.timbre)) throw new Error("Campioni audio non disponibili");
+      }
+      instrument.setSampleMix?.(Boolean(look.sample));
       const start = instrument.time + .025;
       galleryVoices = notes.map((pitch, index) => playLead(pitch, start + index * .25,
         index === notes.length - 1 ? .55 : .22, { timbre: look.timbre, channel: "guide", volume: .8 }));
       write("gallery-status", "Ascolta · " + look.title);
     } catch {
-      if (token === galleryPreview) write("gallery-status", "Audio non disponibile.");
+      if (token === galleryPreview) write("gallery-status", look.sample ? "Campioni audio non disponibili. Riprova." : "Audio non disponibile.");
     }
   }
 
   function ownsLook(family, look, rewards = courseRewards()) {
-    return hasInstrument(family) && (!look.reward || rewards.has(look.id)) &&
-      (!profile.price(look.id) || profile.owns(look.id));
+    return look.sample || (hasInstrument(family) && (!look.reward || rewards.has(look.id)) &&
+      (!profile.price(look.id) || profile.owns(look.id)));
+  }
+
+  function canBorrowBaseLook(family, look) {
+    return look === OcarinaHeroLooks[family][0] && (activeLook(family).sample ||
+      (screen === "gioca" || screen === "brano" || screen === "ascolta") && editionFamilies(performanceItem).includes(family));
   }
 
   function renderGallery(focus) {
@@ -3787,7 +3853,7 @@
     const familyStatus = $("gallery-family-status");
     familyStatus.hidden = familyAvailable;
     const scene = courseStages.find(({ instrument, extraInstrument }) => [instrument, extraInstrument].includes(galleryFamily));
-    write("gallery-family-status", scene ? "Supera la prova nella scena " + scene.title + " per usare lo strumento in Suona." : "");
+    write("gallery-family-status", scene ? "Supera la prova nella scena " + scene.title + " per sbloccare le varianti originali." : "");
     $("gallery-trial-link").hidden = familyAvailable || !scene;
     $("gallery-trial-link").onclick = () => {
       selectedCourseStage = courseStages.indexOf(scene);
@@ -3798,8 +3864,7 @@
       button.setAttribute("aria-pressed", String(button.dataset.galleryTimbre === galleryFamily));
     }
     const activeFamily = audio.timbre === galleryFamily || gallerySections.includes(galleryFamily);
-    const collection = familyAvailable ? OcarinaHeroLooks[galleryFamily].filter((look) => ownsLook(galleryFamily, look, rewards))
-      : OcarinaHeroLooks[galleryFamily].slice(0, 1);
+    const collection = OcarinaHeroLooks[galleryFamily].filter((look, index) => !index || ownsLook(galleryFamily, look, rewards));
     const rows = collection.map((look) => {
       const active = activeFamily && look.id === selected.id;
       const row = document.createElement("li");
@@ -3808,7 +3873,7 @@
       button.type = "button";
       button.className = "gallery-look";
       button.dataset.look = look.id;
-      button.disabled = !familyAvailable;
+      button.disabled = !ownsLook(galleryFamily, look, rewards) && !canBorrowBaseLook(galleryFamily, look);
       button.setAttribute("aria-pressed", String(active));
       const art = document.createElement("img");
       art.src = lookIcon(look);
@@ -3820,6 +3885,12 @@
       const title = document.createElement("strong");
       title.textContent = look.title;
       copy.append(title);
+      if (look.sample) {
+        const badge = document.createElement("span");
+        badge.className = "shop-sample-label";
+        badge.textContent = "Audio campionato";
+        copy.append(badge);
+      }
       if (active) {
         const equipped = document.createElement("span");
         equipped.className = "gallery-equipped";
@@ -3854,15 +3925,15 @@
   }
 
   function equipLook(family, look) {
-    if (!ownsLook(family, look)) return false;
+    if (!ownsLook(family, look) && !canBorrowBaseLook(family, look)) return false;
     looks[family] = look.id;
     try { localStorage.setItem(looksKey, JSON.stringify(looks)); } catch {}
-    changeTimbre(family);
+    changeTimbre(canSelectTimbre(family) ? family : canSelectTimbre(audio.timbre) ? audio.timbre : "ocarina");
     return true;
   }
 
   function changeTimbre(value) {
-    if (!hasInstrument(value)) return;
+    if (!canSelectTimbre(value)) return;
     const previousFamily = primaryFamily();
     audio.timbre = value;
     applyTimbre();
@@ -3872,7 +3943,15 @@
     }
     updateArrangementControls();
     storeAudio();
+    if (screen === "suona") warmFreePitches();
     render();
+  }
+
+  function warmFreePitches() {
+    const timbre = equippedLooks[audio.timbre].timbre;
+    if (!instrument.isSampleTimbre(timbre)) return;
+    const pitches = new Set(freePads.map((_, lane) => freePitch(lane)).filter(Number.isInteger));
+    prepareSamples(new Map([[timbre, pitches]])).catch(() => {});
   }
 
   function storeAudio() {
@@ -4332,11 +4411,13 @@
     } else if (mode === "suona") {
       const token = runToken;
       const family = audio.timbre;
+      const timbre = equippedLooks[family].timbre;
       const bass = family === "fisarmonica" && lane < 3;
       if (family === "fisarmonica" && !bass) $("free-pads").dataset.bellows = "held";
-      instrument.prepare().then(() => {
-        if (token !== runToken || screen !== mode || session) return;
-        const options = { live: true, ...(bass ? { channel: "accordion-bass", volume: .82 } : {}) };
+      instrument.prepare().then(async () => {
+        if (instrument.isSampleTimbre(timbre)) await prepareSamples(new Map([[timbre, new Set([pitch])]]));
+        if (token !== runToken || screen !== mode || session || equippedLooks[audio.timbre].timbre !== timbre) return;
+        const options = { live: true, timbre, ...(bass ? { channel: "accordion-bass", volume: .82 } : {}) };
         const held = inputs.get(id) === input;
         const length = family === "arpa" ? undefined : bass ? .22 : family === "tamburo" ? .2 : held ? undefined : .12;
         const release = playLead(pitch, instrument.time + pluckDelay, length, options);

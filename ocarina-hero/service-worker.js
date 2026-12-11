@@ -1,6 +1,6 @@
 "use strict";
 
-const release = "parte-arrangiata-35";
+const release = "suoni-campionati-36";
 importScripts("guest-scores.js?v=" + release, "concert-scores.js?v=" + release, "instrument-looks.js?v=" + release);
 const root = new URL("./", self.location.href);
 const cachePrefix = "ocarina-hero-offline-";
@@ -31,7 +31,7 @@ const kitImages = {
   scene: ["bottega"],
   studies: ["arpa-corte", "arpa-salice", "fisarmonica-cantastorie", "fisarmonica-festa", "fisarmonica-notturna", "tamburo-cornice"],
   ui: ["tessuto"],
-  variants: Object.values(OcarinaHeroLooks).flatMap((options) => options.map(({ id }) => id)),
+  variants: Object.values(OcarinaHeroLooks).flatMap((options) => options.filter((look) => !look.sample).map(({ id }) => id)),
 };
 const recordingUrls = new Set(OcarinaHeroGuestScores.flatMap(({ recordings = [] }) =>
   recordings.map(({ src }) => new URL(src, root).href)));
@@ -71,6 +71,7 @@ const assets = new Set([
   "accompaniment.js?v=" + release,
   "group-scores.js?v=" + release,
   "group-progress.js?v=" + release,
+  "acoustic-sampler.js?v=" + release,
   "instrument.js?v=" + release,
   "instrument-looks.js?v=" + release,
   "editor.js?v=" + release,
@@ -88,6 +89,7 @@ const assets = new Set([
   "bardbound-campaign.js?v=" + release,
   "bardbound-journey.js?v=" + release,
   "assets/percorso.webp",
+  "audio/samples/crediti.html",
   "assets/instrument-serif.woff2",
   "assets/shop/bottega.webp",
   "assets/shop/gettone.webp",
@@ -143,6 +145,15 @@ async function openAsset(request) {
   return (await cache.match(request)) ?? fetch(request);
 }
 
+async function openSample(request) {
+  const cache = await caches.open(cacheName);
+  const saved = await cache.match(request);
+  if (saved) return saved;
+  const response = await fetch(request);
+  if (response.ok) await cache.put(request, response.clone()).catch(() => {});
+  return response;
+}
+
 async function openRecording(request) {
   const cache = await caches.open(cacheName);
   let response = await cache.match(request.url);
@@ -188,4 +199,7 @@ self.addEventListener("fetch", (event) => {
   if (request.mode === "navigate" && isAppPage) event.respondWith(openPage(request));
   else if (recordingUrls.has(url.href)) event.respondWith(openRecording(request));
   else if (assets.has(url.href)) event.respondWith(openAsset(request));
+  else if (url.pathname.startsWith(root.pathname + "audio/samples/") && /\/(?:manifest\.json|[^/]+\.wav)$/.test(url.pathname)) {
+    event.respondWith(openSample(request));
+  }
 });

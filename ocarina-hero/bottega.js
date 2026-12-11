@@ -15,6 +15,7 @@ const OcarinaHeroShop = (() => {
     const element = (id) => document.getElementById(id);
     const screen = element("bottega");
     const list = element("shop-list");
+    const sampleList = element("shop-sample-list");
     const display = element("shop-display");
     const art = element("shop-art");
     const keyboard = element("shop-keyboard");
@@ -53,14 +54,15 @@ const OcarinaHeroShop = (() => {
       button.dataset.shopVariant = option.id;
       button.dataset.status = status(state);
       button.setAttribute("aria-pressed", String(option === look));
-      icon.src = "assets/kit/variants/" + option.id + ".webp";
+      icon.src = option.iconSrc ?? "assets/kit/variants/" + option.id + ".webp";
       icon.alt = "";
       icon.width = 54;
       icon.height = 54;
       icon.draggable = false;
       title.textContent = option.title;
       caption.textContent = {
-        locked: "Da sbloccare", equipped: "In uso", owned: "In collezione", offer: state.price && coinText(state.price),
+        locked: "Da sbloccare", equipped: "In uso", owned: option.sample ? "Gratis" : "In collezione",
+        offer: state.price && coinText(state.price),
       }[button.dataset.status];
       if (button.dataset.status === "offer" || button.dataset.status === "locked") {
         const badge = document.createElement("img");
@@ -92,6 +94,7 @@ const OcarinaHeroShop = (() => {
       element("shop-balance-unit").textContent = state.balance === 1 ? "gettone" : "gettoni";
       element("shop-item-title").textContent = look.title;
       element("shop-item-voice").textContent = look.voice;
+      element("shop-item-sample").hidden = !look.sample;
       keyboard.dataset.family = family;
       keyboard.dataset.look = look.id;
       keyboard.setAttribute("aria-label", "Tasti di prova · " + look.title);
@@ -116,13 +119,15 @@ const OcarinaHeroShop = (() => {
       element("shop-requirement").hidden = !requirement;
 
       for (const button of families) button.setAttribute("aria-pressed", String(button.dataset.shopFamily === family));
-      const options = looks[family].map((option) => [option, describe(family, option)]);
+      const options = looks[family].filter((option) => !option.sample).map((option) => [option, describe(family, option)]);
+      const samples = looks[family].filter((option) => option.sample).map((option) => [option, describe(family, option)]);
       element("shop-owned-count").textContent = options.filter(([, entry]) => entry.owned && entry.unlocked).length + " su " + options.length + " in collezione";
       const focus = document.activeElement?.dataset.shopVariant;
       const scroll = list.scrollLeft;
+      sampleList.replaceChildren(...samples.map(([option, entry]) => choice(option, entry)));
       list.replaceChildren(...options.map(([option, entry]) => choice(option, entry)));
       list.scrollLeft = scroll;
-      if (focus) list.querySelector('[data-shop-variant="' + focus + '"]')?.focus({ preventScroll: true });
+      if (focus) screen.querySelector('[data-shop-variant="' + focus + '"]')?.focus({ preventScroll: true });
     }
 
     function clearAudition() {
@@ -184,13 +189,22 @@ const OcarinaHeroShop = (() => {
       element("shop-try").setAttribute("aria-expanded", String(open));
     }
 
+    async function preparePreview(option, pitches) {
+      await instrument.prepare();
+      if (!option.sample) return;
+      const ready = await instrument.prepareSamples([option.timbre], { pitches: new Map([[option.timbre, new Set(pitches)]]) });
+      if (!ready.has(option.timbre)) throw new Error("Campioni audio non disponibili");
+    }
+
     async function listen() {
       if (audition) {
         clearAudition();
         return;
       }
       clearPlaying();
-      message();
+      const option = look;
+      const scale = family === "tamburo" ? drumPitches : pitches;
+      message(option.sample ? "Caricamento dei campioni…" : "");
       const current = { timers: [], releases: [] };
       audition = current;
       element("shop-audition").setAttribute("aria-pressed", "true");
@@ -198,13 +212,15 @@ const OcarinaHeroShop = (() => {
       element("shop-audition-icon").src = "assets/icons/stop.png";
       element("shop-phrase").hidden = false;
       try {
-        await instrument.prepare();
+        await preparePreview(option, phrase.map(([index]) => scale[index]));
         if (audition !== current) return;
+        message();
+        instrument.setSampleMix?.(Boolean(option.sample));
         const start = instrument.time + .04;
         const later = (offset, action) => current.timers.push(setTimeout(action, Math.max(0, (start + offset - instrument.time) * 1000)));
         for (const [step, [index, offset, length]] of phrase.entries()) {
-          current.releases.push(instrument.note((family === "tamburo" ? drumPitches : pitches)[index], start + offset, length, {
-            volume: .9, channel: "shop-preview", timbre: look.timbre,
+          current.releases.push(instrument.note(scale[index], start + offset, length, {
+            volume: .9, channel: "shop-preview", timbre: option.timbre,
           }));
           later(offset, () => {
             markers[step].classList.add("is-heard", "is-current");
@@ -219,7 +235,7 @@ const OcarinaHeroShop = (() => {
       } catch {
         if (audition !== current) return;
         clearAudition();
-        message("Audio non disponibile. Riprova.");
+        message(option.sample ? "Campioni audio non disponibili. Riprova." : "Audio non disponibile. Riprova.");
       }
     }
 
@@ -228,15 +244,20 @@ const OcarinaHeroShop = (() => {
       clearAudition();
       const take = { index, held: true };
       const begun = version;
+      const option = look;
+      const pitch = (family === "tamburo" ? drumPitches : pitches)[index];
       pressed.set(id, take);
       paintKey(index, "is-playing", true);
       try {
-        await instrument.prepare();
+        if (option.sample) message("Caricamento dei campioni…");
+        await preparePreview(option, [pitch]);
         if (begun !== version) return;
+        message();
+        instrument.setSampleMix?.(Boolean(option.sample));
         const harp = family === "arpa";
-        const release = instrument.note((family === "tamburo" ? drumPitches : pitches)[index], instrument.time,
+        const release = instrument.note(pitch, instrument.time,
           harp ? undefined : family === "tamburo" ? .2 : take.held ? 6 : .18, {
-          live: true, volume: .9, channel: "shop-key-" + index, timbre: look.timbre,
+          live: true, volume: .9, channel: "shop-key-" + index, timbre: option.timbre,
         });
         if (harp || family === "tamburo" || !take.held) {
           const voice = { release, index, harp };
@@ -258,7 +279,7 @@ const OcarinaHeroShop = (() => {
       } catch {
         if (begun !== version) return;
         releaseKey(id);
-        message("Audio non disponibile. Riprova.");
+        message(option.sample ? "Campioni audio non disponibili. Riprova." : "Audio non disponibile. Riprova.");
       }
     }
 
@@ -267,8 +288,8 @@ const OcarinaHeroShop = (() => {
       const state = describe(family, item);
       if (!active || purchasing || !state.unlocked || state.equipped) return;
       if (state.owned) {
-        equip(family, item);
-        message(item.title + " in uso.");
+        if (!equip(family, item)) return;
+        message(describe(family, item).equipped ? item.title + " in uso." : "Timbro ripristinato · " + item.title);
         refresh();
         return;
       }
@@ -291,14 +312,16 @@ const OcarinaHeroShop = (() => {
     }
 
     for (const button of families) button.addEventListener("click", () => select(button.dataset.shopFamily));
-    list.addEventListener("click", (event) => {
+    function chooseVariant(event) {
       const button = event.target.closest("[data-shop-variant]");
       if (!button) return;
       const option = looks[family].find((candidate) => candidate.id === button.dataset.shopVariant);
       if (!option || option === look) return;
       select(family, option);
       if (display.getBoundingClientRect().top < screen.getBoundingClientRect().top) display.scrollIntoView({ block: "start" });
-    });
+    }
+    list.addEventListener("click", chooseVariant);
+    sampleList.addEventListener("click", chooseVariant);
     element("shop-action").addEventListener("click", activate);
     element("shop-audition").addEventListener("click", listen);
     element("shop-try").addEventListener("click", () => {

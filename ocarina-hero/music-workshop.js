@@ -139,6 +139,12 @@ const OcarinaHeroWorkshop = (() => {
       applyButtons();
       try {
         await instrument.prepare();
+        const voices = (mode === "loop" ? ["ocarina", "arpa"] : ["ocarina"]).map(getTimbre)
+          .filter(instrument.isSampleTimbre);
+        if (voices.length) {
+          const ready = await instrument.prepareSamples(voices, { pitches: new Map(voices.map((voice) => [voice, new Set(pitches)])) });
+          if (ready.size !== voices.length) throw new Error("Campioni non disponibili.");
+        }
         if (token === generation && dialog.open) run();
       } catch {
         if (token !== generation || !dialog.open) return;

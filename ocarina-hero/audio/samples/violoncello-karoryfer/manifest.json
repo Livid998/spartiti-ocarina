@@ -1,0 +1,115 @@
+{
+  "id": "violoncello-karoryfer",
+  "family": "violoncello",
+  "title": "Karoryfer × bigcat Cello",
+  "source": "https://shop.karoryfer.com/pages/free-karoryfer-x-bigcat-cello",
+  "license": "CC0-1.0",
+  "attribution": "Kamila Borowiak, Karoryfer Lecolds e bigcat instruments",
+  "zones": [
+    {
+      "file": "audio/samples/violoncello-karoryfer/C2_mf_d.wav",
+      "root": 36,
+      "sampleRate": 44100,
+      "loopStart": 59500,
+      "loopEnd": 186268,
+      "gain": 0.78
+    },
+    {
+      "file": "audio/samples/violoncello-karoryfer/Eb2_mf_d.wav",
+      "root": 39,
+      "sampleRate": 44100,
+      "loopStart": 47659,
+      "loopEnd": 175613,
+      "gain": 0.63
+    },
+    {
+      "file": "audio/samples/violoncello-karoryfer/Gb2_mf_d.wav",
+      "root": 42,
+      "sampleRate": 44100,
+      "loopStart": 39813,
+      "loopEnd": 185300,
+      "gain": 1.1
+    },
+    {
+      "file": "audio/samples/violoncello-karoryfer/A2_mf_d.wav",
+      "root": 45,
+      "sampleRate": 44100,
+      "loopStart": 49585,
+      "loopEnd": 193313,
+      "gain": 0.6
+    },
+    {
+      "file": "audio/samples/violoncello-karoryfer/C3_mf_d.wav",
+      "root": 48,
+      "sampleRate": 44100,
+      "loopStart": 56819,
+      "loopEnd": 198712,
+      "gain": 1.03
+    },
+    {
+      "file": "audio/samples/violoncello-karoryfer/Eb3_mf_d.wav",
+      "root": 51,
+      "sampleRate": 44100,
+      "loopStart": 44531,
+      "loopEnd": 192374,
+      "gain": 1.59
+    },
+    {
+      "file": "audio/samples/violoncello-karoryfer/Gb3_mf_d.wav",
+      "root": 54,
+      "sampleRate": 44100,
+      "loopStart": 54744,
+      "loopEnd": 207071,
+      "gain": 2.04
+    },
+    {
+      "file": "audio/samples/violoncello-karoryfer/A3_mf_d.wav",
+      "root": 57,
+      "sampleRate": 44100,
+      "loopStart": 48738,
+      "loopEnd": 168380,
+      "gain": 1.79
+    },
+    {
+      "file": "audio/samples/violoncello-karoryfer/C4_mf_d.wav",
+      "root": 60,
+      "sampleRate": 44100,
+      "loopStart": 55596,
+      "loopEnd": 190838,
+      "gain": 1.15
+    },
+    {
+      "file": "audio/samples/violoncello-karoryfer/Eb4_mf_d.wav",
+      "root": 63,
+      "sampleRate": 44100,
+      "loopStart": 47714,
+      "loopEnd": 175677,
+      "gain": 1.35
+    },
+    {
+      "file": "audio/samples/violoncello-karoryfer/Gb4_mf_d.wav",
+      "root": 66,
+      "sampleRate": 44100,
+      "loopStart": 54546,
+      "loopEnd": 205546,
+      "gain": 1.31
+    },
+    {
+      "file": "audio/samples/violoncello-karoryfer/A4_mf_d.wav",
+      "root": 69,
+      "sampleRate": 44100,
+      "loopStart": 47962,
+      "loopEnd": 164813,
+      "gain": 2.41
+    },
+    {
+      "file": "audio/samples/violoncello-karoryfer/C5_mf_d.wav",
+      "root": 72,
+      "sampleRate": 44100,
+      "loopStart": 61419,
+      "loopEnd": 291277,
+      "gain": 1.4
+    }
+  ],
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+}

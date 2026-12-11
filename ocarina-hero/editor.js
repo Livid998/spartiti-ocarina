@@ -541,7 +541,7 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
     if (playing) return;
     const token = ++playbackToken;
     try {
-      if (await onPlay() && token === playbackToken) onPreview(tone, now(), .30);
+      if (await onPlay([tone]) && token === playbackToken) onPreview(tone, now(), .30);
     } catch {
       if (token === playbackToken) message("Audio non disponibile.", true);
     }
@@ -557,7 +557,7 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
     if (!notes.length || !commitFields()) return;
     const token = ++playbackToken;
     try {
-      if (!(await onPlay()) || token !== playbackToken) return;
+      if (!(await onPlay(notes.map(({ pitch }) => pitch))) || token !== playbackToken) return;
       const { secondsAt, tickAt } = tempoTimeline(state.ticksPerBeat, state.tempoChanges);
       const from = secondsAt(view.tick);
       const duration = secondsAt(state.endTick) - from;
