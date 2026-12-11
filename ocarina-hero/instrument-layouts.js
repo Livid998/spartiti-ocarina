@@ -101,7 +101,7 @@ const OcarinaHeroLayouts = (() => {
     return target;
   }
 
-  function makeCompound(onset) {
+  function makeCompound(onset, kind = "chord") {
     const first = onset[0];
     const distinct = new Map();
     for (const note of onset) {
@@ -113,7 +113,7 @@ const OcarinaHeroLayouts = (() => {
     }
     const notes = [...distinct.values()].sort((a, b) => a.start - b.start);
     if (notes.length === 1) return { ...first, end: notes[0].end };
-    const target = { ...first, hold: false, end: Math.max(...notes.map(({ end }) => end)), compound: { kind: "chord", notes } };
+    const target = { ...first, hold: false, end: Math.max(...notes.map(({ end }) => end)), compound: { kind, notes } };
     delete target.letRing;
     return target;
   }
@@ -196,7 +196,36 @@ const OcarinaHeroLayouts = (() => {
     return slower;
   }
 
-  function adapt(chart, defaultFamily = "ocarina") {
+  function consolidateKeyboardRuns(notes, speed, easy) {
+    const condensed = [];
+    // Keep each written attack audible. Group only adjacent attacks that leave
+    // little time for this key move, especially jumps between distant columns.
+    const maxSpan = easy ? .34 : .245;
+    const closeGap = easy ? .115 : .075;
+    const wideGap = easy ? .17 : .115;
+    const soloTap = (note, index) => !note.compound && !note.pulse && !note.hold &&
+      notes[index - 1]?.start !== note.start && notes[index + 1]?.start !== note.start;
+
+    for (let index = 0; index < notes.length;) {
+      const first = notes[index];
+      let until = index + 1;
+      while (until < notes.length && until - index < 4 && soloTap(first, index)) {
+        const note = notes[until];
+        if (!soloTap(note, until) || note.phrase !== first.phrase || note.downbeat ||
+            (note.start - first.start) / speed > maxSpan) break;
+        const previous = notes[until - 1];
+        const gap = (note.start - previous.start) / speed;
+        const distance = Math.abs(keyboard[note.pads[0]].column - keyboard[previous.pads[0]].column);
+        if (gap > (distance >= 3 ? wideGap : closeGap)) break;
+        until++;
+      }
+      condensed.push(until > index + 1 ? makeCompound(notes.slice(index, until), "arpeggio") : first);
+      index = until;
+    }
+    return condensed.length === notes.length ? notes : condensed;
+  }
+
+  function adapt(chart, defaultFamily = "ocarina", version = 1, level = "esperto") {
     const familyOf = note => note.family ?? defaultFamily;
     const layouts = { ...chart.layouts };
     const input = chart.targets ?? chart.notes;
@@ -207,6 +236,7 @@ const OcarinaHeroLayouts = (() => {
     const positions = layouts.violoncello?.positions ?? celloPositions(input.flatMap(note =>
       familyOf(note) === "violoncello" ? note.compound?.notes ?? [note] : []));
     let needsSlowerTempo = false;
+    let condensed = chart.layoutVersion === 2;
     // The same layout IDs are reused by each instrument. Regions keep the hit
     // windows and held gestures on their side of the change of instrument.
     const regions = chart.sections?.length ? [{ ...chart.sections[0], start: 0 }, ...chart.sections.slice(1)] :
@@ -253,9 +283,13 @@ const OcarinaHeroLayouts = (() => {
         }
         index = last;
       }
+      const keyboardPart = family === "clavicembalo" || family === "pianoforte";
+      const gestures = version === 2 && keyboardPart && (level === "facile" || level === "normale")
+        ? consolidateKeyboardRuns(adapted, speed, level === "facile") : adapted;
+      condensed ||= gestures !== adapted;
       if (family === "ocarina") needsSlowerTempo ||= chart.needsSlowerTempo;
-      else needsSlowerTempo = contactHints(adapted, family, speed) || needsSlowerTempo;
-      targets.push(...adapted);
+      else needsSlowerTempo = contactHints(gestures, family, speed) || needsSlowerTempo;
+      targets.push(...gestures);
       families.add(family);
     }
     const byId = new Map(targets.map(target => [target.attackId, target]));
@@ -267,7 +301,7 @@ const OcarinaHeroLayouts = (() => {
     for (const family of families) layouts[family] ??= forFamily(family);
     layouts[defaultFamily] ??= forFamily(defaultFamily);
     if (layouts.violoncello && !layouts.violoncello.positions) layouts.violoncello = { ...layouts.violoncello, positions };
-    return { ...chart, targets, layouts, layoutVersion: 1, layoutFamily: defaultFamily, needsSlowerTempo };
+    return { ...chart, targets, layouts, layoutVersion: condensed ? 2 : 1, layoutFamily: defaultFamily, needsSlowerTempo };
   }
 
   return { forFamily, adapt, capacity };

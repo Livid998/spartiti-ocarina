@@ -6,7 +6,7 @@ const OcarinaHeroProfileTransfer = (({ validateConcertProgress, concerts }) => {
   const identifier = /^[a-z0-9][a-z0-9._-]{0,159}$/i;
   const levels = ["facile", "normale", "esperto"];
   const adaptiveVariants = ["gesti-v1", "sostegni-v1", "attacchi-v1", "sostegni-v2", "attacchi-v2",
-    "sostegni-v2-strumenti-v1", "attacchi-v2-strumenti-v1"];
+    "sostegni-v2-strumenti-v1", "attacchi-v2-strumenti-v1", "sostegni-v2-strumenti-v2", "attacchi-v2-strumenti-v2"];
   const variants = ["assistito", "assistito-v2", ...adaptiveVariants];
   const scrollRates = [0.8, 1, 1.25, 1.5];
   const maxSongs = 256;

@@ -39,7 +39,7 @@
   const adaptiveFingering = "adaptive";
   const adaptiveRecordVersion = "gesti-v1";
   const sustainVersion = 2;
-  const layoutVersion = 1;
+  const layoutVersion = 2;
   const bowPoints = 25;
   const sustainingFamilies = new Set(["ocarina", "fisarmonica", "violoncello"]);
   const audioKey = "ocarinaHero.audio.v1";
@@ -886,9 +886,9 @@
     return JSON.stringify([...JSON.parse(key), variant]);
   }
 
-  function layoutRecordKey(key) {
+  function layoutRecordKey(key, version = 1) {
     const [item, choice, level, variant] = JSON.parse(key);
-    return JSON.stringify([item, choice, level, variant + "-strumenti-v1"]);
+    return JSON.stringify([item, choice, level, variant + "-strumenti-v" + version]);
   }
 
   function updateRecordDisplay() {
@@ -897,8 +897,11 @@
     const items = profiles.flatMap(({ level, label, assisted }) => {
       const base = recordKey(performanceItem ?? song, performanceChoice(), level, assisted);
       const currentSustain = sustainRecordKey(base, primaryFamily());
-      const currentKey = assisted ? base : playChart?.layoutVersion ? layoutRecordKey(currentSustain) : currentSustain;
-      const available = assisted ? [base] : [currentKey, currentSustain, sustainRecordKey(base, primaryFamily(), 1), adaptiveRecordKey(base), base];
+      const version = level === $("game-mode").value ? playChart?.layoutVersion :
+        records.has(layoutRecordKey(currentSustain, 2)) ? 2 : 1;
+      const currentKey = assisted ? base : version ? layoutRecordKey(currentSustain, version) : currentSustain;
+      const available = assisted ? [base] : [currentKey, layoutRecordKey(currentSustain, version === 2 ? 1 : 2),
+        currentSustain, sustainRecordKey(base, primaryFamily(), 1), adaptiveRecordKey(base), base];
       const key = available.find((candidate) => records.has(candidate));
       const record = records.get(key);
       if (!record) return [];
@@ -1049,6 +1052,7 @@
           source.get(sustainRecordKey(previous, "arpa"))?.stars ?? 0,
           source.get(layoutRecordKey(sustainRecordKey(previous, "ocarina")))?.stars ?? 0,
           source.get(layoutRecordKey(sustainRecordKey(previous, "arpa")))?.stars ?? 0,
+          source.get(layoutRecordKey(sustainRecordKey(previous, "arpa"), 2))?.stars ?? 0,
           source.get(sustainRecordKey(previous, "ocarina", 1))?.stars ?? 0,
           source.get(sustainRecordKey(previous, "arpa", 1))?.stars ?? 0,
           source.get(recordKey(item, choice, level, true))?.stars ?? 0);
@@ -1519,8 +1523,8 @@
     return timbres[role.family].label;
   }
 
-  function groupScoreVersion(group, role) {
-    return role.family === "ocarina" ? group.version : group.version + "-strumenti-v1";
+  function groupScoreVersion(group, role, version = 1) {
+    return role.family === "ocarina" && version === 1 ? group.version : group.version + "-strumenti-v" + version;
   }
 
   function renderGroupRoles() {
@@ -1550,7 +1554,8 @@
       const title = document.createElement("small");
       title.textContent = role.title + " · " + gradeLabels[trackChart(role.score, "0").grade];
       copy.append(name, title);
-      const current = groupProgress.record(group.key, role.id, { version: groupScoreVersion(group, role) });
+      const current = groupProgress.record(group.key, role.id, { version: groupScoreVersion(group, role, 2) }) ??
+        groupProgress.record(group.key, role.id, { version: groupScoreVersion(group, role) });
       const record = current ?? groupProgress.record(group.key, role.id, { version: group.version });
       const state = document.createElement("span");
       state.className = "group-role-state";
@@ -1713,7 +1718,8 @@
 
   function finishGroupRound(run, entry) {
     const { group, role, leg } = run.group;
-    const record = groupProgress.saveRecord(group.key, role.id, { ...entry, level: run.level, version: groupScoreVersion(group, role) });
+    const record = groupProgress.saveRecord(group.key, role.id,
+      { ...entry, level: run.level, version: groupScoreVersion(group, role, run.chart.layoutVersion) });
     const concert = leg && groupConcert ? groupConcert.finish ?? groupProgress.finishLeg(groupConcert.id, groupConcert.index, entry) : null;
     if (concert?.ok) groupConcert.finish = concert;
     const name = group.item.title + " · " + groupRoleLabel(role);
@@ -1842,9 +1848,10 @@
   }
 
   function trackChart(item, choice, controls = 0) {
+    const arranged = Boolean(controls);
     let choices = trackCharts.get(item);
     if (!choices) trackCharts.set(item, choices = new Map());
-    const key = controls ? choice + "-strumenti-" + controls : choice;
+    const key = arranged ? choice + "-strumenti" : choice;
     if (choices.has(key)) return choices.get(key);
     let track = item.parts[Number(choice)] ?? item.parts[0];
     if (choice === "arrangement") {
@@ -1853,7 +1860,7 @@
         : Math.max(0, item.parts.findIndex(({ label }) => /melodia|melody|lead|canto|solo/i.test(label)));
       track = arrangeTrack(item.parts, primary, item.ticksPerBeat);
     }
-    if (controls) track = familyPerformances.track(item, track, bardboundCatalog?.backingFor(item.id.replace(/-tamburo$/, "")));
+    if (arranged) track = familyPerformances.track(item, track, bardboundCatalog?.backingFor(item.id.replace(/-tamburo$/, "")));
     const notation = makeChart(track, track.ticksPerBeat ?? item.ticksPerBeat,
       track.tempoChanges ?? item.tempoChanges, track.meter ?? item.meter);
     const result = { track, notation, ...evaluateDifficulty(notation) };
@@ -2009,7 +2016,7 @@
     const key = recordKey(score, score === item ? choice : "0", level);
     const family = editionFamilies(score)[0];
     const current = sustainRecordKey(key, family);
-    const record = [layoutRecordKey(current), current, sustainRecordKey(key, family, 1), adaptiveRecordKey(key), key].map((candidate) => records.get(candidate))
+    const record = [layoutRecordKey(current, 2), layoutRecordKey(current), current, sustainRecordKey(key, family, 1), adaptiveRecordKey(key), key].map((candidate) => records.get(candidate))
       .reduce((best, entry) => entry && betterRecord(entry, best) ? entry : best, null);
     if (record) {
       const score = document.createElement("span");
@@ -2407,6 +2414,9 @@
     if (playChart.targets.some((note) => note.hold)) hints.push("Tieni le note con la coda fino al lampo.");
     if (playChart.targets.some((note) => note.letRing)) hints.push("La nota con un anello risuona dopo un tocco.");
     if (playChart.targets.some((note) => note.compound)) hints.push("Tessera con simbolo · Un solo tocco.");
+    if (playChart.targets.some((note) => note.compound?.kind === "arpeggio")) {
+      hints.push("La scaletta suona un passaggio di note con un tocco.");
+    }
     if (playChart.layouts?.violoncello) hints.push("Al segnale dell’archetto, sposta il dito di lato mantenendo la corda. Da tastiera, premi Spazio.");
     if (playChart.layouts?.arpa) hints.push("Scorri sulle sette corde per prendere le note a tempo.");
     if (slower) hints.push("Passaggio stretto. Prova il tempo al " + tempoPercent(Number(slower.value)) + ".");
@@ -2475,7 +2485,7 @@
   function challengeFingering(reference, item, choice, family) {
     const { level, speed } = reference;
     const current = { optimizeThumbs: adaptiveFingering, sustainFamily: family, sustainVersion, layoutVersion, layoutFamily: family };
-    const options = [current, { optimizeThumbs: adaptiveFingering, sustainFamily: family, sustainVersion },
+    const options = [current, { ...current, layoutVersion: 1 }, { optimizeThumbs: adaptiveFingering, sustainFamily: family, sustainVersion },
       { optimizeThumbs: adaptiveFingering, sustainFamily: family },
       ...[adaptiveFingering, true, "v16", false].map((optimizeThumbs) => ({ optimizeThumbs }))];
     return options.find((fingering) => {
@@ -3306,7 +3316,7 @@
     const key = recordKey(performanceItem, performanceChoice(), level);
     if (playChart.sustain) {
       const sustain = sustainRecordKey(key, playChart.sustain.family, playChart.sustain.version ?? 1);
-      return playChart.layoutVersion ? layoutRecordKey(sustain) : sustain;
+      return playChart.layoutVersion ? layoutRecordKey(sustain, playChart.layoutVersion) : sustain;
     }
     return incomingChallenge?.optimizeThumbs === adaptiveFingering ? adaptiveRecordKey(key) : key;
   }
@@ -3970,7 +3980,8 @@
     let comparison;
     let personal = false;
     if (!run.practice && publicSongs.has(run.item.id)) {
-      const key = JSON.stringify([run.item.id, run.choice, run.level, run.speed, ...(run.chart.layoutVersion ? ["strumenti-v1"] : [])]);
+      const version = run.chart.layoutVersion;
+      const key = JSON.stringify([run.item.id, run.choice, run.level, run.speed, ...(version ? ["strumenti-v" + version] : [])]);
       const reference = run.challenge ?? performanceEvents.personalChallenge(key, publicSongs);
       personal = !run.challenge;
       const comparable = reference && performanceEvents.matchesChallenge(reference, run.chart);
@@ -4787,7 +4798,7 @@
     else pen.rect(x, y, width, height);
   }
 
-  const groupNames = { triplet: "Terzina", chord: "Accordo", ornament: "Abbellimento" };
+  const groupNames = { triplet: "Terzina", chord: "Accordo", ornament: "Abbellimento", arpeggio: "Passaggio" };
 
   function drawGroupMark(pen, x, y, kind, size = 12) {
     pen.save();
@@ -4812,6 +4823,13 @@
           pen.moveTo(x - 2.8 * unit, y + shift * unit);
           pen.lineTo(x + 2.8 * unit, y + shift * unit);
         }
+      } else if (kind === "arpeggio") {
+        pen.moveTo(x - 3 * unit, y + 3 * unit);
+        pen.lineTo(x - 3 * unit, y + 1 * unit);
+        pen.lineTo(x, y + 1 * unit);
+        pen.lineTo(x, y - 1 * unit);
+        pen.lineTo(x + 3 * unit, y - 1 * unit);
+        pen.lineTo(x + 3 * unit, y - 3 * unit);
       } else {
         pen.moveTo(x - 3.5 * unit, y + unit);
         pen.lineTo(x - 1.7 * unit, y - 2 * unit);
