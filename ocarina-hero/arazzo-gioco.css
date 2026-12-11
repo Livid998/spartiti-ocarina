@@ -38,6 +38,63 @@ body[data-screen="gioca"] .app-shell { width: min(100%, 500px); }
 .game-screen #replay img { filter: brightness(0) opacity(.79); }
 .game-screen .game-controls:has(:is(#editor-trial-back, #ensemble-preview-back):not([hidden])) .game-song-back { display: none; }
 
+.game-performance {
+  flex: 1 1 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.game-performance legend {
+  padding: 0 0 4px;
+  color: #e7d5b3;
+  font-size: .78rem;
+  font-weight: 650;
+}
+.game-performance-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.game-performance-option {
+  display: grid;
+  min-height: 48px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr;
+  align-items: start;
+  align-content: center;
+  gap: 3px 4px;
+  padding: 6px 7px;
+  border: 1px solid #f3d9aa5c;
+  border-radius: 7px;
+  color: var(--play-cream);
+  background: var(--weave), #15272b;
+  cursor: pointer;
+}
+.game-performance-option strong { font-size: .81rem; line-height: 1.15; }
+.game-performance-option span {
+  grid-column: 1 / -1;
+  color: #d3c8b3;
+  font-size: .74rem;
+  line-height: 1.2;
+}
+.game-performance-option input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: #e8bb75;
+}
+.game-performance-option:has(input:checked) {
+  border-color: #e2b875;
+  background: var(--weave), #3b3326;
+}
+.game-performance-option:has(input:focus-visible) {
+  outline: 2px solid #ffe6aa;
+  outline-offset: -3px;
+}
+.game-performance-option:has(input:disabled) { opacity: .73; cursor: default; }
+body[data-round="ready"] .game-screen:has(.game-performance:not([hidden])) > .stage { min-height: 56px; }
+
 .game-conductor { display: none; }
 body[data-round="live"] .game-screen, body[data-round="paused"] .game-screen {
   grid-template-rows: auto auto minmax(0, 1fr) auto;

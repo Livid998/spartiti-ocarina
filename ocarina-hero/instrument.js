@@ -120,12 +120,19 @@ const OcarinaHeroInstrument = (() => {
   const latest = new Map();
   const bellowsPhrases = new Map();
   const pendingAttacks = new Map();
+  const validPreparedClips = new WeakSet();
   const harpVoices = new Set();
   const keyVoices = new Set();
   const liveAttackGap = .024;
   const liveCrossfade = .009;
   const graceTouchWindow = .022;
   const bellowsConnectionWindow = .045;
+  const preparedRate = 24000;
+  const preparedPadding = Math.ceil(preparedRate * .012);
+  const preparedBatchSamples = preparedRate * 9;
+  const preparedMaximumSamples = preparedRate * 216;
+  let preparedCache;
+  let preparationQueue = Promise.resolve();
   let context;
   let ocarinaBus;
   let harpBus;
@@ -208,8 +215,8 @@ const OcarinaHeroInstrument = (() => {
     if (context.state !== "running") await context.resume();
   }
 
-  function wave(harmonics) {
-    return context.createPeriodicWave(new Float32Array(harmonics.length), Float32Array.from(harmonics));
+  function wave(harmonics, audio = context) {
+    return audio.createPeriodicWave(new Float32Array(harmonics.length), Float32Array.from(harmonics));
   }
 
   // Give overlapping lead voices room before they meet the accompaniment.
@@ -232,14 +239,17 @@ const OcarinaHeroInstrument = (() => {
 
   // All voices share the context clock and the same cancellation path, including
   // backing notes queued ahead of a pause or the end of a phrase.
-  function voice(source, bus, start, points, { nodes = [], channel, gainPoints, elapsed = 0, writtenDuration } = {}) {
-    const envelope = context.createGain();
+  function voice(source, bus, start, points, {
+    nodes = [], channel, gainPoints, elapsed = 0, writtenDuration,
+    audio = context, bufferSlice,
+  } = {}) {
+    const envelope = audio.createGain();
     const gain = envelope.gain;
     let end = points.at(-1)[1] === 0 ? start + points.at(-1)[0] : Infinity;
     const writtenEnd = Number.isFinite(writtenDuration) ? start + writtenDuration : -Infinity;
     let cutAt = Infinity;
     let cutLevel = 0;
-    const sceneGain = gainPoints?.length ? context.createGain() : null;
+    const sceneGain = gainPoints?.length ? audio.createGain() : null;
     (nodes.at(-1) ?? source).connect(envelope);
     if (sceneGain) {
       const after = gainPoints.findIndex(([offset]) => offset > elapsed);
@@ -276,7 +286,7 @@ const OcarinaHeroInstrument = (() => {
 
     function endAt(when, fade = .020) {
       for (const layer of current.layers) layer.endAt(when, fade);
-      const now = context.currentTime;
+      const now = audio.currentTime;
       const stopAt = Math.max(now, when);
       if (stopAt >= end) return;
       if (stopAt > start) {
@@ -297,18 +307,21 @@ const OcarinaHeroInstrument = (() => {
     }
 
     const current = { start, endAt, layers: [], get protectedUntil() { return Math.min(end, writtenEnd); } };
-    active.add(current);
+    if (audio === context) active.add(current);
     source.onended = () => {
-      active.delete(current);
-      harpVoices.delete(current);
-      keyVoices.delete(current);
+      if (audio === context) {
+        active.delete(current);
+        harpVoices.delete(current);
+        keyVoices.delete(current);
+        if (latest.get(channel) === current) latest.delete(channel);
+      }
       source.disconnect();
       for (const node of nodes) node.disconnect();
       envelope.disconnect();
       sceneGain?.disconnect();
-      if (latest.get(channel) === current) latest.delete(channel);
     };
-    source.start(start);
+    if (bufferSlice) source.start(start, bufferSlice.offset, bufferSlice.length);
+    else source.start(start);
     if (Number.isFinite(end)) source.stop(end);
     return current;
   }
@@ -346,32 +359,41 @@ const OcarinaHeroInstrument = (() => {
     }
   }
 
-  function harpNote(pitch, start, duration, volume, name, destination = harpBus, musical = false) {
+  function harpRingLength(duration, harp, ring = 1) {
+    const decay = Number.isFinite(duration) ? Math.min(harp.ring, Math.max(0, duration) * harp.ring) : harp.ring;
+    return (.25 + decay) * ring;
+  }
+
+  function harpNote(pitch, start, duration, volume, name, {
+    destination = harpBus, musical = false, audio = context, waves,
+    strike = .5, ring: resonance = 1,
+  } = {}) {
     const harp = harps[name];
-    const length = Number.isFinite(duration) ? .25 + Math.min(harp.ring, Math.max(0, duration) * harp.ring) : .25 + harp.ring;
+    const length = harpRingLength(duration, harp, resonance);
     const peak = harp.peak * volume;
-    const tone = context.createOscillator();
-    tone.setPeriodicWave(leadWaves.get(name));
+    const tone = audio.createOscillator();
+    tone.setPeriodicWave(waves?.main ?? leadWaves.get(name));
     tone.frequency.value = frequency(pitch);
-    const toneColor = context.createBiquadFilter();
+    const toneColor = audio.createBiquadFilter();
     toneColor.type = "lowpass";
     toneColor.Q.value = .55;
-    toneColor.frequency.setValueAtTime(Math.min(9000, tone.frequency.value * harp.bright), start);
+    toneColor.frequency.setValueAtTime(Math.min(9000, tone.frequency.value * harp.bright * (.85 + .3 * strike)), start);
     toneColor.frequency.exponentialRampToValueAtTime(Math.min(6200, tone.frequency.value * harp.mellow), start + harp.colorDecay);
     tone.connect(toneColor);
-    makeResonanceRoom(harpVoices, 8, start, .035);
+    if (audio === context) makeResonanceRoom(harpVoices, 8, start, .035);
     const ring = voice(tone, destination, start,
       [[0, 0], [.008, peak], [.066, peak * harp.body], [length * .65, peak * .17], [length, 0]],
-      { nodes: [toneColor], writtenDuration: musical ? duration : undefined });
-    const strike = context.createOscillator();
-    strike.setPeriodicWave(harpStrikeWaves.get(name));
-    strike.frequency.value = tone.frequency.value;
-    strike.detune.value = 6;
-    ring.layers.push(voice(strike, destination, start, [
-      [0, 0], [.003, peak * harp.pluck], [harp.pluckLength * .26, peak * harp.pluck * .45], [harp.pluckLength, 0],
-    ]));
-    harpVoices.add(ring);
-    const release = () => ring.endAt(context.currentTime + harp.release, harp.release);
+      { nodes: [toneColor], writtenDuration: musical ? duration : undefined, audio });
+    const pluck = audio.createOscillator();
+    pluck.setPeriodicWave(waves?.strike ?? harpStrikeWaves.get(name));
+    pluck.frequency.value = tone.frequency.value;
+    pluck.detune.value = 6;
+    const pluckLevel = peak * harp.pluck * (.7 + .6 * strike);
+    ring.layers.push(voice(pluck, destination, start, [
+      [0, 0], [.003, pluckLevel], [harp.pluckLength * .26, pluckLevel * .45], [harp.pluckLength, 0],
+    ], { audio }));
+    if (audio === context) harpVoices.add(ring);
+    const release = () => ring.endAt(audio.currentTime + harp.release, harp.release);
     release.ringDuration = length;
     return release;
   }
@@ -379,14 +401,14 @@ const OcarinaHeroInstrument = (() => {
   function reed(pitch, length, volume, start, channel, name, {
     upper = false, expressive = false, live = false, musical = false, pulse = false,
     connected = false, outgoingLegato = false, pressure = .5,
-    destination = live ? liveReedBus : ocarinaBus,
+    destination = live ? liveReedBus : ocarinaBus, audio = context, waves,
   } = {}) {
     const profile = reeds[name];
-    const tone = context.createOscillator();
-    tone.setPeriodicWave(reedWaves.get(name)[upper ? "upper" : "main"]);
+    const tone = audio.createOscillator();
+    tone.setPeriodicWave((waves ?? reedWaves.get(name))[upper ? "upper" : "main"]);
     tone.frequency.value = frequency(pitch);
     tone.detune.value = upper ? profile.detune : -1.6;
-    const color = context.createBiquadFilter();
+    const color = audio.createBiquadFilter();
     color.type = "lowpass";
     color.Q.value = .56;
     const open = Math.max(profile.minCutoff ?? 1200,
@@ -411,22 +433,170 @@ const OcarinaHeroInstrument = (() => {
     const nodes = [color];
     const range = profile.bellows * (upper ? 1.46 : 1);
     if (expressive) {
-      const bellows = context.createGain();
+      const bellows = audio.createGain();
       bellows.gain.value = 1 + (pressure - .5) * range;
       if (name !== "fisarmonica-noce") color.detune.value = (pressure - .5) * 780;
       color.connect(bellows);
       nodes.push(bellows);
     }
-    const lead = voice(tone, destination, start, shape, { nodes, channel });
+    const lead = voice(tone, destination, start, shape, { nodes, channel, audio });
     if (expressive) {
       const { gain } = nodes.at(-1);
       lead.expression = (amount) => {
-        const now = Math.max(context.currentTime, start);
+        const now = Math.max(audio.currentTime, start);
         gain.setTargetAtTime(1 + (amount - .5) * range, now, .026);
         if (name !== "fisarmonica-noce") color.detune.setTargetAtTime((amount - .5) * 780, now, .035);
       };
     }
     return lead;
+  }
+
+  function preparedRecipe({
+    pitch, duration, timbre, pulse = false, legato = false, outgoingLegato = false,
+    pressure = .5, strike = .5, ring = 1,
+  }) {
+    if (timbre === "arpa") timbre = "arpa-noce";
+    if (timbre === "fisarmonica") timbre = "fisarmonica-noce";
+    const harp = Object.hasOwn(harps, timbre);
+    if ((!harp && !Object.hasOwn(reeds, timbre)) || !Number.isInteger(pitch) || pitch < 0 || pitch > 127 ||
+        !Number.isFinite(duration) || duration <= 0) return null;
+    duration = Math.max(.016, Math.round(duration * preparedRate) / preparedRate);
+    pressure = harp ? .5 : Math.round(Math.max(0, Math.min(1, Number.isFinite(pressure) ? pressure : .5)) * 100) / 100;
+    strike = harp ? Math.round(Math.max(0, Math.min(1, Number.isFinite(strike) ? strike : .5)) * 100) / 100 : .5;
+    ring = harp ? Math.round(Math.max(.70, Math.min(1.10, Number.isFinite(ring) ? ring : 1)) * 100) / 100 : 1;
+    pulse = !harp && Boolean(pulse);
+    legato = !harp && !pulse && Boolean(legato);
+    outgoingLegato = !harp && !pulse && Boolean(outgoingLegato);
+    const length = harp ? harpRingLength(duration, harps[timbre], ring) : duration;
+    const samples = Math.ceil(length * preparedRate);
+    if (samples > preparedBatchSamples - preparedPadding * 2) return null;
+    const id = [pitch, duration, timbre, pulse, legato, outgoingLegato, pressure, strike, ring].join("/");
+    return { id, pitch, duration, timbre, pulse, legato, outgoingLegato, pressure, strike, ring, harp, length, samples };
+  }
+
+  function drawPreparedNote(audio, recipe, offset, waveCache) {
+    const { pitch, timbre, duration, harp, pressure, strike, ring, pulse, legato, outgoingLegato } = recipe;
+    let waves = waveCache.get(timbre);
+    if (!waves) {
+      const profile = harp ? harps[timbre] : reeds[timbre];
+      waves = { main: wave(profile.harmonics, audio) };
+      if (harp) waves.strike = wave(profile.strike, audio);
+      else waves.upper = wave(profile.upper, audio);
+      waveCache.set(timbre, waves);
+    }
+    const start = offset / preparedRate;
+    const destination = audio.destination;
+    if (harp) {
+      harpNote(pitch, start, duration, 1, timbre, { destination, audio, waves, strike, ring });
+    } else {
+      const tone = { destination, audio, waves, musical: true, pulse, expressive: !pulse,
+        connected: legato, outgoingLegato, pressure };
+      reed(pitch, duration, .89, start, undefined, timbre, tone);
+      reed(pitch, duration, .89, start, undefined, timbre, { ...tone, upper: true });
+    }
+  }
+
+  async function renderPreparedNotes(requests, signal) {
+    const OfflineAudio = window.OfflineAudioContext ?? window.webkitOfflineAudioContext;
+    if (!OfflineAudio || signal?.aborted || !Array.isArray(requests) || requests.length > 2400) return new Map();
+    const requestsByKey = new Map();
+    const recipes = new Map();
+    let totalSamples = 0;
+    for (const request of requests) {
+      if (request?.key == null) continue;
+      const recipe = preparedRecipe(request);
+      if (!recipe) continue;
+      requestsByKey.set(request.key, recipe.id);
+      if (recipes.has(recipe.id)) continue;
+      totalSamples += recipe.samples + preparedPadding * 2;
+      if (totalSamples > preparedMaximumSamples) return new Map();
+      recipes.set(recipe.id, recipe);
+    }
+    const signature = [...recipes.keys()].sort().join("|");
+    const toKeys = (clips) => new Map([...requestsByKey].map(([key, id]) => [key, clips.get(id)]));
+    if (preparedCache?.signature === signature) return toKeys(preparedCache.clips);
+    const clips = new Map();
+    const recipesToRender = [...recipes.values()];
+    let index = 0;
+    while (index < recipesToRender.length && !signal?.aborted) {
+      let samples = preparedPadding;
+      const batch = [];
+      while (index < recipesToRender.length) {
+        const recipe = recipesToRender[index];
+        const next = samples + recipe.samples + preparedPadding;
+        if (next > preparedBatchSamples) break;
+        batch.push({ recipe, offset: samples });
+        samples = next;
+        index++;
+      }
+      const audio = new OfflineAudio(1, samples, preparedRate);
+      const waveCache = new Map();
+      for (const { recipe, offset } of batch) drawPreparedNote(audio, recipe, offset, waveCache);
+      const buffer = await audio.startRendering();
+      if (signal?.aborted) return new Map();
+      for (const { recipe, offset } of batch) {
+        const clip = Object.freeze({ ...recipe, buffer, offset: offset / preparedRate });
+        validPreparedClips.add(clip);
+        clips.set(recipe.id, clip);
+      }
+    }
+    if (signal?.aborted) return new Map();
+    preparedCache = { signature, clips };
+    return toKeys(clips);
+  }
+
+  function prepareNotes(requests, { signal } = {}) {
+    const job = preparationQueue.then(() => renderPreparedNotes(requests, signal)).catch(() => new Map());
+    preparationQueue = job.then(() => {});
+    return job;
+  }
+
+  function playPrepared(pitch, when, duration, {
+    prepared: clip, sampleOffset = 0, timbre, live = false, pulse = false, volume = 1, channel = "player",
+    backing = false, duck = channel === "player",
+  }) {
+    if (!validPreparedClips.has(clip)) return null;
+    if (timbre === "arpa") timbre = "arpa-noce";
+    if (timbre === "fisarmonica") timbre = "fisarmonica-noce";
+    if (clip.pitch !== pitch || timbre !== clip.timbre || Boolean(pulse) !== clip.pulse) return null;
+    const offset = Number.isFinite(sampleOffset) ? Math.max(0, sampleOffset) : 0;
+    const available = clip.length - offset;
+    const length = clip.harp || !Number.isFinite(duration) ? available : Math.min(duration, available);
+    if (length <= .001) return null;
+    const start = audioStart(when);
+    const source = context.createBufferSource();
+    source.buffer = clip.buffer;
+    const destination = backing ? ensembleBus : clip.harp ? harpBus : live ? liveReedBus : ocarinaBus;
+    const naturalEnd = length >= available - .0001;
+    const fade = Math.min(naturalEnd ? .001 : .025, length * .35);
+    const attack = Math.min(offset > 0 ? .010 : .001, length * .35);
+    const expression = !clip.harp && live && !clip.pulse ? context.createGain() : null;
+    const nodes = expression ? [expression] : [];
+    if (expression) source.connect(expression);
+    if (clip.harp) makeResonanceRoom(harpVoices, 8, start, .035);
+    const lead = voice(source, destination, start, [[0, 0], [attack, volume], [length - fade, volume], [length, 0]], {
+      nodes, writtenDuration: duration, bufferSlice: { offset: clip.offset + offset, length },
+    });
+    duckEnsemble(start, volume, duck);
+    if (clip.harp) {
+      harpVoices.add(lead);
+      const fade = harps[clip.timbre].release;
+      const release = () => lead.endAt(context.currentTime + fade, fade);
+      release.ringDuration = length;
+      return release;
+    }
+    const release = releaseLead(lead, live, .032, .10, length);
+    if (expression) {
+      const range = reeds[clip.timbre].bellows;
+      const recorded = 1 + (clip.pressure - .5) * range;
+      release.expression = (amount) => {
+        if (!Number.isFinite(amount)) return;
+        const pressure = Math.min(1, Math.max(0, amount));
+        expression.gain.setTargetAtTime((1 + (pressure - .5) * range) / recorded,
+          Math.max(context.currentTime, start), .026);
+      };
+    }
+    return release;
   }
 
   function noiseStrike(destination, start, length, peak, cutoff, q, automation) {
@@ -561,7 +731,9 @@ const OcarinaHeroInstrument = (() => {
   }
 
   function note(pitch, when = context.currentTime, duration, options = {}) {
-    if (options.musical) return playNote(pitch, when, duration, options);
+    if (options.musical) {
+      return playPrepared(pitch, when, duration, options) ?? playNote(pitch, when, duration, options);
+    }
     const { live, channel = "player", articulation, timbre } = options;
     const percussive = timbre === "arpa" || Object.hasOwn(harps, timbre) ||
       Object.hasOwn(keyboards, timbre) || timbre === "tamburo" || timbre === "tamburo-cornice";
@@ -614,7 +786,7 @@ const OcarinaHeroInstrument = (() => {
     if (timbre === "fisarmonica") timbre = "fisarmonica-noce";
     if (Object.hasOwn(harps, timbre)) {
       duckEnsemble(start, volume, duck);
-      return harpNote(pitch, start, duration, volume, timbre, destination, musical);
+      return harpNote(pitch, start, duration, volume, timbre, { destination, musical });
     }
     if (Object.hasOwn(keyboards, timbre)) {
       duckEnsemble(start, volume, duck);
@@ -800,7 +972,7 @@ const OcarinaHeroInstrument = (() => {
   }
 
   return {
-    prepare, setMix, balancedMix, note, playBacking, playGoldAccent, click, stop,
+    prepare, prepareNotes, setMix, balancedMix, note, playBacking, playGoldAccent, click, stop,
     get time() { return context?.currentTime ?? 0; },
   };
 })();

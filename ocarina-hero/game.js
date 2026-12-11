@@ -5,6 +5,7 @@
     gameKeys, gameModes, gradeLabels, evaluateDifficulty, starsFor, validScore, builtInSongs,
     RhythmRound, formatTime, tempoTimeline } = OcarinaHeroMusic;
   const instrument = OcarinaHeroInstrument;
+  const performanceArrangement = OcarinaHeroPerformanceArrangement;
   const { makeBacking } = OcarinaHeroAccompaniment;
   const { mixedSong, accordionSong, accordionSourceId, lanternSong, lanternSourceId, harpRehearsal,
     legacyMixedId, legacyAccordionId, trials, authoredEditions } = OcarinaHeroEnsemblePlay;
@@ -227,6 +228,7 @@
   let padBounds = [];
   let laneAppearance = -1;
   let session;
+  let preparingLead;
   let preparingPassagePractice;
   let rotationPause;
   let result;
@@ -715,7 +717,9 @@
     const chordLead = chord ? group.notes.find((voice) => !voice.pulse) : null;
     const volume = chord ? Math.min(1, 1.18 / Math.sqrt(group.notes.length)) : 1;
     let ring = 0;
-    for (const voice of group.notes) {
+    const planned = run.arranged?.targets.get(note);
+    for (const [index, voice] of group.notes.entries()) {
+      const prepared = planned?.[index];
       const delay = chord ? 0 : Math.max(0, voice.start - note.start);
       const start = when + delay;
       const duration = musicalDuration(run, voice, start);
@@ -725,9 +729,10 @@
         musical: true,
         duck: !voice.pulse && (!chord || voice === chordLead),
         pulse: voice.pulse,
-        volume: volume * (voice.pulse ? .82 : 1),
+        prepared: run.arranged?.clips.get(prepared),
+        volume: volume * (voice.pulse ? .82 : 1) * (prepared?.volume ?? 1),
       });
-      run.playedUntil = Math.max(run.playedUntil, start + duration - run.started);
+      run.playedUntil = Math.max(run.playedUntil, start + Math.max(duration, release.ringDuration ?? 0) - run.started);
       captureGroupVoice(run, voice, start - run.started, duration);
       if (release.ringDuration) ring = Math.max(ring, delay + release.ringDuration);
     }
@@ -2774,6 +2779,8 @@
 
   function reset() {
     runToken++;
+    preparingLead?.abort();
+    preparingLead = null;
     cancelAnimationFrame(frame);
     cancelRotationResume();
     instrument.stop();
@@ -2810,7 +2817,7 @@
     $("listen-icon").src = "assets/kit/pictograms/" + (listening ? "pause" : "play") + ".webp";
     $("listen-toggle").disabled = loading || !chart.notes.length;
     $("listen-restart").disabled = loading || !listenRun;
-    $("game-stop").hidden = !playRun && !preparingPassagePractice;
+    $("game-stop").hidden = !playRun && !preparingPassagePractice && !preparingLead;
     const stopLabel = practice ? "Esci dall’allenamento" : "Ferma";
     $("game-stop").setAttribute("aria-label", stopLabel);
     $("game-stop").title = stopLabel;
@@ -2822,6 +2829,9 @@
         Boolean((concertRun || groupConcert || campaignRun || incomingChallenge || ensemblePreview)
           && ["game-mode", "game-speed", "game-format"].includes(control.id));
     }
+    const performanceStyle = $("game-performance-style");
+    performanceStyle.hidden = !performanceItem || !performanceArrangement.supports(performanceItem.id, primaryFamily());
+    performanceStyle.disabled = Boolean(playRun) || loading;
     $("listen-speed").disabled = Boolean(listenRun) || loading;
     $("game-instrument-picker").disabled = Boolean(playRun) || loading || Boolean(instrumentTrial);
     $("open-loop").disabled = !hasInstrument("arpa");
@@ -2925,6 +2935,29 @@
     return rests;
   }
 
+  async function prepareArrangedLead(round, part, family, speed, voiceFor) {
+    const arrangement = performanceArrangement.create({ editionId: performanceItem.id, family, notes: round.notes,
+      beats: chart.beats, beatsPerMeasure: chart.beatsPerMeasure, speed, scoreFrom: part.from ?? 0 });
+    if (!arrangement) return null;
+    const controller = new AbortController();
+    preparingLead = controller;
+    write("game-status", "Preparo la parte arrangiata…");
+    refresh();
+    try {
+      const requests = arrangement.voices.map((note) => ({
+        key: note, pitch: note.pitch, duration: Math.max(.016, note.duration), timbre: voiceFor(note.family),
+        pulse: note.pulse, legato: note.articulation === "legato", outgoingLegato: note.outgoingLegato,
+        pressure: note.pressure, strike: note.strike, ring: note.ring,
+      }));
+      const clips = await instrument.prepareNotes(requests, { signal: controller.signal });
+      if (controller.signal.aborted) return null;
+      if (clips.size !== requests.length) throw new Error("Parte arrangiata non disponibile. Puoi scegliere Suona dal vivo.");
+      return { targets: arrangement.targets, clips };
+    } finally {
+      if (preparingLead === controller) preparingLead = null;
+    }
+  }
+
   async function start(mode, { previousCoverage = null, passagePractice = null } = {}) {
     if (mode !== screen || (mode === "gioca" && (campaignRun?.review || (touchLandscape.matches && !passagePractice)))) return;
     if (mode === "gioca" && $("game-format").value !== "frase" && !campaignSolo && !campaignRun && !concertRun &&
@@ -2972,6 +3005,14 @@
       const family = primaryFamily();
       const looksAtStart = equippedLooks;
       const voiceFor = (voiceFamily) => looksAtStart[voiceFamily ?? family].timbre;
+      const arranged = playing && $("game-performance-arranged").checked && performanceArrangement.supports(performanceItem.id, family)
+        ? await prepareArrangedLead(round, part, family, speed, voiceFor) : null;
+      if (token !== runToken) return;
+      if (playing && touchLandscape.matches && !passagePractice) {
+        loading = false;
+        refresh();
+        return;
+      }
       const sections = part.sections?.map((section) => ({ ...section, start: section.start / speed })) ?? [];
       const playingGroup = playing ? groupRun : null;
       const counterpart = playingGroup?.group.roles.find(({ id }) => id !== playingGroup.role.id);
@@ -3012,7 +3053,7 @@
         mode, round, speed, lead, beat, from, started: instrument.time + (guided ? -previewFrom + .14 : lead), paused: null,
         connectedPhrases: playing ? connectedPhrases(round.notes, family) : null, playedUntil: -Infinity,
         phrasedVoices: playing ? new WeakMap() : null,
-        family, voiceFor, sections, beats: sections.length ? part.beats.map((start) => start / speed) : [],
+        family, voiceFor, arranged, sections, beats: sections.length ? part.beats.map((start) => start / speed) : [],
         goal: practice ? null : phraseGoal, challenge: incomingChallenge, chart: part,
         group: playingGroup, campaign: playing && !practice ? campaignRun : null, fixedConcert: Boolean(concertRun),
         counterpart, take, takeEvents: playingGroup && !practice ? [] : null,
@@ -4269,10 +4310,13 @@
         const joined = earlierEnd !== undefined && phrase.preceding.status !== "missed" && Math.abs(when - earlierEnd) <= .045;
         const legato = joined ? (note.pitch === phrase.preceding.pitch ? undefined : true) : false;
         const outgoingLegato = family === "fisarmonica" && phrase?.following && note.pitch !== phrase.following.pitch;
+        const prepared = session.arranged?.targets.get(note)?.[0];
+        const sampleOffset = suspended === note ? Math.max(0, when - session.started - note.start) : 0;
         const release = playLead(note.pitch, when, duration, { live: true, musical: true, timbre: session.voiceFor(note.family),
           channel: note, legato, outgoingLegato, phrase: phrase?.phrase,
-          duck: !note.pulse, pulse: note.pulse, volume: note.pulse ? .82 : 1 });
-        session.playedUntil = Math.max(session.playedUntil, when + duration - session.started);
+          prepared: session.arranged?.clips.get(prepared), sampleOffset,
+          duck: !note.pulse, pulse: note.pulse, volume: (note.pulse ? .82 : 1) * (prepared?.volume ?? 1) });
+        session.playedUntil = Math.max(session.playedUntil, when + Math.max(duration, release.ringDuration ?? 0) - session.started);
         if (phrase) session.phrasedVoices.set(note, when + duration);
         ring = release.ringDuration;
         const event = captureGroupVoice(session, note, when - session.started, duration);
