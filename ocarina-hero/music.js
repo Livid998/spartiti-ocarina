@@ -19,6 +19,8 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
       hold: .4, look: 2.2, goodPoints: 67, pairGap: .21, adjacentGap: .10 },
   };
   const thumbReleaseTime = .07;
+  const sustainSeconds = { facile: .90, normale: .67, esperto: .54 };
+  const sustainingFamilies = new Set(["ocarina", "fisarmonica", "violoncello"]);
   const gradeLabels = { tranquillo: "Tranquillo", medio: "Medio", impegnativo: "Impegnativo" };
 
   function tempoTimeline(ticksPerBeat, tempoChanges = []) {
@@ -252,11 +254,14 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
     return phrases;
   }
 
-  function makePlayChart(chart, level = "esperto", { ornaments = false, speed, optimizeThumbs = true } = {}) {
+  function makePlayChart(chart, level = "esperto", { ornaments = false, speed, optimizeThumbs = true, sustainFamily } = {}) {
     const mode = gameModes[level] ?? gameModes.esperto;
     const playSpeed = Number.isFinite(speed) && speed > 0 ? speed : mode.speed;
     const phrases = phraseWindows(chart);
-    if (optimizeThumbs === "adaptive") return makeAdaptivePlayChart(chart, mode, playSpeed, phrases);
+    if (optimizeThumbs === "adaptive") {
+      const sustain = sustainFamily === undefined ? null : { family: sustainFamily, minimum: sustainSeconds[level] ?? sustainSeconds.esperto };
+      return makeAdaptivePlayChart(chart, mode, playSpeed, phrases, sustain);
+    }
     const notes = chart.notes.map((note) => ({ ...note }));
     if (!chart.sections) spaceGraceNotes(notes, chart.beats ?? [], phrases, playSpeed);
     let phrase = 0;
@@ -278,19 +283,26 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
       ornaments: groupOrnaments, playSpeed, guide: [] };
   }
 
-  function makeAdaptivePlayChart(chart, mode, speed, phrases) {
+  function canSustain(note, speed, sustain) {
+    return !note.pulse && sustainingFamilies.has(note.family ?? sustain.family) &&
+      (note.end - note.start) / speed >= sustain.minimum - .000001;
+  }
+
+  function makeAdaptivePlayChart(chart, mode, speed, phrases, sustain) {
     let phrase = 0;
     const notes = (chart.performanceNotes ?? chart.notes).map((note, attackId) => {
       while (phrases[phrase + 1]?.start <= note.start) phrase++;
-      return { ...note, attackId, phrase, hold: note.hold && note.end - note.start >= mode.hold };
+      const hold = sustain ? canSustain(note, speed, sustain) : note.hold && note.end - note.start >= mode.hold;
+      return { ...note, attackId, phrase, hold };
     });
-    const targets = adaptiveTargets(notes, chart, speed);
+    const targets = adaptiveTargets(notes, chart, speed, Boolean(sustain));
     assignAdaptivePads(targets, mode, speed);
+    if (sustain) clearConflictingHolds(targets, mode, speed);
     const needsSlowerTempo = connectAdaptiveSlides(targets, mode, speed);
     markAdaptiveArticulations(targets, speed);
     addLaneSpacing(targets);
     return { ...chart, notes, targets, mode, phrases, ornaments: false, playSpeed: speed,
-      adaptive: true, needsSlowerTempo, guide: [] };
+      adaptive: true, needsSlowerTempo, guide: [], ...(sustain ? { sustain } : {}) };
   }
 
   function isFixed(note) {
@@ -350,7 +362,7 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
       .sort((left, right) => left.attackId - right.attackId);
   }
 
-  function adaptiveTargets(notes, chart, speed) {
+  function adaptiveTargets(notes, chart, speed, preserveSustain) {
     const targets = [];
     const beats = chart.beats ?? [];
     let beat = 0;
@@ -375,7 +387,7 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
         continue;
       }
 
-      const ornament = tightOrnament(notes, index, speed);
+      const ornament = tightOrnament(notes, index, speed, preserveSustain);
       if (ornament) {
         targets.push(compoundTarget("ornament", ornament));
         index += ornament.length;
@@ -407,14 +419,14 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
     });
   }
 
-  function tightOrnament(notes, index, speed) {
+  function tightOrnament(notes, index, speed, preserveSustain) {
     for (const count of [3, 2]) {
       const members = notes.slice(index, index + count);
       if (members.length !== count || !compatibleMembers(members) ||
           new Set(members.map(({ pitch }) => pitch)).size !== count) continue;
       const anchor = members.at(-1);
       const body = members.slice(0, -1);
-      if (notes[index + count]?.start === anchor.start) continue;
+      if (notes[index + count]?.start === anchor.start || (preserveSustain && anchor.hold)) continue;
       const isGrace = body.every((note, position) => {
         const gap = (members[position + 1].start - note.start) / speed;
         return !note.hold && gap > .000001 && gap < .046 &&
@@ -549,6 +561,21 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
       readyAgain = Math.max(readyAgain, note.hold ? earliestRelease(note, mode, speed) : note.start);
     }
     if (first < targets.length) assign(first, targets.length, recent);
+  }
+
+  function clearConflictingHolds(targets, mode, speed) {
+    const recent = [];
+    for (const note of targets) {
+      const [pad] = note.pads;
+      const thumb = thumbOf(pad);
+      const previous = recent[thumb];
+      // A conflict can survive the search across phrase boundaries or a dense
+      // run. Keep both attacks and the written sound, and free this thumb.
+      if (previous?.hold && travelShortfall(previous, note, pad, mode, speed) > 0) {
+        previous.note.hold = false;
+      }
+      recent[thumb] = { note, pad, hold: note.hold };
+    }
   }
 
   function connectAdaptiveSlides(targets, mode, speed) {
@@ -963,7 +990,8 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
 
       const start = note.start - from;
       const end = Math.min(note.end, until) - from;
-      const target = { ...note, start, end, hold: note.hold && end - start >= .4 };
+      const target = { ...note, start, end };
+      target.hold = excerptHold(note, target, chart);
       delete target.slideFrom;
       if (members) {
         target.pitch = members[0].pitch;
@@ -982,18 +1010,21 @@ const OcarinaHeroMusic = ((midi, baseScores, repertoire) => {
     return { targets, needsSlowerTempo };
   }
 
+  function excerptHold(note, excerpt, chart) {
+    return note.hold && (chart.sustain ? canSustain(excerpt, chart.playSpeed, chart.sustain) : excerpt.end - excerpt.start >= .4);
+  }
+
   function practicePhrase(chart, preferredStart = 0, preferredEnd) {
     if (!chart.notes.length) return chart;
     const first = firstNoteAt(chart.notes, preferredStart);
     const pivot = chart.notes[first] ?? chart.notes[0];
     const from = pivot.start;
     const until = Math.min(chart.duration, preferredEnd > from ? preferredEnd : from + 8);
-    const notes = chart.notes.slice(first === chart.notes.length ? 0 : first, firstNoteAt(chart.notes, until)).map((note) => ({
-      ...note,
-      hold: note.hold && Math.min(note.end, until) - note.start >= .4,
-      start: note.start - from,
-      end: Math.min(note.end, until) - from,
-    }));
+    const notes = chart.notes.slice(first === chart.notes.length ? 0 : first, firstNoteAt(chart.notes, until)).map((note) => {
+      const excerpt = { ...note, start: note.start - from, end: Math.min(note.end, until) - from };
+      excerpt.hold = excerptHold(note, excerpt, chart);
+      return excerpt;
+    });
     addLaneSpacing(notes);
     const beats = chart.beats?.filter((beat) => beat >= from && beat < until).map((beat) => beat - from) ?? [];
     const origin = chart.from ?? 0;

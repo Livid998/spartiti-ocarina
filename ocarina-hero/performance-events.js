@@ -276,6 +276,7 @@ const OcarinaHeroPerformanceEvents = (() => {
     function add(number) { hash = Math.imul(hash ^ number, 0x01000193); }
     const families = { ocarina: 1, arpa: 2, fisarmonica: 3, tamburo: 4, clavicembalo: 5, pianoforte: 6, violoncello: 7 };
     if (chart.adaptive) add(0x67657331);
+    if (chart.sustain) add(0x736f7331);
     add(Math.round(chart.duration * 1e6));
     add(notes.length);
     for (const timing of ["hit", "perfect", "pair", "release", "releaseRatio", "goodPoints"]) {

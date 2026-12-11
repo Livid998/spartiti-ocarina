@@ -1,6 +1,6 @@
 "use strict";
 
-const release = "bardbound-32";
+const release = "fraseggio-33";
 importScripts("guest-scores.js?v=" + release, "concert-scores.js?v=" + release, "instrument-looks.js?v=" + release);
 const root = new URL("./", self.location.href);
 const cachePrefix = "ocarina-hero-offline-";

@@ -5,7 +5,8 @@ const OcarinaHeroProfileTransfer = (({ validateConcertProgress, concerts }) => {
   const localScoreId = /^(midi|score|edit)-[a-z0-9-]{1,140}$/i;
   const identifier = /^[a-z0-9][a-z0-9._-]{0,159}$/i;
   const levels = ["facile", "normale", "esperto"];
-  const variants = ["assistito", "assistito-v2", "gesti-v1"];
+  const adaptiveVariants = ["gesti-v1", "sostegni-v1", "attacchi-v1"];
+  const variants = ["assistito", "assistito-v2", ...adaptiveVariants];
   const scrollRates = [0.8, 1, 1.25, 1.5];
   const maxSongs = 256;
   const maxNotes = 200000;
@@ -69,7 +70,7 @@ const OcarinaHeroProfileTransfer = (({ validateConcertProgress, concerts }) => {
     check(slug(id) && typeof choice === "string" && (choice === "arrangement" || /^\d{1,4}$/.test(choice)) &&
       levels.includes(level) && (fields.length === 3 || fields.length === 4 && variants.includes(variant) ||
         fields.length === 5 && variant === "tempo" && number(fields[4], .5, 1.15) ||
-        fields.length === 6 && variant === "gesti-v1" && fields[4] === "tempo" && number(fields[5], .5, 1.15)));
+        fields.length === 6 && adaptiveVariants.includes(variant) && fields[4] === "tempo" && number(fields[5], .5, 1.15)));
     return JSON.stringify(fields);
   }
 

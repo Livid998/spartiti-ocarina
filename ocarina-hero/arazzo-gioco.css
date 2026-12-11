@@ -335,6 +335,10 @@ body[data-round="live"] #gioca {
   z-index: 3;
 }
 .game-screen .game-pads .pad .pad-receiver { top: 23%; opacity: .92; z-index: 2; }
+.game-screen .game-pads .pad.is-pressed[data-release-ready] .pad-receiver {
+  background: #fff3cc;
+  box-shadow: 0 0 0 2px #c99158bb, 0 0 9px #fff3cc99;
+}
 .game-screen .game-pads .pad:is([data-cued], [data-feedback="good"], [data-feedback="hold"]) {
   border-color: color-mix(in srgb, var(--lane) 66%, transparent);
   box-shadow: 0 0 9px color-mix(in srgb, var(--lane) 27%, transparent);
