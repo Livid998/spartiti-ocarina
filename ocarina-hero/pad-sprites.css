@@ -29,15 +29,6 @@
   aspect-ratio: 3 / 5;
 }
 
-#free-pads[data-family][data-pad-atlas] > .pad > :is(.pad-pitch, kbd) {
-  position: relative;
-  z-index: 1;
-  padding-inline: 3px;
-  border-radius: 4px;
-  background: #102127ed;
-  color: #fff3d4;
-  text-shadow: none;
-}
 
 :is(#pads, #free-pads)[data-pad-atlas][data-family="ocarina"] > .pad.is-pressed { --pad-frame-x: 100%; }
 #pads[data-pad-atlas][data-family="ocarina"] > .pad:is([data-gold-target]:not(.is-pressed), .is-pressed[data-feedback="hold"]) {

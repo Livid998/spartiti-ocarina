@@ -147,13 +147,6 @@
   pointer-events: none;
 }
 
-#shop-keyboard[data-family] button > :is(span, kbd) {
-  padding-inline: 3px;
-  border-radius: 3px;
-  background: #101d24ef;
-  color: #fff3d4;
-  line-height: 1.15;
-}
 
 #shop-keyboard[data-family="ocarina"] button:is(.is-playing, .is-previewed),
 #shop-keyboard[data-family="arpa"] button:nth-child(-n + 3):is(.is-playing, .is-previewed),

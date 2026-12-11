@@ -1,6 +1,6 @@
 "use strict";
 
-const release = "arazzo-strumenti-41";
+const release = "arazzo-menu-42";
 importScripts("guest-scores.js?v=" + release, "concert-scores.js?v=" + release, "instrument-looks.js?v=" + release,
   "cover-art.js?v=" + release);
 const root = new URL("./", self.location.href);

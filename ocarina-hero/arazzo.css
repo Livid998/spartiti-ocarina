@@ -65,8 +65,6 @@ body { background: radial-gradient(ellipse at 50% 0, #263c43, #0b151d 70%); }
 .wordmark img { width: 36px; height: 36px; border-radius: 0; outline: 0; }
 .wordmark span { font-variant-caps: small-caps; white-space: nowrap; }
 .app-bar-buttons { gap: 5px; }
-#import-button { min-width: 44px; min-height: 44px; }
-#import-button img { width: 29px; height: 29px; }
 
 .tabs, body[data-screen="gioca"] .tabs {
   grid-template-columns: none;

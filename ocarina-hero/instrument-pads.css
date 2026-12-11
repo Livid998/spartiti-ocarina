@@ -171,10 +171,6 @@
   transform: translateY(2px) scale(.96);
 }
 
-:where(#free-pads, #shop-keyboard)[data-family][data-look] > :is(.pad, [data-shop-note]) > :is(.pad-pitch, span) {
-  position: relative;
-  color: var(--key-ink);
-}
 
 :where(#pads, #free-pads, #shop-keyboard)[data-family="arpa"][data-look] > :is(.pad, [data-shop-note]) {
   --string-position: 50%;
@@ -201,19 +197,6 @@
   transform: translateX(-50%);
 }
 
-#pads[data-family="arpa"][data-look] .pad-receiver {
-  left: 50%;
-  width: 13px;
-  height: 6px;
-  border: 1px solid var(--lane-ink);
-  box-shadow: 0 0 0 2px #122630b5;
-}
-
-:where(#free-pads, #shop-keyboard)[data-family="arpa"][data-look] > :is(.pad, [data-shop-note]) > :is(.pad-pitch, span) {
-  padding-inline: 3px;
-  border-radius: 4px;
-  background: #171d29d1;
-}
 
 :where(#pads, #free-pads, #shop-keyboard)[data-family="arpa"][data-look] > :is(.pad, [data-shop-note]):is(.is-ringing, .is-playing, .is-previewed)::before {
   background: var(--string-glint);
@@ -256,10 +239,6 @@
 }
 
 :where(#free-pads, #shop-keyboard)[data-family="fisarmonica"][data-split][data-look] > :is(.pad, [data-shop-note]):nth-child(-n+3)::before { inset-block-start: 22%; }
-:where(#free-pads, #shop-keyboard)[data-family="fisarmonica"][data-split][data-look] > :is(.pad, [data-shop-note]):nth-child(-n+3) > :is(.pad-pitch, span) {
-  color: #fff4dc;
-  text-shadow: 0 1px 2px #110d14, 0 0 3px #110d14;
-}
 
 :where(#pads, #free-pads, #shop-keyboard)[data-family="fisarmonica"]:is([data-bellows="opening"], [data-bellows="closing"], [data-bellows="held"]) > :is(.pad, [data-shop-note]):is(.is-pressed, .is-playing, [data-feedback="hold"])::before {
   --reed-gloss: linear-gradient(140deg, #fff4df, #dbb58f 63%, #b98f73);

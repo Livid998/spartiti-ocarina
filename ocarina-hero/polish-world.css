@@ -1,5 +1,5 @@
 /* Shared surfaces for the journey, the collection and the workshop. */
-:is(#percorso, #profilo, #bottega, #instrument-gallery, #world-action-dialog) {
+:is(#percorso, #profilo, #bottega, #instrument-gallery, #shop-family-picker, #world-action-dialog) {
   --world-ink: #0d1d24;
   --world-panel: #142a32;
   --world-muted: #bdc5b7;
@@ -82,81 +82,118 @@
 #bottega .bottega-balance output { font-variant-numeric: tabular-nums; }
 #bottega .bottega-balance img { width: 25px; height: 25px; }
 
-#instrument-gallery .gallery-families {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.57rem), 1fr));
-  gap: 6px;
-  max-width: none;
-  margin: 0 0 11px;
-  overflow: visible;
-}
-
-#instrument-gallery .gallery-families .button {
-  display: flex;
-  flex-direction: column;
+#bottega .bottega-heading { gap: 5px 8px; }
+#bottega .bottega-heading-actions { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+#bottega .shop-inventory-toggle {
+  display: inline-flex;
   justify-content: center;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 3px 4px;
+  border: 0;
+  border-bottom: 1px solid #aa8d604e;
+  background: transparent;
+  color: #ffe2a9;
+  font: 730 .73rem/1.1 var(--ui-font);
+  text-align: start;
+  touch-action: manipulation;
+}
+#bottega .shop-inventory-toggle img { flex: 0 0 auto; width: 25px; height: 25px; object-fit: contain; }
+#bottega .shop-inventory-toggle span { max-width: 7em; text-wrap: balance; }
+#bottega .shop-inventory-toggle:hover { background: #d3b47924; }
+.world-family-toggle {
+  display: flex;
+  position: relative;
+  align-items: center;
   min-width: 0;
   width: 100%;
-  min-height: 53px;
-  padding: 3px;
-  border: 1px solid var(--world-line);
-  border-radius: 9px;
-  background: #10262e;
+  gap: 4px 8px;
+  min-height: 50px;
+  padding: 3px 8px;
+  margin-bottom: 7px;
+  border: 0;
+  border-top: 1px solid #b4926855;
+  border-bottom: 1px solid #b4926855;
+  background: linear-gradient(90deg, #10282b83, transparent 93%);
   color: var(--world-cream);
-  font-size: .71rem;
-  font-weight: 720;
-  line-height: 1.18;
-  letter-spacing: normal;
-  overflow-wrap: normal;
+  cursor: pointer;
+  font: 740 1.02rem/1.14 var(--ui-font);
+  text-align: start;
+  touch-action: manipulation;
 }
-
-#instrument-gallery .gallery-families button[aria-pressed="true"] {
-  border-color: var(--world-brass);
-  background: linear-gradient(152deg, #3c332a, #1d3030);
-  box-shadow: inset 0 0 0 1px #e3c08423;
+.world-family-toggle::-webkit-details-marker { display: none; }
+.world-family-toggle .world-family-icon { flex: 0 0 auto; width: 46px; height: 44px; object-fit: contain; }
+.world-family-toggle .world-family-arrow, #instrument-gallery .world-family-toggle .world-family-arrow {
+  width: 18px;
+  height: 18px;
+  margin-inline-start: auto;
+  object-fit: contain;
 }
-
-#instrument-gallery .gallery-families .button img { width: 39px; height: 34px; object-fit: contain; }
-
-#bottega .bottega-families {
+#bottega .world-family-toggle .world-family-arrow,
+#instrument-gallery .world-family-toggle .world-family-arrow { transform: rotate(90deg); }
+#instrument-gallery .gallery-family-picker[open] .world-family-arrow { transform: rotate(-90deg); }
+.world-sheet-heading { display: flex; align-items: center; justify-content: space-between; gap: 7px 10px; }
+.world-sheet-heading h2 { margin: 0; min-width: 0; }
+.world-sheet-heading form { flex: none; }
+#shop-family-picker { width: min(calc(100% - 24px), 445px); }
+:is(#shop-family-picker, #instrument-gallery) .world-family-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.3rem), 1fr));
+  grid-auto-flow: row;
+  grid-auto-columns: auto;
+  gap: 5px 8px;
+  margin: 7px 0 12px;
+  overflow: visible;
+}
+:is(#shop-family-picker, #instrument-gallery) .world-family-options button {
   display: flex;
+  align-items: center;
+  justify-content: start;
+  gap: 4px;
   min-width: 0;
-  max-width: 100%;
-  margin: 0 0 10px;
-  gap: 5px;
-  overflow: auto hidden;
-  overscroll-behavior-inline: contain;
-  scroll-snap-type: x proximity;
-  scrollbar-width: thin;
-  padding: 2px 2px 3px;
+  width: 100%;
+  min-height: 48px;
+  padding: 2px;
+  border: 0;
+  border-bottom: 1px solid var(--world-line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--world-cream);
+  text-align: start;
+  font: 720 .78rem/1.17 var(--ui-font);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+:is(#shop-family-picker, #instrument-gallery) .world-family-options button[aria-pressed="true"] {
+  border-bottom-color: #e6bd77;
+  background: linear-gradient(90deg, #a777415d, #936e2f13);
+}
+:is(#shop-family-picker, #instrument-gallery) .world-family-options button img {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 40px;
+  margin: 0;
+  image-rendering: auto;
+  object-fit: contain;
+}
+#shop-family-picker .world-sheet-heading {
+  margin-bottom: 7px;
+  padding-bottom: 6px;
   border-bottom: 1px solid var(--world-line);
 }
-#bottega .bottega-families button {
-  flex: 0 0 auto;
-  display: grid;
-  justify-items: center;
-  align-content: end;
-  min-width: max(80px, 5rem);
-  min-height: 53px;
-  gap: 2px;
-  padding: 2px 5px 5px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 7px 7px 0 0;
-  background: transparent;
-  box-shadow: none;
-  color: var(--world-muted);
-  font: 720 .72rem/1.15 var(--ui-font);
-  scroll-snap-align: start;
+#shop-family-picker .world-sheet-heading h2 {
+  font-size: clamp(1.25rem, 5vw, 1.7rem);
+  overflow-wrap: normal;
 }
-#bottega .bottega-families button[aria-pressed="true"] {
-  border-bottom-color: #e6bd77;
-  background: radial-gradient(ellipse at 50% 34%, #b17a4238, transparent 85%);
-  color: var(--world-cream);
+#shop-family-picker .world-sheet-heading img, #world-action-dialog .world-sheet-heading img {
+  margin: 0;
+  image-rendering: auto;
+  object-fit: contain;
 }
-#bottega .bottega-families img { width: 46px; height: 36px; object-fit: contain; }
+
 #bottega .bottega-layout, #bottega .bottega-display { min-width: 0; }
 #bottega .bottega-layout { grid-template-columns: minmax(0, 1fr); gap: 20px; }
 #bottega .bottega-display { gap: 7px; align-content: start; }
@@ -218,8 +255,7 @@
   z-index: 1;
   min-width: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
   align-items: baseline;
   align-content: center;
   padding: 5px 10px 7px;
@@ -229,7 +265,6 @@
 }
 #bottega .bottega-item-copy h2 { grid-area: 1 / 1; margin: 1px 0 2px; color: var(--world-cream); font: 750 clamp(1.47rem, 6.05vw, 2.5rem)/1.01 var(--display); overflow-wrap: anywhere; }
 #bottega .bottega-item-copy p { grid-column: 1 / -1; margin: 2px 0; color: var(--world-muted); font-size: .81rem; line-height: 1.23; overflow-wrap: anywhere; }
-#bottega .bottega-item-copy .shop-item-family { grid-area: 1 / 2; justify-self: end; color: #ead09a; font-size: .65rem; font-weight: 760; letter-spacing: .065em; text-transform: uppercase; }
 #bottega .bottega-item-copy .shop-sample-label { color: #f2d89e; font-size: .67rem; }
 #bottega .bottega-actions, #bottega .bottega-actions:has(#shop-course[hidden]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.45rem), 1fr)); gap: 5px; }
 #bottega .bottega-actions .button { min-height: 46px; gap: 4px; font-size: .81rem; text-wrap: balance; }
@@ -404,18 +439,65 @@
 #bottega #bardbound-shop .bardbound-song small img { flex: 0 0 auto; }
 
 /* The picker uses the workshop's iconography in a focused sheet. */
-#instrument-gallery { background: linear-gradient(165deg, #193038, #0d1d24 58%); border-color: var(--world-brass); }
+#instrument-gallery, #shop-family-picker, #world-action-dialog {
+  background: linear-gradient(165deg, #1d353b80, #0d1d24f0),
+    var(--polish-stitched-cloth, linear-gradient(165deg, #193038, #0d1d24 58%));
+  border-color: var(--world-brass);
+}
 #instrument-gallery :is(.gallery-heading, .gallery-footer) { border-color: var(--world-line); }
 #instrument-gallery .gallery-heading { gap: 8px; padding: 7px 10px; }
-#instrument-gallery .gallery-look { background: #142b32; border-color: var(--world-line); }
-#instrument-gallery .gallery-look[aria-pressed="true"] { background: linear-gradient(138deg, #3d342a, #213638); border-color: var(--world-brass); }
-#instrument-gallery .gallery-looks li.gallery-row { align-items: stretch; grid-template-columns: minmax(0, 1fr) minmax(0, auto); gap: 5px; }
-#instrument-gallery .gallery-looks .gallery-preview { min-width: 0; font-size: .75rem; white-space: normal; }
+#instrument-gallery .gallery-look {
+  min-width: 0;
+  grid-template-columns: 58px minmax(0, 1fr);
+  gap: 6px;
+  padding: 1px 3px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+#instrument-gallery .gallery-look > img { width: 58px; height: 48px; object-fit: contain; }
+#instrument-gallery .gallery-look[aria-pressed="true"] { background: linear-gradient(90deg, #8b5d3450, transparent); }
+#instrument-gallery .gallery-looks li.gallery-row {
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  gap: 5px;
+  padding: 1px 0 3px;
+  border-bottom: 1px solid var(--world-line);
+}
+#instrument-gallery .gallery-looks .gallery-preview {
+  width: 44px;
+  min-width: 44px;
+  padding: 3px;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, #9d6c3e3a, transparent 72%);
+}
+#instrument-gallery .gallery-preview img { width: 24px; height: 24px; }
 #instrument-gallery .gallery-equipped { color: var(--world-spring); }
 #instrument-gallery #gallery-family-status { color: var(--world-muted); line-height: 1.3; }
+#instrument-gallery #gallery-trial-link { min-height: 44px; margin-bottom: 3px; border: 0; background: transparent; text-decoration: underline; }
 
 /* Compact itinerary, then the chapter and the playable card list. */
 #percorso .course-stars:has(strong:empty) { visibility: hidden; }
+#percorso .course-segments {
+  gap: 5px;
+  padding: 0;
+  margin-bottom: 7px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+#percorso .course-segments button {
+  border: 0;
+  border-bottom: 1px solid var(--world-line);
+  border-radius: 0;
+}
+#percorso .course-segments button[aria-pressed="true"] {
+  border-bottom: 2px solid #e6bd77;
+  background: linear-gradient(0deg, #b37d413b, transparent 85%);
+  box-shadow: none;
+}
+#percorso .course-segments img { width: 34px; height: 34px; }
 #percorso .course-progress { display: grid; gap: 3px; padding: 0; margin: 0 0 7px; border: 0; background: transparent; }
 #percorso .course-progress p { margin: 0; color: var(--world-muted); }
 #percorso .course-progress progress { height: 5px; }
@@ -573,21 +655,39 @@
 #profilo .profile-next a { display: grid; width: 44px; min-height: 44px; place-content: center; border-radius: 8px; }
 #profilo .profile-next a:hover { background: #d3a9662a; }
 #profilo .profile-next a::after { position: absolute; inset: 0; content: ""; }
-#profilo .diary-stats, #profilo .profile-index { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.2rem), 1fr)); gap: 5px; }
+#profilo .diary-stats, #profilo .profile-index {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.3rem), 1fr));
+  gap: 4px;
+}
 #profilo .diary-stats { gap: 1px; border-top: 1px solid var(--world-line); border-bottom: 1px solid var(--world-line); }
-#profilo .diary-stats > div { min-width: 0; padding: 6px 8px; border: 0; border-inline-start: 1px solid var(--world-line); background: #17313951; border-radius: 0; }
-#profilo .diary-stats dt { display: flex; align-items: center; gap: 5px; }
-#profilo .diary-stats dt img { width: 19px; height: 19px; flex: 0 0 auto; object-fit: contain; }
+#profilo .diary-stats > div {
+  min-width: 0;
+  grid-template-rows: auto auto 1fr;
+  justify-items: center;
+  padding: 6px 3px;
+  border: 0;
+  border-inline-start: 1px solid var(--world-line);
+  background: #17313951;
+  border-radius: 0;
+  text-align: center;
+}
+#profilo .diary-stats dt { display: grid; align-content: start; justify-items: center; gap: 3px; min-height: 3.65rem; line-height: 1.14; }
+#profilo .diary-stats dt img { width: 25px; height: 25px; object-fit: contain; }
 #profilo .diary-stats :is(dt,dd) { overflow-wrap: anywhere; }
 #profilo .profile-index > button {
-  justify-content: start;
-  padding: 5px 4px;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  min-height: 60px;
+  padding: 3px 2px 6px;
   border: 0;
   border-radius: 0;
   border-bottom: 1px solid var(--world-line);
   color: var(--world-cream);
+  font-size: .74rem;
 }
-#profilo .profile-index > button img { width: 27px; height: 27px; object-fit: contain; }
+#profilo .profile-index > button img { width: 31px; height: 31px; object-fit: contain; }
 #profilo .profile-index > button:hover { background: #e4b5711a; }
 #profilo .profile-save-jump { align-items: center; gap: 6px; min-height: 44px; }
 #profilo .profile-section { min-width: 0; padding: 10px 0 0; border: 0; border-top: 1px solid var(--world-line); border-radius: 0; background: transparent; }
@@ -606,28 +706,33 @@
 #profilo .diary-backup { padding: 11px; border-radius: 11px; }
 #profilo :is([tabindex="-1"],#profile-sync) { scroll-margin-block: 12px 60px; }
 .world-empty { display: block; grid-column: 1 / -1; color: var(--world-muted); }
-#world-action-dialog { min-width: 0; background: linear-gradient(150deg, #20343a, #102028); border-color: var(--world-brass); }
-
-@media (max-width: 410px) {
-  #instrument-gallery .gallery-families { grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.56rem), 1fr)); }
-}
+#world-action-dialog { min-width: 0; }
+#world-action-dialog .world-sheet-heading { justify-content: start; margin-bottom: 7px; }
+#world-action-dialog .world-sheet-heading img { flex: 0 0 auto; }
+#world-action-description { color: var(--world-muted); line-height: 1.45; }
 
 @media (prefers-reduced-motion: reduce) {
   #bottega #shop-keyboard[data-layout="fisarmonica"]::after { transition: none; }
 }
 
 @media (max-width: 365px) {
+  :is(#shop-family-picker, #instrument-gallery) .world-family-options button { gap: 3px; font-size: .75rem; }
+  :is(#shop-family-picker, #instrument-gallery) .world-family-options button img { width: 35px; }
   #bottega .bottega-heading { margin-bottom: 6px; }
-  #bottega .shop-segments { margin-bottom: 7px; }
-  #bottega .bottega-families { margin-bottom: 8px; }
-  #bottega .bottega-portrait { height: 116px; }
+  #bottega .bottega-heading h1 { font-size: clamp(1.7rem, 8.5vw, 2.5rem); }
+  #bottega .bottega-heading-actions { gap: 3px 5px; }
+  #bottega .bottega-balance { gap: 3px; padding-inline: 5px 7px; }
+  #bottega .bottega-balance img { width: 21px; height: 21px; }
+  #bottega .shop-inventory-toggle span { max-width: 5.4em; }
+  #bottega .bottega-portrait { height: 136px; }
   #percorso .course-progress p { font-size: .74rem; }
   #percorso .course-segments { margin-bottom: 6px; }
   #percorso .world-course-panel { gap: 4px; }
   #percorso .bardbound-zone-art { min-height: 91px; }
   #percorso .bardbound-journey { gap: 5px; }
   #percorso .bardbound-dialogue { padding-block: 4px; }
+  #profilo .diary-rank-card { gap: 6px; padding-top: 10px; }
   #profilo .profile-instrument-picker { grid-template-columns: 50px minmax(0, 1fr) auto; }
-  #instrument-gallery .gallery-looks li.gallery-row { grid-template-columns: minmax(0, 1fr); }
-  #instrument-gallery .gallery-looks .gallery-preview { justify-self: end; }
+  #profilo .profile-instrument-picker > img { height: 52px; }
+  #profilo .profile-next { margin-block: 5px; }
 }

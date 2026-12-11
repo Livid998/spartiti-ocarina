@@ -61,14 +61,15 @@ body {
 }
 
 .app-shell .tabs a {
-  --tab-art-size: 41px;
   min-width: 0;
-  grid-template-rows: 43px auto;
+  grid-template-rows: clamp(44px, 13vw, 48px) auto;
   justify-items: center;
-  gap: 1px;
+  gap: 0;
   padding-inline: 1px;
   min-height: 60px;
-  border-radius: 9px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
 }
 
 .app-shell .tabs .tab-label {
@@ -77,13 +78,20 @@ body {
   line-height: 1.15;
 }
 
-.app-shell .tabs .tab-glyph { width: 43px; height: 43px; }
+.app-shell .tabs .tab-glyph { width: clamp(44px, 13vw, 48px); height: clamp(44px, 13vw, 48px); }
 .app-shell .tabs .tab-glyph > img { width: 100%; height: 100%; }
 .app-shell .tabs a[aria-current="page"] {
   color: #ffe4a8;
-  border-color: #b9995f8c;
-  background: radial-gradient(ellipse at 50% 0, #77633c63, transparent 85%), #2b322e;
-  box-shadow: inset 0 1px 0 #f6db9d3b, inset 0 -2px 0 #0b1c21;
+}
+.app-shell .tabs a[aria-current="page"] .tab-glyph > img { filter: drop-shadow(0 1px 5px #f4cb766a); }
+.app-shell .tabs a[aria-current="page"] .tab-label::after {
+  display: block;
+  width: 15px;
+  height: 3px;
+  margin: 3px auto 0;
+  content: "";
+  background: repeating-linear-gradient(135deg, #c79558 0 2px, #ffdc94 2px 4px);
+  border-radius: 3px;
 }
 
 .app-shell .tabs a img,
@@ -102,7 +110,15 @@ body {
 .button { white-space: normal; }
 .button.primary, .icon-button.primary { box-shadow: inset 0 1px 0 #fff0c8b0, 0 3px 4px #071116a8; }
 .button.secondary, .icon-button.secondary { border-color: #a68c5f8a; }
-.app-bar .icon-button img { width: 27px; height: 27px; }
+.app-bar .icon-button img { width: 31px; height: 31px; }
+.app-bar .icon-button.secondary,
+:is(dialog.sheet, dialog.music-workshop) .icon-button.secondary {
+  width: max(44px, 2.75rem);
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+:is(dialog.sheet, dialog.music-workshop) .icon-button.secondary img { width: 25px; height: 25px; }
 .button:is(:disabled, [aria-disabled="true"]), .icon-button:is(:disabled, [aria-disabled="true"]) { box-shadow: none; }
 :is(.button, .icon-button, .tabs a):focus-visible { outline: 2px solid #fff0b5; outline-offset: 2px; }
 
@@ -132,8 +148,7 @@ input[type="range"] { accent-color: var(--polish-amber); }
 
 @media (max-width: 370px) {
   .app-shell .tabs { gap: 2px; }
-  .app-shell .tabs a { --tab-art-size: 41px; min-height: 56px; grid-template-rows: 39px auto; }
-  .app-shell .tabs .tab-glyph { width: 39px; height: 39px; }
+  .app-shell .tabs a { min-height: 57px; }
   dialog.sheet, dialog.music-workshop { max-width: calc(100vw - 16px); }
 }
 

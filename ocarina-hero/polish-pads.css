@@ -45,27 +45,6 @@
   --pad-frame-x: 100%;
 }
 
-:is(#pads, #free-pads)[data-polish-atlas][data-family="violoncello"] > .pad:is(.is-bowing, .is-pressed) > .pad-face {
-  width: auto;
-  background: var(--pad-atlas) var(--pad-frame-x, 0%) var(--pad-frame-y, 0%) / 200% 200% no-repeat;
-  box-shadow: none;
-}
-:is(#pads, #free-pads)[data-polish-atlas][data-family="violoncello"] > .pad.is-pressed { --pad-frame-y: 100%; }
-:is(#pads, #free-pads)[data-polish-atlas][data-family="violoncello"] > .pad.is-bowing {
-  --pad-frame-x: 100%;
-  --pad-frame-y: 0%;
-}
-#pads[data-polish-atlas][data-family="violoncello"] > .pad[data-gold-target] {
-  --pad-frame-x: 100%;
-  --pad-frame-y: 100%;
-}
-
-#pads[data-layout="violoncello"] > .pad[data-bow-cue] > .pad-receiver::after {
-  content: "";
-  width: 25px;
-  height: 20px;
-  background: #422b29 url("assets/kit/pictograms/bow-cue.webp") center / 19px no-repeat;
-}
 
 @media (prefers-reduced-motion: no-preference) {
   :is(#pads, #free-pads)[data-polish-atlas] > .pad > .pad-face { transition: transform 65ms ease-out; }

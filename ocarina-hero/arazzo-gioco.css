@@ -383,19 +383,6 @@ body[data-round="live"] #gioca {
   opacity: .6;
   z-index: 1;
 }
-.game-screen .game-pads .pad::after {
-  left: 2px;
-  bottom: 3px;
-  width: calc(100% - 4px);
-  transform: scaleX(var(--sustain, 0));
-  transform-origin: left center;
-  z-index: 3;
-}
-.game-screen .game-pads .pad .pad-receiver { top: 23%; opacity: .92; z-index: 2; }
-.game-screen .game-pads .pad.is-pressed[data-release-ready] .pad-receiver {
-  background: #fff3cc;
-  box-shadow: 0 0 0 2px #c99158bb, 0 0 9px #fff3cc99;
-}
 .game-screen .game-pads .pad:is([data-cued], [data-feedback="good"], [data-feedback="hold"]) {
   border-color: color-mix(in srgb, var(--lane) 66%, transparent);
   box-shadow: 0 0 9px color-mix(in srgb, var(--lane) 27%, transparent);
@@ -405,10 +392,6 @@ body[data-round="live"] #gioca {
   border-color: #f0c977;
   color: var(--play-cream);
   box-shadow: 0 0 12px #f5cd6970;
-}
-.game-screen .game-pads .pad:is([data-gold-target], [data-feedback="perfect"], [data-feedback="pair"]) .pad-receiver {
-  background: #fff2ca;
-  box-shadow: 0 0 6px #fff3d4c0;
 }
 .game-screen .game-pads .pad[data-guide] { border-color: #c1e3ff; box-shadow: 0 0 10px #b1dbfc60; }
 .game-screen .game-pads .pad[data-feedback="miss"] { border-color: #e3957f; border-style: dashed; }
@@ -426,18 +409,12 @@ body[data-round="live"] #gioca {
   filter: brightness(1.19) saturate(1.17);
   transition-duration: 55ms;
 }
-.game-screen .game-pads .pad.is-pressed .pad-receiver {
-  opacity: 1;
-  background: #fff6d8;
-  box-shadow: 0 0 8px #fff3d4c0;
-}
 .game-screen .game-pads .pad.is-pressed:is([data-gold-target], [data-feedback="perfect"], [data-feedback="pair"]) {
   --key-art: var(--key-gold);
   --key-glow: #ffda7c73;
   border-color: #fff1bb;
 }
 .game-screen .game-pads .pad:focus-visible { outline: 2px solid #f8ebc6; outline-offset: -3px; }
-.game-screen .game-pads .pad kbd { z-index: 2; border-color: #e6cd9466; background: #111f25e0; color: #fff0cf; }
 
 body[data-round="result"] .game-screen { grid-template-rows: minmax(0, 1fr); }
 body[data-round="result"] .game-screen :is(.gamebar, .game-floor, .game-strip, #lanes, #lane-backdrop) { display: none; }

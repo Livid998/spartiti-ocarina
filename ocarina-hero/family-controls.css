@@ -30,27 +30,6 @@ body[data-round="live"] .game-floor:has(> #pads:is([data-layout="lira"], [data-l
   flex-direction: column;
   gap: 2px;
 }
-#pads:is([data-layout="lira"], [data-layout="tamburo"], [data-layout="violoncello"],
-  [data-layout="clavicembalo"], [data-layout="pianoforte"]) .pad-receiver {
-  left: 50%;
-}
-#pads:not([data-layout]) .pad > .pad-pitch { display: none; }
-:is(#pads, #free-pads)[data-layout] .pad > .pad-pitch {
-  z-index: 1;
-  max-width: 100%;
-  font-size: clamp(.70rem, 3vw, .95rem);
-  line-height: 1.12;
-  white-space: normal;
-}
-#pads:is([data-layout="lira"], [data-layout="tamburo"], [data-layout="violoncello"],
-  [data-layout="clavicembalo"], [data-layout="pianoforte"], [data-layout="fisarmonica"])
-  > .pad > .pad-pitch:not([hidden]) {
-  padding: 2px 3px;
-  border-radius: 3px;
-  background: #101b25e8;
-  color: #fff3d9;
-}
-#pads[data-layout] .pad:has(> .pad-pitch:not([hidden])) > kbd { margin-top: 0; z-index: 1; }
 
 :is(#pads, #free-pads)[data-layout="tamburo"] > .pad[data-key-kind="drum"] {
   --drum-rim: #e8c89b;
@@ -64,50 +43,6 @@ body[data-round="live"] .game-floor:has(> #pads:is([data-layout="lira"], [data-l
   --drum-shadow: #65704f;
 }
 
-:is(#pads, #free-pads)[data-layout="violoncello"] > .pad > .pad-face {
-  position: absolute;
-  inset: 9% auto 9% calc(50% - 1px);
-  z-index: 1;
-  display: block;
-  width: 2px;
-  height: auto;
-  border-radius: 2px;
-  background: #e5c692;
-  pointer-events: none;
-  opacity: .8;
-  transform-origin: center;
-}
-:is(#pads, #free-pads)[data-layout="violoncello"] > .pad:is(.is-bowing, .is-pressed) > .pad-face {
-  background: #fff0ab;
-  box-shadow: 0 0 8px #f7c573c4;
-  animation: bow-string 125ms ease-in-out infinite alternate;
-}
-:is(#pads, #free-pads)[data-layout="violoncello"] > .pad.is-bowing > .pad-face {
-  width: 3px;
-  box-shadow: 0 0 10px #f7c573e0, 0 0 20px #ec895f90;
-}
-#pads[data-layout="violoncello"] > .pad[data-bow-cue] > .pad-receiver::after {
-  position: absolute;
-  inset: 50% auto auto 50%;
-  display: grid;
-  width: 27px;
-  height: 17px;
-  place-items: center;
-  content: "↔";
-  transform: translate(-50%, -50%);
-  border: 1px solid #f8d69e;
-  border-radius: 6px;
-  background: #422b29;
-  color: #ffe2af;
-  font: 720 .78rem/1 system-ui, sans-serif;
-}
-@keyframes bow-string {
-  from { transform: skewX(-5deg); }
-  to { transform: skewX(5deg); }
-}
-@media (prefers-reduced-motion: reduce) {
-  :is(#pads, #free-pads)[data-layout="violoncello"] > .pad:is(.is-bowing, .is-pressed) > .pad-face { animation: none; }
-}
 
 :is(#pads, #free-pads):is([data-layout="clavicembalo"], [data-layout="pianoforte"]) {
   grid-template-columns: repeat(14, minmax(0, 1fr));
@@ -137,8 +72,6 @@ body[data-round="live"] .game-floor:has(> #pads:is([data-layout="lira"], [data-l
   border-color: #ddc8fa;
   box-shadow: inset 0 1px #efe0ff9c, 0 0 9px #bda4ed88;
 }
-#pads :is(.pad[data-key-kind="white"], .pad[data-key-kind="black"]) > .pad-receiver { top: 4px; }
-#pads .pad[data-key-kind="black"] > .pad-receiver { background: #d0b6f0; width: min(19%, 9px); }
 
 /* A single manual row keeps its natural height when the chart has no accidentals. */
 :is(#pads, #free-pads):is([data-layout="clavicembalo"], [data-layout="pianoforte"]):not(:has(> .pad[data-key-kind="black"]:not([hidden]))) {
@@ -153,13 +86,6 @@ body[data-round="live"] .game-floor:has(> #pads:is([data-layout="lira"], [data-l
   gap: 3px;
 }
 #free-pads[data-layout="fisarmonica"] > .pad:nth-child(4) { grid-column: 5; }
-:is(#pads, #free-pads)[data-layout="fisarmonica"] > .pad[data-key-kind="bass"] > .pad-pitch {
-  color: #ffdda0;
-}
-#pads[data-layout="fisarmonica"] > .pad > .pad-pitch {
-  padding-inline: 1px;
-  font-size: clamp(.62rem, 2.55vw, .77rem);
-}
 :is(#pads, #free-pads)[data-layout="fisarmonica"]::after {
   content: "";
   grid-column: 4;

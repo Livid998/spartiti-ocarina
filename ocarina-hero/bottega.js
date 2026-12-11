@@ -31,16 +31,15 @@ const OcarinaHeroShop = (() => {
     const display = element("shop-display");
     const art = element("shop-art");
     const keyboard = element("shop-keyboard");
-    const families = [...screen.querySelectorAll("[data-shop-family]")];
-    const shelves = [...screen.querySelectorAll("[data-shop-shelf]")];
+    const familyPicker = element("shop-family-picker");
+    const familyToggle = element("shop-family-toggle");
+    const families = [...familyPicker.querySelectorAll("[data-shop-family]")];
+    const inventoryToggle = element("shop-inventory-toggle");
+    const inventory = element("shop-spartiti");
     const pads = Array.from({ length: 12 }, (_, lane) => {
       const pad = document.createElement("button");
       pad.type = "button";
       pad.dataset.shopNote = lane;
-      const label = document.createElement("span");
-      const key = document.createElement("kbd");
-      key.setAttribute("aria-hidden", "true");
-      pad.append(label, key);
       OcarinaHeroPadArticulation.mount(pad);
       return pad;
     });
@@ -58,13 +57,13 @@ const OcarinaHeroShop = (() => {
     let audition;
     let purchasing = false;
 
-    function selectShelf(next) {
-      for (const control of shelves) {
-        const selected = control.dataset.shopShelf === next;
-        control.setAttribute("aria-pressed", String(selected));
-        element(control.getAttribute("aria-controls")).hidden = !selected;
-      }
-      if (next === "strumenti") return;
+    function showInventory(show) {
+      inventory.hidden = !show;
+      element("shop-strumenti").hidden = show;
+      inventoryToggle.setAttribute("aria-expanded", String(show));
+      element("shop-inventory-icon").src = "assets/kit/pictograms/" + (show ? "back" : "book") + ".webp";
+      element("shop-inventory-label").textContent = show ? "Torna agli strumenti" : "Spartiti in vendita";
+      if (!show) return;
       clearAudition();
       setKeyboard(false);
     }
@@ -131,7 +130,6 @@ const OcarinaHeroShop = (() => {
       element("shop-item-title").textContent = look.title;
       element("shop-item-voice").textContent = look.voice;
       element("shop-item-sample").hidden = !look.sample;
-      element("shop-item-family").textContent = state.familyName;
       display.dataset.family = family;
       keyboard.dataset.family = family;
       keyboard.dataset.look = look.id;
@@ -147,13 +145,14 @@ const OcarinaHeroShop = (() => {
       for (const [index, pad] of pads.entries()) {
         const lane = controls(family).find(({ id }) => id === index);
         pad.hidden = !lane;
+        OcarinaHeroPadArticulation.setCello(pad, Boolean(lane) && family === "violoncello");
         if (!lane) continue;
         const { label, key, kind, column } = lane;
         pad.dataset.keyKind = kind;
         pad.style.setProperty("--key-column", column);
-        pad.querySelector("span").textContent = label;
-        pad.querySelector("kbd").textContent = key;
         pad.setAttribute("aria-label", label === "Do↑" ? "Do acuto" : label);
+        pad.setAttribute("aria-keyshortcuts", key);
+        pad.title = label + " · " + key;
       }
       const directory = look.scene ? "assets/kit/variants/" : "assets/shop/objects/";
       const source = look.shopSrc ?? directory + look.id + ".webp";
@@ -173,7 +172,14 @@ const OcarinaHeroShop = (() => {
       element("shop-requirement").textContent = requirement;
       element("shop-requirement").hidden = !requirement;
 
-      for (const button of families) button.setAttribute("aria-pressed", String(button.dataset.shopFamily === family));
+      for (const button of families) {
+        const selected = button.dataset.shopFamily === family;
+        button.setAttribute("aria-pressed", String(selected));
+        if (selected) {
+          element("shop-family-icon").src = button.querySelector("img").src;
+          element("shop-family-label").textContent = button.querySelector("span").textContent;
+        }
+      }
       const options = looks[family].filter((option) => !option.sample).map((option) => [option, describe(family, option)]);
       const samples = looks[family].filter((option) => option.sample).map((option) => [option, describe(family, option)]);
       element("shop-owned-count").textContent = options.filter(([, entry]) => entry.owned && entry.unlocked).length + " su " + options.length + " in collezione";
@@ -204,7 +210,10 @@ const OcarinaHeroShop = (() => {
       element("shop-phrase").hidden = !playing;
       if (playing) return;
       for (const marker of markers) marker.className = "";
-      for (const pad of pads) pad.classList.remove("is-previewed");
+      for (const pad of pads) {
+        pad.classList.remove("is-previewed");
+        OcarinaHeroPadArticulation.setHeld(pad, pad.classList.contains("is-playing"));
+      }
       paintBellows();
     }
 
@@ -219,6 +228,7 @@ const OcarinaHeroShop = (() => {
       const pad = pads[index];
       pad.classList.toggle(className, down);
       pad.classList.toggle("is-released", !down && !pad.matches(".is-playing, .is-previewed"));
+      OcarinaHeroPadArticulation.setHeld(pad, pad.matches(".is-playing, .is-previewed"));
       if (down && family === "arpa") OcarinaHeroPadArticulation.pluck(pad);
       if (pad.dataset.keyKind === "treble") paintBellows();
     }
@@ -420,8 +430,18 @@ const OcarinaHeroShop = (() => {
       else message("Acquisto non disponibile. Riprova.");
     }
 
-    for (const button of shelves) button.addEventListener("click", () => selectShelf(button.dataset.shopShelf));
-    for (const button of families) button.addEventListener("click", () => select(button.dataset.shopFamily));
+    inventoryToggle.addEventListener("click", () => showInventory(inventory.hidden));
+    familyToggle.addEventListener("click", () => {
+      familyPicker.showModal();
+      familyToggle.setAttribute("aria-expanded", "true");
+      familyPicker.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+    });
+    familyPicker.addEventListener("close", () => familyToggle.setAttribute("aria-expanded", "false"));
+    for (const button of families) button.addEventListener("click", () => {
+      familyPicker.close();
+      select(button.dataset.shopFamily);
+      familyToggle.focus({ preventScroll: true });
+    });
     function chooseVariant(event) {
       const button = event.target.closest("[data-shop-variant]");
       if (!button) return;
@@ -520,6 +540,7 @@ const OcarinaHeroShop = (() => {
       },
       leave() {
         if (!active) return;
+        if (familyPicker.open) familyPicker.close();
         clearAudition();
         setKeyboard(false);
         active = false;

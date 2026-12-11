@@ -227,7 +227,7 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
     view = { tick: Math.max(0, Number(saved?.view?.tick) || 0), pitch: first?.pitch ?? 60,
       duration: 1, page: 0, selected: null, x: 0,
       zoom: zoomLevels.includes(saved?.view?.zoom) ? saved.view.zoom : 1,
-      y: Math.max(0, (127 - (first?.pitch ?? 60) - 5) * rowHeight) };
+      y: Math.max(0, (127 - (first?.pitch ?? 60) - 2) * rowHeight) };
     for (const key of ["pitch", "duration", "page", "x", "y"]) {
       const value = saved?.view?.[key];
       if (Number.isFinite(value) && value >= 0) view[key] = value;
@@ -403,9 +403,13 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
     }
     render();
     const x = pixels(view.tick - view.page * pageTicks());
+    const rulerHeight = ruler.offsetHeight;
     const y = (127 - view.pitch) * rowHeight;
     if (x < scroll.scrollLeft || x > scroll.scrollLeft + scroll.clientWidth - 90) scroll.scrollLeft = x;
-    if (y < scroll.scrollTop || y > scroll.scrollTop + scroll.clientHeight - 55) scroll.scrollTop = Math.max(0, y - 4 * rowHeight);
+    if (y < scroll.scrollTop || y + rulerHeight + rowHeight > scroll.scrollTop + scroll.clientHeight) {
+      const availableHalf = Math.max(0, (scroll.clientHeight - rulerHeight - rowHeight) / 2);
+      scroll.scrollTop = Math.max(0, y - Math.floor(availableHalf / rowHeight) * rowHeight);
+    }
     trackView();
   }
 
@@ -439,8 +443,12 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
     moveSelected(Math.max(0, note.start + direction * step()), note.pitch);
   }
 
+  function overlaps(note) {
+    return state.notes.some(({ id, start, end }) => id !== note.id && start < note.end && end > note.start);
+  }
+
   function replace(note, nextView) {
-    if (state.notes.some(({ id, start, end }) => id !== note.id && start < note.end && end > note.start)) {
+    if (overlaps(note)) {
       message("Qui suona già una nota. Scegli un altro punto.", true);
       return;
     }
@@ -538,7 +546,7 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
       scroll.scrollTop = y;
     }
     playhead.hidden = true;
-    $("editor-play-label").textContent = "Ascolta da qui";
+    $("editor-play-label").textContent = "Ascolta";
   }
 
   function leave() {
@@ -651,6 +659,18 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
       tone: Math.max(0, Math.min(127, 127 - Math.floor((y - rect.top) / rowHeight))) };
   }
 
+  function dragTarget({ note, resizing, x, y }, event) {
+    const shift = ticksAtWidth(event.clientX - x);
+    if (resizing) {
+      const next = state.notes.find(({ start }) => start > note.start);
+      const limit = Math.max(note.start + maxDurationBeats * state.ticksPerBeat, note.end);
+      return { ...note, end: Math.min(Math.max(note.start + 1, snap(note.end + shift)), next?.start ?? limit, limit) };
+    }
+    const start = Math.max(0, snap(note.start + shift));
+    const pitch = Math.min(127, Math.max(0, note.pitch - Math.round((event.clientY - y) / rowHeight)));
+    return { ...note, start, end: start + note.end - note.start, pitch };
+  }
+
   scroll.addEventListener("scroll", () => {
     if (!scroll.clientWidth || playing) return;
     view.x = scroll.scrollLeft;
@@ -665,7 +685,7 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
     navigate(Number(button.dataset.tick));
   });
   grid.addEventListener("click", (event) => {
-    if (lastDrag && performance.now() < lastDrag.until &&
+    if (lastDrag && event.detail > 0 && performance.now() < lastDrag.until &&
         Math.hypot(event.clientX - lastDrag.x, event.clientY - lastDrag.y) < 14) return;
     const button = event.target.closest("[data-note]");
     if (button) {
@@ -677,46 +697,55 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
     }
   });
   grid.addEventListener("pointerdown", (event) => {
+    if (!interaction) lastDrag = undefined;
     const button = event.target.closest("[data-note]");
     if (!button || event.button !== 0 || interaction) return;
-    const mode = event.target.closest("[data-resize]") ? "length" : "position";
+    const note = state.notes.find(({ id }) => id === Number(button.dataset.note));
+    if (!note) return;
+    if (playing) stop();
     interaction = {
-      button, mode, width: button.getBoundingClientRect().width, pointer: event.pointerId,
+      button, note, resizing: Boolean(event.target.closest("[data-resize]")), width: button.style.width,
+      pointer: event.pointerId,
       x: event.clientX, y: event.clientY, moved: false,
     };
     button.setPointerCapture(event.pointerId);
   });
   grid.addEventListener("pointermove", (event) => {
     if (interaction?.pointer !== event.pointerId) return;
-    const dx = event.clientX - interaction.x;
-    const dy = event.clientY - interaction.y;
-    const resizing = interaction.mode === "length";
-    interaction.moved ||= (resizing ? Math.abs(dx) : Math.hypot(dx, dy)) >= 5;
+    const { button, note, resizing, x, y } = interaction;
+    const dx = event.clientX - x;
+    const dy = event.clientY - y;
+    interaction.moved ||= (resizing ? Math.abs(dx) : Math.hypot(dx, dy)) >= 6;
     if (!interaction.moved) return;
-    if (resizing) interaction.button.style.width = Math.max(3, interaction.width + dx) + "px";
-    else interaction.button.style.transform = `translate(${dx}px,${dy}px)`;
+    const target = dragTarget(interaction, event);
+    const pageStart = view.page * pageTicks();
+    const left = Math.max(pageStart, target.start);
+    const end = Math.min(pageStart + pageTicks(), target.end);
+    const px = pixels(left - Math.max(pageStart, note.start));
+    const py = (note.pitch - target.pitch) * rowHeight;
+    button.dataset.drag = overlaps(target) ? "blocked" : "moving";
+    button.style.transform = `translate(${px}px,${py}px)`;
+    button.style.width = Math.max(2, pixels(end - left)) + "px";
   });
   for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
     grid.addEventListener(type, (event) => {
       if (interaction?.pointer !== event.pointerId) return;
-      const { button, x, y, moved, mode, width } = interaction;
+      const drag = interaction;
+      const { button, note, moved, resizing, width } = drag;
       interaction = null;
+      delete button.dataset.drag;
       button.style.transform = "";
-      button.style.width = width + "px";
+      button.style.width = width;
       if (type !== "pointerup" || !moved) return;
-      const note = state.notes.find(({ id }) => id === Number(button.dataset.note));
-      if (!note) return;
       lastDrag = { x: event.clientX, y: event.clientY, until: performance.now() + 180 };
+      const target = dragTarget(drag, event);
       view.selected = note.id;
-      if (mode === "length") {
-        const tick = snap(note.end + ticksAtWidth(event.clientX - x));
-        setDuration(Math.max(1, tick - note.start) / state.ticksPerBeat);
+      if (resizing) {
+        setDuration((target.end - note.start) / state.ticksPerBeat);
         render();
         return;
       }
-      const tick = snap(note.start + ticksAtWidth(event.clientX - x));
-      const tone = note.pitch - Math.round((event.clientY - y) / rowHeight);
-      moveSelected(tick, tone);
+      moveSelected(target.start, target.pitch);
     });
   }
   grid.addEventListener("keydown", (event) => {

@@ -96,7 +96,6 @@
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
-.workshop-key kbd { color: #d3c3a4; font-size: .68rem; }
 .workshop-key:disabled { opacity: .65; }
 .workshop-key[data-lit], .workshop-key:active:not(:disabled) {
   color: #241a10;
@@ -104,7 +103,6 @@
   border-color: #fff1bd;
   opacity: 1;
 }
-.workshop-key[data-lit] kbd, .workshop-key:active:not(:disabled) kbd { color: #46341e; }
 .music-workshop[data-mode="loop"] .workshop-keys[data-family="ocarina"] .workshop-key:nth-child(-n+3) { border-color: #95bbba; }
 .music-workshop[data-mode="loop"] .workshop-keys[data-family="ocarina"] .workshop-key:nth-child(4) { margin-inline-start: 4px; }
 .workshop-keys[data-family="arpa"] {
@@ -128,13 +126,6 @@
   border-radius: 2px;
   pointer-events: none;
 }
-.workshop-keys[data-family="arpa"] .workshop-key > :is(strong, kbd) {
-  position: relative;
-  padding-inline: 3px;
-  border-radius: 4px;
-  background: #23263a;
-}
-.workshop-keys[data-family="arpa"] .workshop-key > strong { font-size: clamp(.72rem, 3.2vw, .93rem); }
 .workshop-keys[data-family="arpa"] .workshop-key:is([data-lit], :active:not(:disabled)) {
   background: linear-gradient(168deg, #775f94, #4a3e65);
   border-color: #f0dfab;
@@ -144,7 +135,6 @@
   background: #e8d1ff;
   box-shadow: 0 0 8px #d9b9ffa0;
 }
-.workshop-keys[data-family="arpa"] .workshop-key:is([data-lit], :active:not(:disabled)) > kbd { color: #f6e2b9; }
 .workshop-actions { margin-top: 14px; }
 .workshop-actions .button { min-height: 44px; }
 

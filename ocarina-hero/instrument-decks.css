@@ -33,21 +33,13 @@
   pointer-events: none;
   background: transparent;
 }
-:is(#pads, #free-pads, #shop-keyboard, .workshop-keys):is([data-family="arpa"], [data-family="violoncello"])
-  > :is(.pad, [data-shop-note], .workshop-key) > :is(.pad-pitch, span:not([class]), strong, kbd):not([hidden]) {
-  position: relative;
-  z-index: 2;
-  border-radius: 3px;
-  color: #fff3d4;
-  background: #101d24ec;
-}
-:is(#pads, #free-pads)[data-polish-atlas]:is([data-family="arpa"], [data-family="violoncello"]) > .pad > .pad-face {
+:is(#pads, #free-pads)[data-polish-atlas][data-family="arpa"] > .pad > .pad-face {
   inset: 0;
   opacity: .46;
   animation: none;
   transform: none;
 }
-#bottega #shop-keyboard[data-custom-atlas]:is([data-family="arpa"], [data-family="violoncello"]) > button::before,
+#bottega #shop-keyboard[data-custom-atlas][data-family="arpa"] > button::before,
 .music-workshop .workshop-keys[data-pad-art][data-family="arpa"] .workshop-key::before {
   inset: 0;
   width: auto;
@@ -63,8 +55,19 @@
 }
 :is(#pads, #free-pads)[data-layout="violoncello"] > .pad,
 #bottega #shop-keyboard[data-layout="violoncello"] > button {
-  background: linear-gradient(90deg, #302724, #594131 47%, #3b2a25 71%, #251f24);
+  background: linear-gradient(90deg, #211d1e, #614637 48%, #382a25 72%, #211b21);
   border-color: #b9885898;
+  box-shadow: inset 1px 0 #d9a8715e, inset -1px 0 #140e13a8, inset 0 -3px #20191c;
+}
+[data-family="violoncello"] .tone-strand { display: none; }
+:is(#pads, #free-pads)[data-family="violoncello"] > .pad > .pad-face,
+#bottega #shop-keyboard[data-family="violoncello"] > button::before { display: none; }
+.tone-line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
 }
 .tone-strand {
   position: absolute;
@@ -111,23 +114,15 @@
 [data-family="violoncello"] :is(.is-pressed, .is-playing, .is-previewed, [data-bow-cue]) .tone-contact {
   opacity: calc(.5 + var(--bow-pressure, .55) * .5);
 }
-[data-family="violoncello"] :is(.is-pressed, .is-playing, .is-previewed) .tone-strand {
-  background: #ffe2aa;
-  box-shadow: 0 0 4px #edba79;
-}
 [data-family="violoncello"] .is-bowing .tone-contact {
   box-shadow: 0 0 9px #fff3ad, 0 2px 6px #0d0a0b;
 }
 @media (prefers-reduced-motion: no-preference) {
   [data-family="violoncello"] .tone-contact { transition: left 55ms linear, rotate 100ms ease-out, opacity 90ms linear; }
-  [data-family="violoncello"] :is(.is-pressed, .is-playing, .is-previewed) .tone-strand {
-    animation: strand-bow 140ms ease-in-out infinite alternate;
-  }
   :is(#pads, #free-pads)[data-pad-atlas][data-family="fisarmonica"] > .pad.is-pressed > .pad-face {
     transform: translateY(3px) scale(.97);
   }
 }
-@keyframes strand-bow { from { transform: skewX(-4deg); } to { transform: skewX(4deg); } }
 @media (prefers-reduced-motion: reduce) {
   [data-family="arpa"] :is(.is-ringing, .is-playing, .is-previewed, [data-lit]) .tone-contact { opacity: .28; }
 }
@@ -225,30 +220,12 @@
 :is(#pads, #free-pads, #bottega #shop-keyboard):is([data-layout="pianoforte"], [data-layout="clavicembalo"]) > button:is([data-cued], .is-playing, .is-pressed, .is-previewed) {
   border-bottom-color: #be7433;
 }
-:is(#pads, #free-pads, #bottega #shop-keyboard):is([data-layout="pianoforte"], [data-layout="clavicembalo"]) > button > :is(.pad-pitch, span:not([class]), kbd):not([hidden]) {
-  position: relative;
-  z-index: 1;
-  padding: 0;
-  margin: 0;
-  background: transparent;
-  color: inherit;
-  border: 0;
-  font-variant-numeric: tabular-nums;
-  text-shadow: none;
-  line-height: 1.2;
+#gioca #pads > .pad:is([data-cued], [data-armed], [data-guide], [data-bow-cue], [data-release-ready], [data-gold-target]) {
+  --key-light: var(--lane);
+  border-color: var(--key-light);
+  outline: 2px solid var(--key-light);
+  outline-offset: -2px;
+  box-shadow: 0 0 6px color-mix(in srgb, var(--key-light) 70%, transparent);
 }
-#pads:is([data-layout="pianoforte"], [data-layout="clavicembalo"]) > .pad > .pad-receiver {
-  top: 3px;
-  width: 10px;
-  background: #706358;
-  opacity: .7;
-}
-#pads:is([data-layout="pianoforte"], [data-layout="clavicembalo"]) > .pad[data-key-kind="black"] > .pad-receiver { background: #e7c7a2; }
-#pads:is([data-layout="pianoforte"], [data-layout="clavicembalo"]) > .pad:is([data-cued], [data-gold-target]) > .pad-receiver {
-  background: #ffce63;
-  opacity: 1;
-  box-shadow: 0 0 6px #b66c20;
-}
-@media (hover: none) and (pointer: coarse) {
-  :is(#pads, #free-pads, #bottega #shop-keyboard):is([data-layout="pianoforte"], [data-layout="clavicembalo"]) > button > kbd { display: none; }
-}
+#gioca #pads > .pad:is([data-gold-target], [data-bow-cue]) { --key-light: #ffd77d; }
+#gioca #pads > .pad:is([data-release-ready], [data-guide]) { --key-light: #d3efe3; }

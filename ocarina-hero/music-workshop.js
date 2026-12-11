@@ -69,10 +69,6 @@ const OcarinaHeroWorkshop = (() => {
       button.type = "button";
       button.className = "workshop-key";
       button.dataset.lane = lane;
-      const label = document.createElement("strong");
-      const key = document.createElement("kbd");
-      key.setAttribute("aria-hidden", "true");
-      button.append(label, key);
       OcarinaHeroPadArticulation.mount(button);
       button.addEventListener("click", (event) => {
         if (!event.detail) strike(lane);
@@ -119,9 +115,9 @@ const OcarinaHeroWorkshop = (() => {
         button.hidden = !control;
         if (!control) continue;
         const { label, key } = control;
-        button.querySelector("strong").textContent = label;
-        button.querySelector("kbd").textContent = key;
         button.setAttribute("aria-label", (label === "Do↑" ? "Do acuto" : label) + ", tasto " + key);
+        button.setAttribute("aria-keyshortcuts", key);
+        button.title = label + " · " + key;
       }
     }
 
