@@ -1,6 +1,6 @@
 "use strict";
 
-const release = "arazzo-menu-42";
+const release = "arazzo-locandina-45";
 importScripts("guest-scores.js?v=" + release, "concert-scores.js?v=" + release, "instrument-looks.js?v=" + release,
   "cover-art.js?v=" + release);
 const root = new URL("./", self.location.href);
@@ -68,6 +68,7 @@ const assets = new Set([
   "repertoire.js?v=" + release,
   "guest-scores.js?v=" + release,
   "concert-scores.js?v=" + release,
+  "thumb-planner.js?v=" + release,
   "instrument-layouts.js?v=" + release,
   "pad-articulation.js?v=" + release,
   "music.js?v=" + release,
@@ -112,7 +113,7 @@ const assets = new Set([
   ...["tessuto", "cornice", "piano-avorio", "piano-ebano", "cembalo-avorio", "cembalo-ebano"]
     .map((name) => "assets/polish/trame/" + name + ".webp"),
   ...["palco-ascolta", "medaglia-grado"].map((name) => "assets/polish/trame/" + name + ".webp"),
-  ...["audio", "impostazioni", "filtri", "indietro", "riprova", "condividi", "salva", "qr"]
+  ...["audio", "impostazioni", "filtri", "indietro", "riprova", "condividi", "salva", "qr", "diario"]
     .map((name) => "assets/polish/icone-aperta/" + name + ".webp"),
   ...["brani", "percorso", "suona", "bottega", "profilo"].map((section) => "assets/polish/navigation/" + section + ".webp"),
   ...OcarinaHeroCoverArt.paths,

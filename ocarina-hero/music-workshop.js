@@ -450,7 +450,7 @@ const OcarinaHeroWorkshop = (() => {
       mode = requested;
       const byEar = mode === "ear";
       dialog.dataset.mode = mode;
-      node("emblem").src = byEar ? "assets/kit/pictograms/headphones.webp" : "assets/kit/pictograms/badge-ensemble.webp";
+      node("emblem").src = byEar ? "assets/polish/icone-aperta/audio.webp" : "assets/kit/pictograms/badge-ensemble.webp";
       dialog.querySelector("h2").textContent = byEar ? "A orecchio" : "Suona con te stesso";
       node("ear-level").hidden = !byEar;
       memory.hidden = !byEar;

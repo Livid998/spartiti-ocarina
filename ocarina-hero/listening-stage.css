@@ -108,6 +108,7 @@
   background: linear-gradient(165deg, #f8dca0, #cd9a54);
 }
 #ascolta .listen-controls .icon-button img { width: 27px; height: 27px; }
+#ascolta #listen-status:empty { display: none; }
 #ascolta .time-row { justify-self: center; }
 #ascolta .time-row progress { accent-color: #e3b976; }
 #ascolta progress::-webkit-progress-value { background: linear-gradient(90deg, #b37d41, #f4cc91); }
@@ -117,6 +118,12 @@
   border-top: 0;
   padding-block-start: 10px;
   background: repeating-linear-gradient(90deg, #a3824f80 0 4px, transparent 4px 8px) left top / 100% 1px no-repeat;
+}
+
+@media (max-width: 360px) {
+  #ascolta .listen-controls { gap: 4px; }
+  #ascolta .listen-controls .play-toggle { padding-inline: 8px; }
+  #ascolta .listen-controls select { padding-inline-start: 6px; }
 }
 
 @media (max-height: 535px) and (orientation: landscape) {
