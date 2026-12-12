@@ -1957,20 +1957,38 @@
     else openSong(item);
   }
 
-  function editionIcons(item) {
-    const scores = editions.get(item.id);
-    if (!scores) return null;
+  function libraryEditions(item) {
+    const families = new Map();
+    let ensemble = null;
+    for (const score of editions.get(item.id) ?? []) {
+      const instruments = editionFamilies(score);
+      const solo = instruments.length === 1;
+      const unlocked = canPlayEdition(item, score);
+      if (!solo) ensemble = Boolean(ensemble || unlocked);
+      for (const family of instruments) {
+        const status = families.get(family);
+        families.set(family, { solo: solo || Boolean(status?.solo), unlocked: unlocked || Boolean(status?.unlocked) });
+      }
+    }
+    return { families, ensemble };
+  }
+
+  function editionIcons({ families, ensemble }, showAccess = true) {
+    if (!families.size) return null;
     const container = document.createElement("span");
     container.className = "song-edition-icons";
-    const [base] = scores;
-    const family = editionFamilies(base)[0];
-    const instrument = editionIcon(familyIcon(family));
-    instrument.alt = instrument.title = editionName(item, base);
-    container.append(instrument);
-    const ensemble = scores.find((score) => editionFamilies(score).length > 1);
-    if (ensemble) {
+    for (const [family, { solo, unlocked }] of families) {
+      const instrument = editionIcon(familyIcon(family));
+      const locked = showAccess && !unlocked;
+      const label = timbres[family].label + (solo ? "" : " · Solo in Ensemble") + (locked ? " · Da sbloccare" : "");
+      instrument.dataset.family = family;
+      instrument.toggleAttribute("data-edition-locked", locked);
+      instrument.alt = instrument.title = label;
+      container.append(instrument);
+    }
+    if (ensemble !== null) {
       const marker = editionIcon("assets/kit/pictograms/badge-ensemble.webp", "edition-marker");
-      marker.alt = marker.title = canPlayEdition(item, ensemble) ? "Ensemble" : "Ensemble da sbloccare";
+      marker.alt = marker.title = !showAccess || ensemble ? "Ensemble" : "Ensemble da sbloccare";
       container.append(marker);
     }
     return container;
@@ -1986,7 +2004,7 @@
     return img;
   }
 
-  function libraryRow({ item, choice, grade, duration }, level, evaluation) {
+  function libraryRow({ item, choice, grade, duration, availableEditions }, level, evaluation) {
     const row = document.createElement("li");
     const button = document.createElement("button");
     button.type = "button";
@@ -2022,7 +2040,7 @@
     footer.append(metadata);
     const side = document.createElement("span");
     side.className = "song-card-marks";
-    const illustrations = editionIcons(item);
+    const illustrations = editionIcons(availableEditions);
     if (illustrations) side.append(illustrations);
     if (!access.unlocked) {
       const lock = editionIcon("assets/kit/pictograms/edition-lock.webp", "song-lock");
@@ -2074,6 +2092,8 @@
       const title = document.createElement("strong");
       title.textContent = songTitle(item);
       copy.append(title);
+      const illustrations = editionIcons(libraryEditions(item), false);
+      if (illustrations) copy.append(illustrations);
       button.append(art, copy, editionIcon("assets/kit/pictograms/chevron-right.webp", "spotlight-arrow"));
       button.addEventListener("click", () => openSong(item));
       row.append(button);
@@ -2086,13 +2106,14 @@
     const focused = document.activeElement?.dataset.song;
     const genre = $("genre-filter").value;
     const difficulty = $("grade-filter").value;
+    const family = $("instrument-filter").value;
     const readyOnly = Boolean(journey && $("library-ready-only").checked);
     const terms = searchText($("library-search").value).trim().split(/\s+/).filter(Boolean);
     $("library-available").hidden = !journey;
-    const filterCount = Number(Boolean(genre)) + Number(Boolean(difficulty)) + Number(readyOnly);
+    const filterCount = [genre, difficulty, family, readyOnly].filter(Boolean).length;
     $("library-filter-count").hidden = !filterCount;
     write("library-filter-count", String(filterCount));
-    renderSpotlight(!genre && !difficulty && !terms.length && !readyOnly);
+    renderSpotlight(!filterCount && !terms.length);
     for (const chip of $("brani").querySelectorAll("[data-genre]")) {
       chip.setAttribute("aria-pressed", String(chip.dataset.genre === genre));
     }
@@ -2105,11 +2126,14 @@
         const searchable = searchText([songTitle(item), item.title, item.author, item.genre].filter(Boolean).join(" "));
         if (!terms.every((term) => searchable.includes(term))) continue;
       }
+      const availableEditions = libraryEditions(item);
+      const selectedInstrument = availableEditions.families.get(family);
+      if (family && (!selectedInstrument || (readyOnly && !selectedInstrument.unlocked))) continue;
       const choice = trackChoice(item);
       const base = editions.get(item.id)?.[0] ?? item;
       const { grade, effort, notation } = trackChart(base, base === item ? choice : "0");
       if (difficulty && difficulty !== grade) continue;
-      groups.get(category).push({ item, choice, grade, effort, duration: notation.duration });
+      groups.get(category).push({ item, choice, grade, effort, duration: notation.duration, availableEditions });
     }
     const level = $("game-mode").value;
     const sections = [];
@@ -5444,6 +5468,7 @@
       libraryReturnId = undefined;
       $("genre-filter").value = "personali";
       $("grade-filter").value = "";
+      $("instrument-filter").value = "";
       $("library-search").value = "";
       $("library-ready-only").checked = false;
       $("brani").scrollTop = 0;
@@ -5674,6 +5699,7 @@
   $("library-clear-filters").addEventListener("click", () => {
     $("genre-filter").value = "";
     $("grade-filter").value = "";
+    $("instrument-filter").value = "";
     $("library-search").value = "";
     $("library-ready-only").checked = false;
     renderLibrary();
@@ -5692,6 +5718,7 @@
     revealLibraryGenre();
   });
   $("grade-filter").addEventListener("change", renderLibrary);
+  $("instrument-filter").addEventListener("change", renderLibrary);
   $("library-ready-only").addEventListener("change", renderLibrary);
   $("game-mode").addEventListener("change", () => {
     configureGame();

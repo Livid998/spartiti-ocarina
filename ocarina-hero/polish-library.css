@@ -198,6 +198,8 @@
 .library-screen .spotlight-song > .spotlight-arrow { display: none; }
 .library-screen .spotlight-copy { min-width: 0; padding: 6px 8px 8px; }
 .library-screen .spotlight-song strong { display: block; overflow: visible; font-size: 1.06rem; overflow-wrap: anywhere; }
+.library-screen .spotlight-copy .song-edition-icons { margin: 4px 0 0; padding: 0; }
+.library-screen .spotlight-copy .song-edition-icons img { width: 23px; height: 20px; object-fit: contain; }
 .library-screen .library-sections { gap: 24px; }
 .library-screen .library-section-title {
   gap: 10px;
@@ -236,7 +238,7 @@
 }
 
 .song-card .song-card-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 0 7px; }
-.song-card .song-card-marks { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.song-card .song-card-marks { display: flex; align-items: center; flex-wrap: wrap; min-width: 0; gap: 4px; }
 .song-card .song-symbol {
   width: var(--song-thumb);
   height: var(--song-thumb);
@@ -254,8 +256,9 @@
 .song-card .song-description :is(strong, small) { white-space: normal; }
 .song-card .song-description .song-author { font-size: .88rem; color: #dde4db; }
 .song-card .song-description .song-meta { font-size: .76rem; margin-block: 0; }
-.song-card .song-edition-icons { margin: 0; gap: 4px; }
+.song-card .song-edition-icons { min-width: 0; margin: 0; gap: 4px; }
 .song-card .song-edition-icons img { width: 25px; height: 23px; object-fit: contain; }
+.song-card .song-edition-icons [data-edition-locked] { opacity: .76; }
 .song-card :is(.song-edition-icons .edition-marker, .song-lock) { width: 19px; height: 18px; object-fit: contain; }
 .song-card .song-record { display: flex; align-items: center; gap: 3px; font-size: .71rem; }
 .song-card .song-record img { width: 15px; height: 15px; }
