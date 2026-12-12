@@ -5143,10 +5143,11 @@
     const columns = layout.columns ?? (manual ? 7 : layout.lanes.length);
     const width = (rackGeometry?.width ?? 0) / columns;
     const left = rackGeometry?.left ?? 0;
+    const blackWidth = layout.id === "pianoforte" ? .9 : layout.compact ? .86 : .7;
     const result = [];
     for (const { id, column, kind, label } of layout.lanes) {
       const black = kind === "black";
-      result[id] = { x: left + (column + .5) * width, width: manual && black ? width * (layout.compact ? .86 : .7) : width,
+      result[id] = { x: left + (column + .5) * width, width: manual && black ? width * blackWidth : width,
         kind, black, label };
     }
     boundsByLayout.set(layout, result);

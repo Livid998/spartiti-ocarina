@@ -191,10 +191,13 @@
   --key-ebony: url("assets/polish/trame/cembalo-ebano.webp");
   --key-rail: #75472d;
 }
+#gioca #pads[data-layout="pianoforte"],
 :is(#pads, #free-pads, #bottega #shop-keyboard)[data-layout="clavicembalo"][data-compact-manual] {
   --keyboard-depth: clamp(110px, 16dvh, 132px);
-  grid-template-columns: repeat(8, minmax(0, 1fr));
   grid-template-rows: minmax(48px, 48%) minmax(54px, 1fr);
+}
+:is(#pads, #free-pads, #bottega #shop-keyboard)[data-layout="clavicembalo"][data-compact-manual] {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
 }
 :is(#pads, #free-pads, #bottega #shop-keyboard)[data-layout="clavicembalo"][data-compact-manual] > button[data-key-kind="black"] {
   width: 86%;
@@ -238,6 +241,9 @@
   color: #fff1cf;
   box-shadow: 0 3px 4px #211715ba;
 }
+#gioca #pads[data-layout="pianoforte"] > button[data-key-kind="black"] {
+  width: 90%;
+}
 :is(#pads, #free-pads, #bottega #shop-keyboard):is([data-layout="pianoforte"], [data-layout="clavicembalo"]) > button :is(.pad-face, .tone-motion),
 :is(#pads, #free-pads)[data-layout]:is([data-layout="pianoforte"], [data-layout="clavicembalo"]) > button::before {
   display: none;
@@ -280,6 +286,25 @@
 #gioca #pads > .pad:is([data-gold-target], [data-bow-cue]) { --key-light: #ffd77d; }
 #gioca #pads > .pad:is([data-release-ready], [data-guide]) { --key-light: #d3efe3; }
 #gioca #pads > .pad[data-feedback="perfect"] { --key-light: #ffd087; }
+
+#gioca #pads[data-layout="pianoforte"] > .pad:is([data-cued], [data-recovery-target])::before {
+  content: "";
+  display: block;
+  position: absolute;
+  z-index: 2;
+  inset: auto auto 26% 50%;
+  width: min(60%, 26px);
+  height: 7px;
+  border: 1px solid #264642;
+  border-radius: 999px;
+  background: var(--key-light, #a4e7d8);
+  box-shadow: 0 0 0 2px #172f3559, 0 0 6px var(--key-light, #a4e7d8);
+  transform: translate(-50%, 50%);
+  pointer-events: none;
+}
+#gioca #pads[data-layout="pianoforte"] > .pad[data-key-kind="black"]:is([data-cued], [data-recovery-target])::before {
+  bottom: 50%;
+}
 
 #gioca .pad-strike {
   position: absolute;
