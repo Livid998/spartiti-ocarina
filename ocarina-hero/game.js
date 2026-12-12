@@ -138,7 +138,12 @@
   const editions = new Map(presets.map((source) => {
     const written = repertoire.get(source.id);
     const base = written?.base ?? (source.id === harpPieceId ? harpWarmup : source) ?? source;
-    const scoreList = [base, ...(base === source ? [] : [source]), ensembles.get(source.id),
+    const scoresWithParts = [
+      ...OcarinaHeroClassicalPerformances.editionsFor(source),
+      ...OcarinaHeroConcertPerformances.editionsFor(source),
+      ...OcarinaHeroTraditionalPerformances.editionsFor(source),
+    ];
+    const scoreList = [base, ...scoresWithParts, ...(base === source ? [] : [source]), ensembles.get(source.id),
       ...(written?.alternatives ?? []), ...(bardboundCatalog?.editionsFor(source) ?? [])].filter(Boolean);
     return [source.id, [...new Map(scoreList.map((score) => [score.id, score])).values()]];
   }));
@@ -724,20 +729,24 @@
 
   function samplePitches(notes, cues, voiceFor) {
     const pitches = new Map();
-    function add(timbre, pitch) {
+    const bandPitches = new Map();
+    function add(list, timbre, pitch) {
       if (!instrument.isSampleTimbre(timbre) || !Number.isInteger(pitch)) return;
-      if (!pitches.has(timbre)) pitches.set(timbre, new Set());
-      pitches.get(timbre).add(pitch);
+      if (!list.has(timbre)) list.set(timbre, new Set());
+      list.get(timbre).add(pitch);
     }
     for (const note of notes) {
-      add(voiceFor(note.family), note.pitch);
-      for (const voice of groupedNotes(note)?.notes ?? []) add(voiceFor(voice.family ?? note.family), voice.pitch);
+      add(pitches, voiceFor(note.family), note.pitch);
+      for (const voice of groupedNotes(note)?.notes ?? []) add(pitches, voiceFor(voice.family ?? note.family), voice.pitch);
     }
     for (const cue of cues) {
-      if (cue.type === "group-voice") add(cue.timbre ?? voiceFor(cue.family), cue.pitch);
-      else if (cue.type === "note" || cue.type === "guide") add(cue.timbre, cue.pitch);
+      if (cue.type === "group-voice") add(pitches, cue.timbre ?? voiceFor(cue.family), cue.pitch);
+      else if (cue.type === "note" || cue.type === "guide") add(pitches, cue.timbre, cue.pitch);
+      else if (cue.type === "base") {
+        for (const { role, pitch } of cue.voices) add(bandPitches, instrument.backingSampleTimbre(role), pitch);
+      }
     }
-    return pitches;
+    return { pitches, bandPitches };
   }
 
   function playLead(pitch, when, duration, options = {}) {
@@ -1782,7 +1791,7 @@
       const allowed = concertEditions[leg.id];
       const score = allowed.includes(preferred.id) ? preferred : allowed.map((id) => scoreById.get(id)).find(Boolean);
       if (!score) return { ...leg };
-      const choice = score === item ? leg.choice : "0";
+      const choice = editionChoice(item, score, leg.choice);
       const speed = Number(manuallySetSpeed.get(recordKey(score, choice, leg.level)) ?? recommendedSpeed(score, choice, leg.level));
       return { ...leg, speed, edition: score.id };
     });
@@ -1853,6 +1862,12 @@
     return selectedTracks.get(item.id) ?? (item.parts.length > 1 && !item.movements ? "arrangement" : "0");
   }
 
+  function editionChoice(source, score, choice) {
+    if (score === source) return choice;
+    const sameMovements = source?.movements && score?.movements && source.parts.length === score.parts.length;
+    return sameMovements && score.parts[Number(choice)] ? choice : "0";
+  }
+
   function trackChart(item, choice, controls = 0) {
     const arranged = Boolean(controls);
     let choices = trackCharts.get(item);
@@ -1921,20 +1936,21 @@
     return true;
   }
 
-  function editionFamilies(score) {
-    const written = ensembleFamilies(score);
+  function editionFamilies(score, choice) {
+    const written = ensembleFamilies(score, choice);
     return written.length ? [...new Set(written)] : [scoreById.has(score.id) ? "ocarina" : audio.timbre];
   }
 
-  function editionName(item, score) {
-    const families = editionFamilies(score);
+  function editionName(item, score, choice) {
+    const families = editionFamilies(score, choice);
     if (families.length > 1) return "Ensemble";
+    if (score.editionTitle) return score.editionTitle;
     return (editions.get(item.id)?.[0] === score ? "Base · " : "") + timbres[families[0]].label;
   }
 
   function canPlayEdition(item, score) {
     const base = editions.get(item.id)?.[0];
-    if (!base || base === score || editionSettings.unlocked.includes(score.id)) return true;
+    if (!base || base === score || score.editionKind || editionSettings.unlocked.includes(score.id)) return true;
     return editionStars(records, base) > 0 || (base !== item && editionStars(records, item) > 0) ||
       [legacyRecords, reducedChartRecords].some((source) => source.get(item.id)?.stars > 0 || editionStars(source, item) > 0);
   }
@@ -1944,7 +1960,7 @@
     if (!options) return item;
     const id = editionSettings.choices.find(([source]) => source === item.id)?.[1];
     const selection = options.find((score) => score.id === id && canPlayEdition(item, score));
-    return selection ?? options[0];
+    return selection ?? options.find((score) => score.recommended) ?? options[0];
   }
 
   function selectEdition(item, score) {
@@ -2004,7 +2020,7 @@
     return img;
   }
 
-  function libraryRow({ item, choice, grade, duration, availableEditions }, level, evaluation) {
+  function libraryRow({ item, score, choice, grade, duration, availableEditions }, level, evaluation) {
     const row = document.createElement("li");
     const button = document.createElement("button");
     button.type = "button";
@@ -2049,9 +2065,8 @@
     }
     if (side.childElementCount) footer.append(side);
     description.append(title, author, footer);
-    const score = editions.get(item.id)?.[0] ?? item;
-    const key = recordKey(score, score === item ? choice : "0", level);
-    const family = editionFamilies(score)[0];
+    const key = recordKey(score, choice, level);
+    const family = editionFamilies(score, choice)[0];
     const current = sustainRecordKey(key, family);
     const variants = compatibleLayouts.map((version) => layoutRecordKey(current, version));
     const record = [...variants, current, sustainRecordKey(key, family, 1), adaptiveRecordKey(key), key].map((candidate) => records.get(candidate))
@@ -2129,11 +2144,11 @@
       const availableEditions = libraryEditions(item);
       const selectedInstrument = availableEditions.families.get(family);
       if (family && (!selectedInstrument || (readyOnly && !selectedInstrument.unlocked))) continue;
-      const choice = trackChoice(item);
-      const base = editions.get(item.id)?.[0] ?? item;
-      const { grade, effort, notation } = trackChart(base, base === item ? choice : "0");
+      const score = preferredEdition(item);
+      const choice = editionChoice(item, score, trackChoice(item));
+      const { grade, effort, notation } = trackChart(score, choice);
       if (difficulty && difficulty !== grade) continue;
-      groups.get(category).push({ item, choice, grade, effort, duration: notation.duration, availableEditions });
+      groups.get(category).push({ item, score, choice, grade, effort, duration: notation.duration, availableEditions });
     }
     const level = $("game-mode").value;
     const sections = [];
@@ -2209,8 +2224,9 @@
     const campaignScoreId = currentCampaignLeg()?.edition ?? (campaignSolo?.item === song ? campaignSolo.ref.edition : undefined);
     performanceItem = groupRun?.role.score ?? ensemblePreview?.score ?? scoreById.get(incomingChallenge?.songId)
       ?? scoreById.get(campaignScoreId) ?? pinned ?? listeningEdition ?? preferredEdition(song);
-    ensembleChoice = editionFamilies(performanceItem).length > 1;
-    const { track, notation, grade } = trackChart(performanceItem, performanceChoice(), incomingChallenge ? incomingChallenge.layoutVersion ?? 0 : layoutVersion);
+    const performanceMovement = performanceChoice();
+    ensembleChoice = editionFamilies(performanceItem, performanceMovement).length > 1;
+    const { track, notation, grade } = trackChart(performanceItem, performanceMovement, incomingChallenge ? incomingChallenge.layoutVersion ?? 0 : layoutVersion);
     performanceTrack = track;
     chart = notation;
     const goldHelp = $("feature-gold");
@@ -2256,7 +2272,7 @@
   }
 
   function performanceChoice() {
-    return performanceItem !== song ? "0" : $("track").value;
+    return incomingChallenge?.choice ?? editionChoice(song, performanceItem, $("track").value);
   }
 
   function isCatalogEdition() {
@@ -2272,12 +2288,13 @@
     return label && label !== "Melodia" ? label : "Edizione giocabile";
   }
 
-  function ensembleFamilies(alternate) {
-    return (alternate?.parts[0]?.sections ?? []).map(({ family }) => family);
+  function ensembleFamilies(alternate, choice = "0") {
+    const part = alternate?.parts[Number(choice)] ?? alternate?.parts[0];
+    return (part?.sections ?? []).map(({ family }) => family);
   }
 
   function primaryFamily() {
-    return performanceItem ? editionFamilies(performanceItem)[0] : audio.timbre;
+    return performanceItem ? editionFamilies(performanceItem, performanceChoice())[0] : audio.timbre;
   }
 
   function familyIcon(family) {
@@ -2295,15 +2312,17 @@
       if (control.id === "feature-arrangement") $("feature-editions").hidden = control.hidden;
       if (control.hidden) continue;
       const focus = control.contains(document.activeElement) ? document.activeElement.dataset.editionSelect : null;
-      control.replaceChildren(...scores.map(renderEdition));
+      const ordered = [...scores].sort((a, b) => Number(Boolean(b.recommended)) - Number(Boolean(a.recommended)) ||
+        Number(Boolean(b.editionKind)) - Number(Boolean(a.editionKind)));
+      control.replaceChildren(...ordered.map(renderEdition));
       if (focus) [...control.querySelectorAll("[data-edition-select]")]
         .find((button) => button.dataset.editionSelect === focus)?.focus({ preventScroll: true });
     }
   }
 
   function renderEdition(score) {
-    const families = editionFamilies(score);
-    const choice = score === song ? $("track").value : "0";
+    const choice = editionChoice(song, score, $("track").value);
+    const families = editionFamilies(score, choice);
     const { notation, grade, track } = trackChart(score, choice);
     const available = canPlayEdition(song, score);
     const row = document.createElement("article");
@@ -2323,12 +2342,14 @@
     const title = document.createElement("strong");
     const badge = OcarinaHeroEnsembleCards.badge(score, (family) => timbres[family].label);
     if (badge) title.append(badge);
-    else title.textContent = editionName(song, score);
+    else title.textContent = editionName(song, score, choice);
     const detail = document.createElement("small");
     const status = !available ? "Una stella nella Base" : families.some((family) => !hasInstrument(family)) ? "Strumento in prestito" : "";
+    const origin = track.editionKind ?? score.editionKind;
+    const kind = origin === "partitura" ? "Parte dalla fonte" : origin === "arrangiamento" ? "Arrangiamento" : "";
     const names = families.length > 1 ? families.map((family) => timbres[family].label).join(" + ") : "";
     const meter = track.meter ?? score.meter;
-    detail.textContent = [names, formatTime(notation.duration), gradeLabels[grade],
+    detail.textContent = [score.recommended ? "Consigliata" : "", kind, names, formatTime(notation.duration), gradeLabels[grade],
       Array.isArray(meter) ? meter.join("/") : "", status].filter(Boolean).join(" · ");
     text.append(title, detail);
     select.append(icons, text);
@@ -2344,7 +2365,7 @@
     listen.type = "button";
     listen.className = "button secondary";
     listen.append(editionIcon("assets/polish/icone-aperta/audio.webp"), "Ascolta");
-    listen.setAttribute("aria-label", "Ascolta " + editionName(song, score));
+    listen.setAttribute("aria-label", "Ascolta " + editionName(song, score, choice));
     listen.addEventListener("click", () => listenEdition(score));
     actions.append(listen);
     if ((editions.get(song.id)?.length ?? 0) > 1 && (track.preview || !available)) {
@@ -2371,7 +2392,7 @@
   function previewEnsemble(score) {
     if (concertRun || campaignRun || campaignSolo || incomingChallenge || ensemblePreview) return;
     const source = song;
-    const choice = score === source ? $("track").value : "0";
+    const choice = editionChoice(source, score, $("track").value);
     const { track: part, notation } = trackChart(score, choice);
     const { secondsAt } = tempoTimeline(part.ticksPerBeat ?? score.ticksPerBeat, part.tempoChanges ?? score.tempoChanges);
     const excerpt = part.preview ? { start: secondsAt(part.preview.fromTick), end: secondsAt(part.preview.untilTick) }
@@ -2485,14 +2506,14 @@
         throw new Error("La versione di questo spartito non è disponibile.");
       }
       const supportedSpeed = [...$("game-speed").options].some((option) => Number(option.value) === speed);
-      const fingering = supportedSpeed ? challengeFingering(challenge, item, choice, editionFamilies(item)[0]) : undefined;
+      const fingering = supportedSpeed ? challengeFingering(challenge, item, choice, editionFamilies(item, choice)[0]) : undefined;
       if (!fingering) {
         throw new Error("La sfida usa una versione diversa dello spartito.");
       }
       restoreEnsemblePreview();
       incomingChallenge = { ...challenge, ...fingering };
       concertRun = null;
-      prepareCourseGame(source, source === item ? choice : "0", level, "intero");
+      prepareCourseGame(source, editionChoice(item, source, choice), level, "intero");
       return true;
     } catch (error) {
       showLibraryStatus(error.message, true);
@@ -2512,7 +2533,7 @@
     }
     leaveForLinkedSong();
     $("game-format").value = "intero";
-    selectedTracks.set(source.id, score === source ? choice : "0");
+    selectedTracks.set(source.id, editionChoice(score, source, choice));
     if (source !== song) selectSong(source);
     else $("track").value = selectedTracks.get(source.id);
     if (!canPlayEdition(source, score)) {
@@ -3269,7 +3290,7 @@
       const backingAccents = [];
       if (playing) {
         for (const cue of backing) {
-          const accent = cue.accent > 0 || cue.voices.some(({ role, continued }) => role === "B" && !continued);
+          const accent = cue.accent > 0 || cue.voices.some(({ role, mixRole = role, continued }) => mixRole === "B" && !continued);
           if (accent && cue.start - (backingAccents.at(-1)?.start ?? -Infinity) >= .28) backingAccents.push(cue);
         }
       }
@@ -3290,15 +3311,18 @@
         }
       }
       cues.sort((a, b) => a.start - b.start);
-      const pitches = samplePitches(round.notes, cues, voiceFor);
+      const { pitches, bandPitches } = samplePitches(round.notes, cues, voiceFor);
       let sampleMix = false;
-      if (pitches.size) {
+      if (pitches.size || bandPitches.size) {
         const controller = new AbortController();
         preparingLead = controller;
         write(status, "Carico i campioni originali…");
         refresh();
         try {
-          sampleMix = await prepareSamples(pitches, controller.signal);
+          const band = bandPitches.size ? await instrument.prepareSamples(bandPitches.keys(), {
+            pitches: bandPitches, signal: controller.signal,
+          }).catch(() => null) : null;
+          sampleMix = await prepareSamples(pitches, controller.signal) || Boolean(band?.size);
         } finally {
           if (preparingLead === controller) preparingLead = null;
         }
@@ -3832,7 +3856,7 @@
       if (portrait.getAttribute("src") !== source) portrait.src = source;
       picker.querySelector("[data-instrument-name]").textContent = showsEnsemble ? "Ensemble" : timbres[current].label;
       picker.querySelector("[data-instrument-detail]").textContent = showsEnsemble
-        ? [...new Set(ensembleFamilies(performanceItem))].map((family) => timbres[family].label).join(" · ") : look.title;
+        ? editionFamilies(performanceItem, performanceChoice()).map((family) => timbres[family].label).join(" · ") : look.title;
     }
     paintPadKeyboard($("free-pads"), freeFamily, equippedLooks[freeFamily], freeFamily === "fisarmonica", baseFreeLayouts[freeFamily]);
     $("harp-practice").hidden = freeFamily !== "arpa";
@@ -4117,7 +4141,7 @@
 
   function canBorrowBaseLook(family, look) {
     return look === OcarinaHeroLooks[family][0] && (activeLook(family).sample ||
-      (screen === "gioca" || screen === "brano" || screen === "ascolta") && editionFamilies(performanceItem).includes(family));
+      (screen === "gioca" || screen === "brano" || screen === "ascolta") && editionFamilies(performanceItem, performanceChoice()).includes(family));
   }
 
   function instrumentTrialTarget(family) {
@@ -5498,7 +5522,7 @@
       url.hash = "edizione=" + performanceItem.id + ":" + performanceChoice();
       return url.href;
     },
-    editionLabel: () => scoreById.has(performanceItem?.id) ? editionName(song, performanceItem) : "",
+    editionLabel: () => scoreById.has(performanceItem?.id) ? editionName(song, performanceItem, performanceChoice()) : "",
     onScan: importLinkedScore,
     onChallenge: openChallenge,
     onEdition: (hash) => { location.hash = hash; },
@@ -5780,7 +5804,7 @@
         reset();
         refresh();
       }
-      gallerySections = screen === "gioca" || screen === "brano" ? editionFamilies(performanceItem) : [];
+      gallerySections = screen === "gioca" || screen === "brano" ? editionFamilies(performanceItem, performanceChoice()) : [];
       galleryFamily = gallerySections[0] ?? audio.timbre;
       $("gallery-family-picker").open = false;
       write("gallery-status", "");

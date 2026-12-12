@@ -237,6 +237,12 @@ const OcarinaHeroAccompaniment = (({ tempoTimeline }, ensembleScores, concertSco
     C7: [48, 55, [52, 58, 60]], G: [43, 50, [55, 59, 62]], C: [48, 55, [52, 55, 60]],
   };
   const ensembleLevels = { B: .84, S: .66, P: .68, R: .76, D: .71 };
+  const namedRoles = {
+    violino: "S", viola: "S", violoncello: "S", contrabbasso: "B",
+    flauto: "R", oboe: "R", clarinetto: "R", fagotto: "B",
+    corno: "S", tromba: "R", trombone: "S",
+    celesta: "P", pianoforte: "P", arpa: "P", clavicembalo: "P", chitarra: "P",
+  };
   // Keep the colours that share the player's register a little farther back.
   const sectionBalance = {
     ocarina: { B: 1.08, S: 1.03, P: 1.05, R: .85, D: .92 },
@@ -305,6 +311,10 @@ const OcarinaHeroAccompaniment = (({ tempoTimeline }, ensembleScores, concertSco
       }
       return voices;
     });
+  }
+
+  function writtenPartsFor(songId, trackIndex = 0) {
+    return (writtenParts[songId + ":" + trackIndex] ?? []).map((row) => [...row]);
   }
 
   function firstAfter(values, time, timeOf) {
@@ -396,26 +406,30 @@ const OcarinaHeroAccompaniment = (({ tempoTimeline }, ensembleScores, concertSco
 
   function makeEnsemble(rows, { from, until, speed, secondsAt, dynamic = false, mix, trim, separateLead = false }) {
     const writtenAttacks = new Map();
-    for (const [tick, length, role, ...tones] of rows) {
-      if (!Object.hasOwn(ensembleLevels, role) || (secondsAt(tick + length) - secondsAt(tick)) / speed < .018) continue;
+    for (const [index, [tick, length, role, ...tones]] of rows.entries()) {
+      const named = Object.hasOwn(namedRoles, role);
+      if (!named && (!Object.hasOwn(ensembleLevels, role) || (secondsAt(tick + length) - secondsAt(tick)) / speed < .018)) continue;
       const attack = writtenAttacks.get(tick) ?? new Set();
-      for (const pitch of dynamic ? tones.slice(1) : tones) attack.add(role + pitch);
+      for (const pitch of dynamic ? tones.slice(1) : tones) attack.add(named ? index + ":" + pitch : role + pitch);
       writtenAttacks.set(tick, attack);
     }
     const events = new Map();
     for (const [tick, length, role, ...tones] of rows) {
-      if (!Object.hasOwn(ensembleLevels, role)) continue;
+      const named = Object.hasOwn(namedRoles, role);
+      const mixRole = named ? namedRoles[role] : role;
+      if (!Object.hasOwn(ensembleLevels, mixRole)) continue;
       const sourceStart = secondsAt(tick);
       if (sourceStart >= until - 1e-7) continue;
       const continued = sourceStart < from - 1e-7;
       const start = Math.max(from, sourceStart);
       const end = Math.min(until, secondsAt(tick + length));
       const voiceDuration = (end - start) / speed;
-      if (voiceDuration < .018 || (continued && (role === "P" || role === "D"))) continue;
-      const velocity = Math.min(1, trim * ensembleLevels[role] * (dynamic ? tones.shift() : 1));
+      if (named ? voiceDuration <= 0 : voiceDuration < .018 || (continued && (role === "P" || role === "D"))) continue;
+      const strength = dynamic ? tones.shift() : 1;
+      const velocity = Math.min(1, trim * ensembleLevels[mixRole] * strength);
       const normalization = 1 / Math.sqrt(Math.max(1, writtenAttacks.get(tick)?.size ?? 0));
       const event = events.get(start) ?? { start: (start - from) / speed, duration: 0, voices: [], ensemble: true };
-      const gains = mix.gains(role, start, end);
+      const gains = mix.gains(mixRole, start, end);
       const varying = gains.some(([, level]) => Math.abs(level - gains[0][1]) > .002);
       for (const note of tones) {
         const doubling = separateLead && (role === "P" || role === "S") && mix.ownsPitch(note, sourceStart);
@@ -425,7 +439,13 @@ const OcarinaHeroAccompaniment = (({ tempoTimeline }, ensembleScores, concertSco
         const unisonLevel = doubling && pitch === note ? .48 : 1;
         const voice = { pitch, duration: voiceDuration, velocity: velocity * unisonLevel * (varying ? 1 : gains[0][1]),
           role, continued, normalization,
+          ...(named ? { mixRole, dynamic: strength } : {}),
+          ...(named && continued ? { sampleOffset: (start - sourceStart) / speed } : {}),
           ...(varying ? { gainPoints: gains } : {}) };
+        if (named) {
+          event.voices.push(voice);
+          continue;
+        }
         const index = event.voices.findIndex((entry) => entry.pitch === pitch && entry.role === role);
         const previous = event.voices[index];
         if (!previous) event.voices.push(voice);
@@ -452,6 +472,7 @@ const OcarinaHeroAccompaniment = (({ tempoTimeline }, ensembleScores, concertSco
     const trackKey = sourceId + ":" + trackIndex;
     const render = (rows, options) => makeEnsemble(rows, { from, until, speed, secondsAt,
       mix: scoreMix(track, secondsAt, speed), trim: backingTrims[trackKey] ?? 1, ...options });
+    if (Array.isArray(track?.backingRows)) return render(track.backingRows, { dynamic: true });
     const writtenEdition = repertoire?.backingFor(songId);
     const renderWritten = (rows, separateLead = true) => {
       if (writtenEdition) rows = [...rows, ...writtenEdition];
@@ -494,7 +515,7 @@ const OcarinaHeroAccompaniment = (({ tempoTimeline }, ensembleScores, concertSco
     return events;
   }
 
-  return { makeBacking };
+  return { makeBacking, writtenPartsFor };
 })(typeof module === "object" ? require("./music.js") : OcarinaHeroMusic,
   typeof module === "object" ? require("./ensemble-scores.js") : OcarinaHeroEnsembleScores,
   typeof module === "object" ? require("./concert-scores.js") : OcarinaHeroConcert,

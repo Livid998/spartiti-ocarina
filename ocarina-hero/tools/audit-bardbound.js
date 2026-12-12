@@ -8,8 +8,11 @@ const vm = require("node:vm");
 const root = path.resolve(__dirname, "..");
 const scope = vm.createContext({});
 const scripts = [
-  "../midi.js", "base-scores.js", "repertoire.js", "guest-scores.js", "concert-scores.js", "music.js",
+  "../midi.js", "base-scores.js", "repertoire.js", "guest-scores.js", "concert-scores.js", "thumb-planner.js",
+  "instrument-layouts.js", "music.js",
   "bardbound-originals.js", "bardbound-music-data.js", "bardbound-repertoire.js", "ensemble-scores.js", "ensemble-play.js",
+  "harmonic-scores.js", "accompaniment.js", "classical-source-data.js", "classical-performances.js",
+  "concert-performances.js", "traditional-performances.js",
   "bardbound-campaign.js", "bardbound-rewards.js", "performance-events.js",
 ];
 for (const filename of scripts) {
@@ -26,7 +29,9 @@ const inventory = vm.runInContext(`(() => {
     const publicEdition = written.get(source.id);
     const base = publicEdition?.base ?? (source.id === "corde-del-vento" ? harpRehearsal(source) : source);
     const alternatives = [base, source, ensembleFactory[source.id]?.(source),
-      ...(publicEdition?.alternatives ?? []), ...music.editionsFor(source)].filter(Boolean);
+      ...(publicEdition?.alternatives ?? []), ...music.editionsFor(source),
+      ...OcarinaHeroClassicalPerformances.editionsFor(source), ...OcarinaHeroConcertPerformances.editionsFor(source),
+      ...OcarinaHeroTraditionalPerformances.editionsFor(source)].filter(Boolean);
     return [source.id, [...new Map(alternatives.map((score) => [score.id, score])).values()]];
   }));
   const families = (score) => [...new Set(score.parts[0]?.sections?.map(({ family }) => family) ?? ["ocarina"])].sort().join("+");

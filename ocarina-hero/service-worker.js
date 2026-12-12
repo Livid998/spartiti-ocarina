@@ -1,6 +1,6 @@
 "use strict";
 
-const release = "arazzo-strumenti-47";
+const release = "parti-orchestrali-48";
 importScripts("guest-scores.js?v=" + release, "concert-scores.js?v=" + release, "instrument-looks.js?v=" + release,
   "cover-art.js?v=" + release);
 const root = new URL("./", self.location.href);
@@ -81,6 +81,10 @@ const assets = new Set([
   "harmonic-scores.js?v=" + release,
   "family-performances.js?v=" + release,
   "accompaniment.js?v=" + release,
+  "classical-source-data.js?v=" + release,
+  "classical-performances.js?v=" + release,
+  "concert-performances.js?v=" + release,
+  "traditional-performances.js?v=" + release,
   "group-scores.js?v=" + release,
   "group-progress.js?v=" + release,
   "acoustic-sampler.js?v=" + release,

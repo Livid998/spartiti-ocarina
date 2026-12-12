@@ -376,6 +376,15 @@
   object-fit: contain;
 }
 
+@media (max-width: 360px) {
+  .detail-screen #feature-instrument-picker {
+    grid-template-columns: 34px minmax(0, 1fr) 7px;
+    column-gap: 5px;
+    padding-inline-end: 5px;
+  }
+  .detail-screen #feature-instrument-picker img { width: 34px; height: 34px; }
+}
+
 .detail-screen .feature-actions #feature-unlock { margin-top: 4px; color: #f0c187; }
 .detail-screen .song-chapters { display: grid; gap: 13px; }
 .detail-screen .track-setting { display: grid; gap: 4px; }

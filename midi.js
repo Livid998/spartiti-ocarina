@@ -3,7 +3,7 @@
 const OcarinaMidi = (() => {
   const PITCH_NAMES = ["Do", "Do♯", "Re", "Re♯", "Mi", "Fa", "Fa♯", "Sol", "Sol♯", "La", "La♯", "Si"];
 
-  function readMidi(buffer) {
+  function readMidi(buffer, { dynamics = false } = {}) {
     const data = new DataView(buffer);
     const decoder = new TextDecoder();
     let position = 0;
@@ -118,16 +118,17 @@ const OcarinaMidi = (() => {
         const key = channel * 128 + pitch;
         const starts = active.get(key) ?? [];
         if (kind === 9 && velocity > 0) {
-          starts.push(tick);
+          starts.push({ tick, velocity });
           active.set(key, starts);
           continue;
         }
         if (!starts.length) continue;
-        const start = starts.shift();
+        const attack = starts.shift();
+        const start = attack.tick;
         if (!starts.length) active.delete(key);
         if (start === tick) continue;
         const notes = channels.get(channel) ?? [];
-        notes.push({ pitch, start, end: tick });
+        notes.push({ pitch, start, end: tick, ...(dynamics ? { velocity: attack.velocity } : {}) });
         channels.set(channel, notes);
       }
 
