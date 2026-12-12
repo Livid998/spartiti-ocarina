@@ -83,7 +83,7 @@ const illustratedKeyboards = new Set([
 for (const [family, options] of Object.entries(OcarinaHeroLooks)) {
   for (const look of options) {
     if (look.sample || illustratedLyres.has(look.id)) {
-      const art = "assets/polish/instruments/" + look.id;
+      const art = "assets/polish/instruments/" + (look.id === "noce" ? "noce-ritaglio" : look.id);
       look.src = art + ".webp";
       look.shopSrc = look.src;
       look.iconSrc = art + "-icon.webp";

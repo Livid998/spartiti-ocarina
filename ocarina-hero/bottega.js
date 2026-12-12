@@ -169,7 +169,9 @@ const OcarinaHeroShop = (() => {
       const course = element("shop-course");
       course.hidden = mode !== "locked";
       course.href = state.trial?.href ?? "#percorso";
-      course.querySelector("span").textContent = state.trial ? "Vai alla prova" : "Vai al Percorso";
+      course.querySelector("span").textContent = state.trial
+        ? state.trial.available ? "Vai alla prova" : "Come si sblocca"
+        : "Vai al Percorso";
       element("shop-requirement").textContent = requirement;
       element("shop-requirement").hidden = !requirement;
 
@@ -449,8 +451,16 @@ const OcarinaHeroShop = (() => {
       const option = looks[family].find((candidate) => candidate.id === button.dataset.shopVariant);
       if (!option || option === look) return;
       select(family, option);
-      if (display.getBoundingClientRect().top < screen.getBoundingClientRect().top) display.scrollIntoView({ block: "start" });
+      if (display.getBoundingClientRect().top < screen.getBoundingClientRect().top) {
+        focusInShop(display, element("shop-item-title"));
+      }
     }
+    function focusInShop(section, heading) {
+      screen.scrollTop += section.getBoundingClientRect().top - screen.getBoundingClientRect().top - 6;
+      heading.focus({ preventScroll: true });
+    }
+    element("shop-see-variants").addEventListener("click", () =>
+      focusInShop(element("shop-catalogue"), element("shop-catalogue-title")));
     list.addEventListener("click", chooseVariant);
     sampleList.addEventListener("click", chooseVariant);
     element("shop-action").addEventListener("click", activate);

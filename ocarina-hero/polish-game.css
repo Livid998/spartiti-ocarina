@@ -43,17 +43,37 @@ body[data-round="ready"] #gioca:not([data-game-orientation]) {
 
 body[data-round="ready"] #gioca .gamebar {
   grid-template-columns: minmax(0, 1fr);
-  gap: 9px;
-  padding: 5px 0 9px;
+  gap: 12px;
+  padding: 4px 0 8px;
   border-bottom: 0;
 }
 
 body[data-round="ready"] #gioca .game-song {
-  padding: 9px 2px 6px;
+  padding: 3px 1px;
 }
 
+.game-heading-copy { min-width: 0; }
+body[data-round="ready"] #gioca .game-heading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+.game-cover {
+  width: clamp(52px, 17vw, 72px);
+  height: auto;
+  aspect-ratio: 1;
+  border: 1px solid #c7a77380;
+  border-radius: 6px;
+  object-fit: cover;
+  object-position: center 44%;
+  background: #193438;
+}
+.game-cover[data-emblem] { object-fit: contain; padding: 3px; }
+body[data-round="ready"] #gioca #game-meta { display: none; }
+
 body[data-round="ready"] #gioca .game-song h1 {
-  font-size: clamp(1.63rem, 6.4vw, 2.37rem);
+  font-size: clamp(1.57rem, 6.35vw, 2.37rem);
   white-space: normal;
   text-wrap: balance;
   overflow-wrap: anywhere;
@@ -102,7 +122,9 @@ body[data-round="ready"] #gioca #game-label {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr));
   align-items: end;
-  gap: 6px;
+  gap: 4px;
+  border-block: 1px solid var(--play-binding);
+  padding: 6px 0 1px;
 }
 
 #gioca .game-settings .select-control {
@@ -137,13 +159,19 @@ body[data-round="ready"] #gioca #game-label {
   border-radius: 0;
 }
 
+#gioca .game-core-options .select-control select {
+  border: 0;
+  font-size: .92em;
+  font-weight: 700;
+}
+#gioca .game-core-options .select-control::after { bottom: 20px; }
+
 .game-settings-actions {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 5px;
   align-items: start;
-  border-top: 1px solid var(--play-binding);
-  padding-top: 4px;
+  padding-top: 1px;
 }
 
 .game-settings-actions:has(details[open]) {
@@ -436,6 +464,10 @@ body[data-round="result"] #gioca .stage::after { display: none; }
   scrollbar-width: thin;
   scrollbar-color: #b89a6266 transparent;
 }
+#gioca .result-scroll:has(.result-review:not([open])) {
+  grid-template-rows: auto minmax(min-content, 1fr) auto;
+}
+#gioca .result-scroll:has(.result-review:not([open])) > .result-main { align-content: center; }
 
 .result-hero {
   position: relative;
@@ -519,13 +551,67 @@ body[data-round="result"] #gioca .stage::after { display: none; }
   border-block: 1px dashed #e2b27973;
   pointer-events: none;
 }
+
+#gioca .result-review {
+  min-width: 0;
+  margin: 5px clamp(8px, 3.2vw, 18px) 7px;
+  border-top: 1px solid #c7a77358;
+}
+#gioca .result-review summary {
+  min-height: 44px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 3px;
+  color: #e8ca91;
+  font-size: .84em;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.result-review summary::-webkit-details-marker { display: none; }
+.result-review summary:focus-visible { outline: 2px solid var(--play-amber); outline-offset: -3px; }
+.result-review summary img { object-fit: contain; pointer-events: none; }
+.result-review[open] summary img { transform: rotate(90deg); }
+
 #gioca .result-details { margin-top: 6px; color: var(--play-mist); }
 #gioca .result-series { display: flex; justify-content: center; align-items: center; gap: 5px; }
 #gioca .result-series .results-instrument { width: 29px; height: 19px; flex: none; }
-#gioca .result-scroll > :is(.result-phrases, .group-result-actions, .result-secondary-actions) {
-  margin: 5px clamp(8px, 3.2vw, 18px);
+#gioca :is(.result-passages, .group-result-actions, .result-secondary-actions) { margin: 8px 0; }
+#gioca .result-passages h3 {
+  margin: 0 0 2px;
+  font: 645 1.08rem/1.1 var(--display, Georgia, serif);
 }
-#gioca .result-phrase[data-grade="retry"] { border-style: dashed; }
+#gioca .result-phrases {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
+  gap: 2px 4px;
+}
+#gioca .result-phrases > .result-phrase[data-grade] {
+  --phrase-color: #ebb78c;
+  position: relative;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 12px 1px 3px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--play-paper);
+  font-variant-numeric: tabular-nums;
+}
+#gioca .result-phrases > .result-phrase[data-grade="strong"] { --phrase-color: #ebc575; }
+#gioca .result-phrases > .result-phrase[data-grade="steady"] { --phrase-color: #8bc6b6; }
+#gioca .result-phrase::before {
+  position: absolute;
+  top: 8px;
+  inset-inline: 1px;
+  height: 3px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--phrase-color) var(--phrase-coverage), #c7a77338 var(--phrase-coverage));
+  content: "";
+}
 #gioca .result-phrase:focus-visible { outline: 2px solid var(--play-paper); outline-offset: -3px; }
 #gioca .result-secondary-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 #gioca .result-secondary-actions .button { min-height: 44px; padding-inline: 7px; font-size: .84em; }
@@ -560,7 +646,7 @@ body[data-round="result"] #gioca .stage::after { display: none; }
   color: var(--play-paper);
 }
 
-#ascolta, #suona {
+#ascolta {
   background: radial-gradient(ellipse at 50% 10%, #273d37, transparent 55%), var(--play-ground);
 }
 
@@ -598,21 +684,7 @@ body[data-round="result"] #gioca .stage::after { display: none; }
 #ascolta .time-row progress, #gioca .game-strip progress { cursor: auto; height: 5px; border: 0; background: #203639; }
 #ascolta progress::-webkit-progress-bar, #gioca progress::-webkit-progress-bar { background: #203639; }
 
-#suona .free-heading { align-items: center; }
-#suona #free-status { border: 0; padding: 0; color: var(--play-mist); }
-#suona .free-choices { display: flex; align-items: center; }
-#suona .free-heading .instrument-picker {
-  grid-template-columns: minmax(0, 1fr) 8px;
-  min-height: 44px;
-  max-width: none;
-  border-width: 0 0 1px;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-#suona .free-heading .instrument-picker img { display: none; }
-#suona .free-heading .instrument-picker-label > * { white-space: normal; overflow-wrap: anywhere; }
-:is(#ascolta, #suona) .instrument-scene {
+#ascolta .instrument-scene {
   border: 0;
   border-radius: 0;
   background: radial-gradient(ellipse at center, #46615854, #1d353e15 57%, transparent 76%);
@@ -620,33 +692,14 @@ body[data-round="result"] #gioca .stage::after { display: none; }
   overflow: hidden;
 }
 
-:is(#ascolta, #suona) .instrument-scene > img { inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); }
-:is(#ascolta, #suona) .pitch-indicator {
+#ascolta .instrument-scene > img { inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); }
+#ascolta .pitch-indicator {
   border-color: var(--play-binding);
   color: var(--play-amber);
   background: #102127ed;
   border-radius: 7px;
 }
-:is(#ascolta, #suona) .pitch-indicator:empty { display: none; }
-#suona .workshop-entry {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.6rem), 1fr));
-  align-items: stretch;
-  gap: 0 8px;
-  margin-top: 5px;
-  padding: 4px 0 2px;
-  border-top: 1px solid var(--play-binding);
-}
-#suona .workshop-entry .button {
-  min-width: 0;
-  min-height: 44px;
-  justify-content: flex-start;
-  padding-inline: 1px;
-  text-align: left;
-  white-space: normal;
-}
-#suona .workshop-entry .button img { width: 22px; height: 22px; object-fit: contain; flex: none; }
-#suona :is(#harp-practice, #workshop-lock) { grid-column: 1 / -1; }
+#ascolta .pitch-indicator:empty { display: none; }
 
 :is(#open-audio-game, #open-audio-free, #open-audio-listen) {
   min-width: 44px;
@@ -660,7 +713,6 @@ body[data-round="result"] #gioca .stage::after { display: none; }
 }
 
 #gioca :is(.game-pause-actions, .result-secondary-actions) .secondary,
-#suona .workshop-entry .secondary,
 #ascolta #listen-restart,
 :is(#open-audio-game, #open-audio-free, #open-audio-listen),
 #audio-settings :is(.game-sheet-heading .icon-button, #balanced-mix, #calibration-reset),
@@ -690,18 +742,79 @@ body[data-round="result"] #gioca .stage::after { display: none; }
 .game-sheet-heading > img { width: 33px; height: 33px; object-fit: contain; }
 .game-sheet-heading .icon-button, .workshop-heading .icon-button { width: 44px; min-height: 44px; }
 .game-sheet-heading button img, .workshop-heading button img { width: 22px; height: 22px; object-fit: contain; }
+
+#audio-settings .audio-mix { padding-top: 12px; }
+#audio-settings :is(.audio-mix, .calibration) h3 {
+  margin: 0;
+  font: 650 1.17rem/1.1 var(--display, Georgia, serif);
+  color: var(--play-paper);
+}
 #audio-settings .audio-setting {
-  gap: 4px;
-  padding: 6px 1px;
-  margin: 4px 0;
+  gap: 0;
+  margin: 10px 0 0;
+  padding: 0;
 }
 #audio-settings .audio-setting output { font-variant-numeric: tabular-nums; }
-#audio-settings .audio-setting input { min-height: 32px; accent-color: var(--play-amber); }
+#audio-settings .audio-setting input {
+  --mix-track: linear-gradient(90deg, #edc184 var(--mix-level, 0%), #3c5551 var(--mix-level, 0%));
+  --mix-thumb: radial-gradient(circle at 34% 29%, #fff1bb, #d6a960 60%, #88532d);
+  appearance: none;
+  -webkit-appearance: none;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  accent-color: var(--play-amber);
+}
+#audio-settings .audio-setting input::-webkit-slider-runnable-track {
+  height: 7px;
+  border-radius: 6px;
+  background: var(--mix-track);
+  box-shadow: inset 0 0 0 1px #fff0bc32;
+}
+#audio-settings .audio-setting input::-moz-range-track {
+  height: 7px;
+  border-radius: 6px;
+  background: var(--mix-track);
+  box-shadow: inset 0 0 0 1px #fff0bc32;
+}
+#audio-settings .audio-setting input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 23px;
+  height: 23px;
+  margin-top: -8px;
+  border: 1px solid #ffe4a480;
+  border-radius: 50%;
+  background: var(--mix-thumb);
+  box-shadow: 0 2px 3px #090e10a0;
+}
+#audio-settings .audio-setting input::-moz-range-thumb {
+  width: 21px;
+  height: 21px;
+  border: 1px solid #ffe4a480;
+  border-radius: 50%;
+  background: var(--mix-thumb);
+  box-shadow: 0 2px 3px #090e10a0;
+}
+#audio-settings .audio-setting input:focus-visible { outline: 2px solid var(--play-amber); outline-offset: 0; }
 #audio-settings #balanced-mix { padding-inline: 1px; min-height: 44px; color: var(--play-amber); }
-#audio-settings .calibration { margin-block: 4px 8px; padding-top: 10px; border-color: var(--play-binding); }
-#audio-settings .calibration :is(.notice, .meta) { line-height: 1.3; }
+#audio-settings .calibration { margin-block: 3px 4px; padding-top: 12px; border-color: var(--play-binding); }
+#audio-settings .calibration .meta { margin-top: 5px; line-height: 1.3; }
+#audio-settings .calibration .actions { margin-top: 6px; justify-content: space-between; }
 #audio-settings .calibration .button { min-height: 44px; }
+#audio-settings #calibrate img { flex: 0 0 24px; width: 24px; height: 24px; object-fit: contain; }
 #audio-settings #calibration-reset { color: var(--play-mist); }
+#audio-settings .calibration:has(#calibration-tap:not([hidden])) #calibrate { display: none; }
+
+#practice-checkpoint #practice-summary { margin: 11px 0; }
+#practice-checkpoint .practice-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.3rem), 1fr));
+  gap: 6px;
+}
+#practice-checkpoint .practice-actions .button { min-height: 44px; white-space: normal; }
+#practice-checkpoint #practice-faster { grid-column: 1 / -1; }
+#practice-checkpoint #practice-exit { border-color: transparent; background: transparent; }
 
 .music-workshop .workshop-heading > img { width: 32px; height: 32px; object-fit: contain; }
 .music-workshop .workshop-key { background: radial-gradient(ellipse at 50% 10%, #466e65, #213c43 72%); border-color: var(--play-binding); }
@@ -750,15 +863,8 @@ body[data-round="result"] #gioca .stage::after { display: none; }
 }
 
 @media (max-width: 430px) {
-  #ascolta, #suona { padding: 10px 12px; }
+  #ascolta { padding: 10px 12px; }
   #ascolta { grid-template-rows: auto minmax(141px, 1fr); gap: 8px; }
-  #suona { grid-template-rows: auto minmax(96px, 1fr) auto auto; gap: 8px; }
-  #suona .free-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; }
-  #suona .free-heading > div:first-child { display: contents; }
-  #suona .free-heading h1 { flex: 0 0 auto; }
-  #suona .free-heading .free-choices { flex: 1 1 10rem; max-width: 100%; }
-  #suona .free-heading .instrument-picker { max-width: none; }
-  #suona .free-heading #free-status { flex: 1 0 100%; min-width: 0; order: 1; }
 }
 
 @media (max-width: 350px) {
@@ -774,6 +880,7 @@ body[data-round="result"] #gioca .stage::after { display: none; }
   #ascolta .listen-player { grid-template-rows: auto clamp(72px, 15dvh, 105px) auto auto auto; gap: 5px; }
   #ascolta .song-heading h1 { font-size: clamp(1.62rem, 6vw, 2.1rem); }
   #gioca .game-paused-panel { gap: 6px; padding: 8px; }
+  #gioca .result-hero { height: clamp(92px, 23dvh, 135px); }
 }
 
 @media (max-height: 535px) and (orientation: landscape) {

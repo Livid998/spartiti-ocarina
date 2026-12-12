@@ -33,16 +33,64 @@
   font: normal clamp(1.7rem, 7vw, 2.45rem)/1.1 "Instrument Serif", Georgia, serif;
 }
 .workshop-toolbar { margin-top: 10px; }
-.workshop-toolbar label { display: flex; align-items: center; gap: 8px; }
-.workshop-toolbar select {
-  min-height: 42px;
-  padding: 5px 9px;
-  color: inherit;
-  background: var(--panel, #263d43);
-  border: 1px solid var(--edge, #847660);
-  border-radius: 8px;
-  font: inherit;
+.workshop-level {
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
+.workshop-level legend {
+  padding: 0 0 4px;
+  color: var(--play-mist, #c7c9b5);
+  font-size: .82em;
+  font-weight: 650;
+}
+.workshop-level-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr));
+  gap: 3px;
+  padding: 2px;
+  border-bottom: 1px solid #c7a77354;
+}
+.workshop-level-options label {
+  display: grid;
+  position: relative;
+  align-items: center;
+  justify-items: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: 3px;
+  border-radius: 5px 5px 0 0;
+  border-bottom: 2px solid transparent;
+  text-align: center;
+  cursor: pointer;
+}
+.workshop-level-options label:has(input:checked) {
+  border-bottom-color: #dfb576;
+  background: #d7ad6330;
+  color: #ffe4a8;
+}
+.workshop-level-options label:has(input:focus-visible) {
+  outline: 2px solid #ffe4a8;
+  outline-offset: -2px;
+}
+.workshop-level-options label:has(input:disabled) { cursor: default; opacity: .76; }
+.workshop-level-options input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+}
+.workshop-level-options label > span {
+  display: grid;
+  gap: 2px;
+  font-size: .86em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.workshop-level-options small { color: #e4d7b6; }
 .workshop-loop-step {
   color: var(--gold, #eac887);
   font-weight: 700;
@@ -136,7 +184,8 @@
   box-shadow: 0 0 8px #d9b9ffa0;
 }
 .workshop-actions { margin-top: 14px; }
-.workshop-actions .button { min-height: 44px; }
+.workshop-actions .button { min-height: 44px; white-space: normal; }
+.workshop-actions .button img { flex: 0 0 22px; width: 22px; height: 22px; object-fit: contain; }
 
 @media (max-width: 370px) {
   .workshop-keys { grid-template-columns: repeat(3, minmax(44px, 1fr)); gap: 5px; }

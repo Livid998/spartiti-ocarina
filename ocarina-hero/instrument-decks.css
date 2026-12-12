@@ -1,21 +1,65 @@
 /* The moving artwork sits inside fixed buttons and never intercepts input. */
 :is(#pads, #free-pads)[data-pad-atlas] > .pad { isolation: isolate; }
-:is(#pads, #free-pads)[data-pad-atlas] > .pad > .pad-face {
+:is(#pads, #free-pads)[data-family][data-pad-atlas] > .pad > .pad-face {
   inset: 0;
+  container-type: size;
   width: auto;
   height: auto;
   max-width: none;
   margin: 0;
   aspect-ratio: auto;
+  background-image: none;
   border-radius: inherit;
 }
+:is(#pads, #free-pads)[data-family][data-pad-atlas] > .pad > .pad-face::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(100%, 36px);
+  width: min(100%, 60cqh);
+  aspect-ratio: 3 / 5;
+  translate: -50% -50%;
+  pointer-events: none;
+  background-image: var(--pad-atlas);
+  background-position: inherit;
+  background-size: 200% 200%;
+  background-repeat: no-repeat;
+}
+
+/* Preserve the atlas frame in the two smaller preview keyboards too. */
+#bottega #shop-keyboard[data-pad-atlas]:is([data-family="ocarina"], [data-family="fisarmonica"], [data-family="arpa"], [data-family="tamburo"]) > button,
+.music-workshop .workshop-keys[data-pad-art] > .workshop-key {
+  container-type: size;
+}
+
+#bottega #shop-keyboard[data-pad-atlas]:is([data-family="ocarina"], [data-family="fisarmonica"], [data-family="arpa"], [data-family="tamburo"]) > button::before,
+.music-workshop .workshop-keys[data-pad-art][data-family] > .workshop-key::before {
+  inset: 50% auto auto 50%;
+  width: min(100%, 33px);
+  width: min(100%, 60cqh);
+  height: auto;
+  height: min(100cqh, 166.6667cqw);
+  max-height: none;
+  aspect-ratio: 3 / 5;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  translate: -50% -50%;
+  transform: none;
+}
+
+:is(#pads, #free-pads)[data-pad-atlas][data-family="fisarmonica"] > .pad[data-key-kind="bass"],
+#bottega #shop-keyboard[data-pad-atlas][data-family="fisarmonica"] > button[data-key-kind="bass"] {
+  border-radius: 48% / 34%;
+}
+
 :is(#pads, #free-pads)[data-pad-atlas]:is([data-family="ocarina"], [data-family="fisarmonica"]) > .pad,
 #shop-keyboard[data-pad-atlas]:is([data-family="ocarina"], [data-family="fisarmonica"]) > button {
   background: linear-gradient(160deg, #665038, #2c3435 31%, #101e26 72%, #463629);
   box-shadow: inset 0 0 0 1px #e1b57254, inset 0 -3px 4px #0e171c;
 }
-:is(#pads, #free-pads)[data-pad-atlas]:is([data-family="ocarina"], [data-family="fisarmonica"]) > .pad > .pad-face,
-#bottega #shop-keyboard[data-pad-atlas]:is([data-family="ocarina"], [data-family="fisarmonica"]) > button::before {
+:is(#pads, #free-pads)[data-pad-atlas]:is([data-family="ocarina"], [data-family="fisarmonica"]) > .pad > .pad-face {
   inset: 0;
   width: auto;
   height: auto;
@@ -41,8 +85,6 @@
 }
 #bottega #shop-keyboard[data-custom-atlas][data-family="arpa"] > button::before,
 .music-workshop .workshop-keys[data-pad-art][data-family="arpa"] .workshop-key::before {
-  inset: 0;
-  width: auto;
   opacity: .46;
   transform: none;
   animation: none;

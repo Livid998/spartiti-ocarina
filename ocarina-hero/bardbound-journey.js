@@ -38,13 +38,15 @@ const BardboundJourney = (() => {
     const { view, playerName, setName, scoreInfo, play, listen, trial, start, resume, discard, switchAttempt,
       suggestedSpeed, speedOptions, totalStars, legacyArrival, confirmDiscard } = capabilities;
     let activeChapter;
+    let preferTrial = false;
     let order = [];
     const settings = new Map();
     let pending = false;
     let message = "";
 
-    function choose(chapterId, { renderNow = true } = {}) {
+    function choose(chapterId, { renderNow = true, toTrial = false } = {}) {
       activeChapter = chapterId;
+      preferTrial = toTrial;
       order = [];
       settings.clear();
       message = "";
@@ -95,7 +97,8 @@ const BardboundJourney = (() => {
       title.tabIndex = -1;
       const copy = node("div", "bardbound-zone-copy");
       copy.append(node("p", "bardbound-eyebrow", chapter.mentor), title);
-      hero.append(copy, node("span", "bardbound-tag", state.best ? medals[state.best.medal] : state.qualified.length + " / 3"));
+      hero.append(copy, node("span", "bardbound-tag", state.best ? medals[state.best.medal]
+        : state.unlocked ? state.qualified.length + " / 3" : "Da sbloccare"));
       return hero;
     }
 
@@ -212,12 +215,7 @@ const BardboundJourney = (() => {
           list.append(row);
         }
         const controls = node("div", "bardbound-actions");
-        controls.append(button("Riprendi l’Esibizione", () => {
-          if (resume(active)) return;
-          message = "La partitura di questo checkpoint non è disponibile in questa build.";
-          render();
-        }, { primary: true }),
-          button("Abbandona", async () => {
+        controls.append(button("Abbandona", async () => {
             if (!await confirmDiscard()) return;
             const outcome = await discard(active.id);
             message = outcome.ok ? "" : "La scaletta è cambiata o il salvataggio non è disponibile.";
@@ -266,6 +264,12 @@ const BardboundJourney = (() => {
       return panel;
     }
 
+    function chapterAction(description, label, action) {
+      const section = node("div", "bardbound-next");
+      section.append(node("p", "meta", description), button(label, action, { primary: true }));
+      return section;
+    }
+
     function render() {
       const name = playerName();
       progress.parentElement.hidden = !name;
@@ -279,18 +283,59 @@ const BardboundJourney = (() => {
       const restored = !states.some(({ best }) => best) ? states[legacyArrival()] : null;
       const selected = states.find(({ chapter }) => chapter.id === activeChapter)
         ?? states.find(({ active }) => active) ?? restored ?? states.find(({ unlocked, best }) => unlocked && !best) ?? states.at(-1);
-      const { chapter, unlocked, qualified, solos, best } = selected;
+      const { chapter, unlocked, qualified, solos, best, active } = selected;
+      const position = states.indexOf(selected);
       const focusedSong = document.activeElement?.dataset.bardboundSong;
       renderMap(states, selected);
-      const title = artwork(chapter, states.indexOf(selected), selected);
-      const line = unlocked ? "«" + name + ", " + chapter.intro[0].toLocaleLowerCase("it") + chapter.intro.slice(1) + "»"
-        : "Completa l’Esibizione della tappa precedente per continuare.";
-      const description = node("p", "bardbound-dialogue", line);
-      const list = node("ul", "bardbound-songs");
-      list.append(...solos.map((ref, index) => songRow(selected, ref, index)));
-      const content = [title, description];
+      const title = artwork(chapter, position, selected);
+      const content = [title];
       const lesson = unlocked && trial(chapter.family);
-      if (lesson) content.push(button("Prova " + lesson.label, lesson.play));
+      let featuredSolo;
+      if (!unlocked) {
+        const earlier = states.slice(0, position);
+        const reachable = earlier.findLast(({ unlocked }) => unlocked);
+        const requirement = earlier.at(-1)?.chapter.title;
+        if (reachable && requirement) {
+          content.push(chapterAction("Completa l’Esibizione di «" + requirement + "» per aprire questa tappa.",
+            "Apri " + reachable.chapter.title, () => {
+              choose(reachable.chapter.id);
+              host.querySelector(".bardbound-next button, .bardbound-spotlight button")?.focus({ preventScroll: true });
+            }));
+        }
+      } else if (active) {
+        content.push(chapterAction(active.results.length + " / " + active.legs.length + " brani completati",
+          "Riprendi l’Esibizione", () => {
+            if (resume(active)) return;
+            message = "La partitura di questo checkpoint non è disponibile in questa build.";
+            render();
+          }));
+      } else if (preferTrial && lesson) {
+        content.push(chapterAction("Sblocca le varianti originali dello strumento.", "Prova " + lesson.label, lesson.play));
+      } else if (qualified.length === 3 && !best) {
+        content.push(chapterAction("Hai qualificato tre solisti.", "Prepara l’Esibizione", () => {
+          const heading = host.querySelector(".bardbound-set h3");
+          if (!heading) return;
+          heading.tabIndex = -1;
+          heading.focus({ preventScroll: true });
+          heading.scrollIntoView({ block: "start" });
+        }));
+      } else {
+        featuredSolo = solos.findIndex((ref) => ref.unlocked && !ref.qualified && scoreInfo(ref));
+        if (featuredSolo >= 0) {
+          const spotlight = node("ul", "bardbound-songs bardbound-spotlight");
+          spotlight.setAttribute("aria-label", "Prossimo brano");
+          spotlight.append(songRow(selected, solos[featuredSolo], featuredSolo));
+          content.push(spotlight);
+        }
+      }
+
+      if (unlocked) {
+        const line = "«" + name + ", " + chapter.intro[0].toLocaleLowerCase("it") + chapter.intro.slice(1) + "»";
+        content.push(node("p", "bardbound-dialogue", line));
+      }
+      if (lesson && (!preferTrial || active)) content.push(button("Prova " + lesson.label, lesson.play));
+      const list = node("ul", "bardbound-songs");
+      list.append(...solos.flatMap((ref, index) => index === featuredSolo ? [] : songRow(selected, ref, index)));
       content.push(node("h3", "bardbound-section-title", "Partiture di tappa"), list);
       if (qualified.length === 3 && unlocked) {
         content.push(node("p", "bardbound-dialogue", chapter.invitation));

@@ -32,18 +32,19 @@ const OcarinaHeroWorkshop = (() => {
       <header class="workshop-heading">
         <img data-workshop="emblem" alt="" width="32" height="32" draggable="false">
         <h2 id="music-workshop-title"></h2>
-        <button type="button" class="icon-button secondary" data-workshop="close" aria-label="Chiudi il laboratorio">
+        <button type="button" class="icon-button secondary icon-plain" data-workshop="close" aria-label="Chiudi il laboratorio">
           <img src="assets/kit/pictograms/close.webp" alt="" width="22" height="22" draggable="false">
         </button>
       </header>
       <div class="workshop-toolbar">
-        <label data-workshop="ear-level" hidden>Aiuto
-          <select aria-label="Difficoltà della sfida a orecchio" data-workshop="level">
-            <option value="guided">Guidata · 3 note</option>
-            <option value="ear">A orecchio · 4 note</option>
-            <option value="expert">A orecchio · 5 note</option>
-          </select>
-        </label>
+        <fieldset class="workshop-level" data-workshop="ear-level" hidden>
+          <legend>Difficoltà</legend>
+          <div class="workshop-level-options">
+            <label><input type="radio" name="workshop-level" value="guided" checked><span><strong>Guidata</strong><small>3 note</small></span></label>
+            <label><input type="radio" name="workshop-level" value="ear"><span><strong>4 note</strong><small>A orecchio</small></span></label>
+            <label><input type="radio" name="workshop-level" value="expert"><span><strong>5 note</strong><small>A orecchio</small></span></label>
+          </div>
+        </fieldset>
         <div class="workshop-loop-step" data-workshop="loop-step" hidden></div>
       </div>
       <p class="workshop-status" data-workshop="status" role="status" aria-atomic="true"></p>
@@ -51,7 +52,7 @@ const OcarinaHeroWorkshop = (() => {
       <div class="workshop-score" data-workshop="score" aria-label="Quattro battute da suonare" hidden></div>
       <div class="workshop-keys" data-workshop="keys" role="group" aria-label="Sei tasti musicali"></div>
       <div class="workshop-actions">
-        <button type="button" class="button primary" data-workshop="action"></button>
+        <button type="button" class="button primary" data-workshop="action"><img src="assets/kit/pictograms/play.webp" alt="" width="22" height="22" draggable="false"><span></span></button>
         <button type="button" class="button secondary" data-workshop="repeat" hidden></button>
       </div>`;
     document.body.append(dialog);
@@ -59,7 +60,9 @@ const OcarinaHeroWorkshop = (() => {
     const status = node("status");
     const action = node("action");
     const repeat = node("repeat");
-    const level = node("level");
+    const level = node("ear-level");
+    const actionLabel = action.querySelector("span");
+    const actionIcon = action.querySelector("img");
     const memory = node("memory");
     const score = node("score");
     const stepLabel = node("loop-step");
@@ -220,13 +223,15 @@ const OcarinaHeroWorkshop = (() => {
       repeat.disabled = busy;
       level.disabled = busy;
       if (mode === "ear") {
-        action.textContent = phase === "done" ? "Nuova frase" : phase === "answer" ? "Riascolta" : "Ascolta la frase";
+        actionLabel.textContent = phase === "done" ? "Nuova frase" : phase === "answer" ? "Riascolta" : "Ascolta la frase";
+        actionIcon.src = phase === "answer" ? "assets/polish/icone-aperta/riprova.webp" : "assets/kit/pictograms/play.webp";
         if (phase === "done") {
           repeat.hidden = false;
           repeat.textContent = "Riprova la frase";
         }
       } else {
-        action.textContent = phase === "done" ? "Riascolta insieme" : rehearsal === "arpa" ? "Registra la Lira" : "Entra con l’ocarina";
+        actionLabel.textContent = phase === "done" ? "Riascolta insieme" : rehearsal === "arpa" ? "Registra la Lira" : "Entra con l’ocarina";
+        actionIcon.src = phase === "done" ? "assets/polish/icone-aperta/audio.webp" : "assets/kit/pictograms/notes.webp";
         if (phase === "done" || rehearsal === "ocarina" && phase === "ready") {
           repeat.hidden = false;
           repeat.textContent = "Registra di nuovo";
@@ -235,7 +240,7 @@ const OcarinaHeroWorkshop = (() => {
     }
 
     function pickPhrase() {
-      const available = patterns[level.value];
+      const available = patterns[level.querySelector("input:checked").value];
       const draw = Math.floor(Math.random() * (available.length - (previousPattern >= 0 ? 1 : 0)));
       previousPattern = draw >= previousPattern && previousPattern >= 0 ? draw + 1 : draw;
       phrase = available[previousPattern];
@@ -266,7 +271,7 @@ const OcarinaHeroWorkshop = (() => {
         say("Ascolta la frase.");
         const step = .47;
         const start = instrument.time + .12;
-        const guided = level.value === "guided";
+        const guided = level.querySelector("input:checked").value === "guided";
         phrase.forEach((lane, index) => sound(lane, "ocarina", start + index * step, { duration: .33 }));
         watch(() => {
           const elapsed = instrument.time - start;
@@ -452,7 +457,7 @@ const OcarinaHeroWorkshop = (() => {
       dialog.dataset.mode = mode;
       node("emblem").src = byEar ? "assets/polish/icone-aperta/audio.webp" : "assets/kit/pictograms/badge-ensemble.webp";
       dialog.querySelector("h2").textContent = byEar ? "A orecchio" : "Suona con te stesso";
-      node("ear-level").hidden = !byEar;
+      level.hidden = !byEar;
       memory.hidden = !byEar;
       score.hidden = byEar;
       stepLabel.hidden = byEar;
@@ -511,7 +516,7 @@ const OcarinaHeroWorkshop = (() => {
     });
     dialog.addEventListener("keydown", (event) => {
       const lane = activeControls.findIndex(({ key }) => key === event.key.toUpperCase());
-      if (lane < 0 || event.target === level || event.ctrlKey || event.altKey || event.metaKey) return;
+      if (lane < 0 || level.contains(event.target) || event.ctrlKey || event.altKey || event.metaKey) return;
       event.stopPropagation();
       event.preventDefault();
       if (!event.repeat) strike(lane);

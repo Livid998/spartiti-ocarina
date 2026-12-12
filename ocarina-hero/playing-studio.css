@@ -1,0 +1,214 @@
+#suona {
+  --studio-wood: #2a2520;
+  grid-template-rows: auto minmax(min-content, 1fr) auto;
+  align-content: stretch;
+  gap: 8px;
+  padding: clamp(8px, 2.8vw, 18px);
+  background: linear-gradient(160deg, #193336, #0d2027 70%);
+}
+
+#suona .free-heading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(6px, 2.5vw, 14px);
+}
+
+#suona #free-title { margin: 0; font-size: clamp(1.42rem, 6vw, 2.1rem); }
+
+#suona .free-heading .free-choices {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px;
+}
+
+#suona .free-heading .instrument-picker {
+  grid-template-columns: auto minmax(0, 1fr) 9px;
+  justify-items: start;
+  min-height: 44px;
+  max-width: none;
+  border-width: 0 0 1px;
+  border-color: #bda37455;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  gap: 5px;
+  width: 100%;
+  padding: 3px 4px;
+}
+
+#suona .free-heading .instrument-picker img {
+  display: block;
+  width: 32px;
+  height: 29px;
+  object-fit: contain;
+}
+
+#suona .free-heading .instrument-picker-label { text-align: left; }
+#suona .free-heading .instrument-picker-label > * { white-space: normal; overflow-wrap: anywhere; }
+
+#suona #open-audio-free { background: transparent; border-color: transparent; box-shadow: none; }
+#suona #open-audio-free img { width: 31px; height: 31px; }
+
+#suona .free-console {
+  display: grid;
+  grid-template-rows: minmax(124px, 1fr) auto;
+  min-width: 0;
+  isolation: isolate;
+  border-radius: 12px 12px 9px 9px;
+  overflow: hidden;
+  outline: 1px solid #bc966d52;
+  outline-offset: -1px;
+  background: #10282d;
+  box-shadow: inset 0 1px 5px #0b1c21, 0 8px 18px #07141855;
+}
+
+#suona .free-art {
+  position: relative;
+  min-width: 0;
+  min-height: 124px;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, #081f2552, transparent 30%, #1b241e11 82%, #231b16c7),
+    url("assets/polish/trame/banco-suona.webp") center 87% / cover no-repeat,
+    #163034;
+}
+
+#suona #free-instrument {
+  inset: auto 0 8%;
+  margin: 0 auto;
+  width: min(94%, 395px);
+  height: 89%;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 6px 5px #0811119c);
+}
+
+#suona #free-instrument:is([data-family="arpa"], [data-family="violoncello"]) { height: 94%; }
+
+#suona #free-pitch {
+  inset: auto auto 7px 8px;
+  padding: 3px 10px;
+  border: 1px solid #d5afa272;
+  border-radius: 999px;
+  color: #ffe4a8;
+  background: #102127ed;
+  font-variant-numeric: tabular-nums;
+}
+#suona #free-pitch:empty { display: none; }
+
+#suona .free-keybed {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: clamp(6px, 2.1vw, 14px);
+  border-top: 1px solid #c0986677;
+  background:
+    linear-gradient(180deg, #593d2e90 0, #241f1db3 22px, #1d2829cd),
+    var(--polish-stitched-cloth) center / 280px,
+    var(--studio-wood);
+}
+
+#suona #free-status {
+  margin: 0;
+  padding-inline: 3px;
+  border: 0;
+  font-size: .79rem;
+  line-height: 1.25;
+  color: #e6d6b8;
+}
+
+#suona #free-pads { margin: 0; min-width: 0; }
+#suona #free-pads[data-family="ocarina"] { gap: clamp(4px, 1.5vw, 9px); }
+
+#suona #free-pads[data-family="ocarina"] > .pad {
+  min-height: clamp(55px, calc(16dvh - 32px), 103px);
+  border-color: #c69b635f;
+  background:
+    radial-gradient(ellipse at center, #64543c61, #322721 66%, #1b201d),
+    var(--polish-stitched-cloth);
+  box-shadow: inset 0 2px 2px #c8995c27, inset 0 -3px 4px #0e171c;
+}
+
+#suona #free-pads[data-family="ocarina"] > .pad.is-pressed { border-color: #f0c389; }
+
+/* The strings share one soundboard, with a top bridge and a lower bridge. */
+#suona #free-pads:is([data-layout="lira"], [data-layout="violoncello"]) {
+  gap: 0;
+  border-block: 4px solid #a1724a;
+  border-radius: 7px;
+  background: linear-gradient(90deg, #30251d, #493025 47%, #39291f 55%, #30251d);
+  box-shadow: inset 0 0 0 1px #cb966b46, 0 3px 4px #0e1818ad;
+}
+
+#suona #free-pads:is([data-layout="lira"], [data-layout="violoncello"]) > .pad {
+  min-height: clamp(76px, 15dvh, 140px);
+  border-radius: 0;
+  border-block-color: transparent;
+  border-inline-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+#suona #free-pads:is([data-layout="lira"], [data-layout="violoncello"]) > .pad + .pad {
+  border-inline-start-color: #f2c99a16;
+}
+
+#suona #free-pads:is([data-layout="lira"], [data-layout="violoncello"]) > .pad:is(.is-pressed,.is-ringing,.is-bowing) {
+  background: radial-gradient(ellipse at center, #dea65c4d, transparent 79%);
+}
+
+#suona #free-pads:is([data-layout="lira"], [data-layout="violoncello"]) .tone-motion { inset-block: 0; }
+#suona #free-pads[data-layout="lira"] .pad-face { opacity: .17; }
+
+#suona #free-pads[data-layout="fisarmonica"] > .pad {
+  min-height: clamp(74px, 12.6dvh, 113px);
+}
+
+#suona #free-pads[data-layout="tamburo"] > .pad {
+  min-height: clamp(77px, 14dvh, 120px);
+  border-color: #d7bc8482;
+  background: radial-gradient(ellipse, #9f7454, #563f2d 49%, #30241f 83%);
+}
+
+#suona .workshop-entry {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.6rem), 1fr));
+  align-items: stretch;
+  gap: 0 6px;
+  margin: 0;
+  border: 0;
+  padding: 0 1px;
+}
+
+#suona .workshop-entry .button {
+  min-width: 0;
+  min-height: 44px;
+  justify-content: flex-start;
+  padding-inline: 4px;
+  text-align: left;
+  white-space: normal;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+#suona .workshop-entry .button img { width: 24px; height: 24px; object-fit: contain; flex: none; }
+#suona :is(#harp-practice, #workshop-lock) { grid-column: 1 / -1; }
+#suona #workshop-lock { color: #aebeba; font-size: .76rem; }
+
+@media (max-width: 360px) {
+  #suona .free-heading .instrument-picker { grid-template-columns: minmax(0, 1fr) 9px; }
+  #suona .free-heading .instrument-picker img { display: none; }
+}
+
+@media (min-width: 500px) and (max-height: 535px) and (orientation: landscape) {
+  #suona .free-console { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); grid-template-rows: 1fr; }
+  #suona .free-art { height: 100%; }
+  #suona .free-keybed { align-content: center; border-top: 0; border-inline-start: 1px solid #c0986677; }
+  #suona #free-pads[data-family="ocarina"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

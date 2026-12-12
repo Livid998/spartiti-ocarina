@@ -9,6 +9,10 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
   const tempo = $("editor-bpm");
   const meter = $("editor-meter");
   const properties = $("editor-properties");
+  const noteTools = $("editor-note-tools");
+  const listen = $("editor-play");
+  const listenIcon = $("editor-play-icon");
+  const listenLabel = $("editor-play-label");
   const zoom = $("editor-zoom");
   const pitch = $("editor-pitch");
   const duration = $("editor-duration-value");
@@ -73,8 +77,8 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
     navigator.append(button);
     return button;
   }
-  const previous = editorButton("Seleziona la nota precedente", "Nota precedente", "chevron-left", () => selectNeighbor(-1));
-  const following = editorButton("Seleziona la nota successiva", "Nota successiva", "chevron-right", () => selectNeighbor(1));
+  const previous = editorButton("Seleziona la nota precedente", "Nota prec.", "chevron-left", () => selectNeighbor(-1));
+  const following = editorButton("Seleziona la nota successiva", "Nota succ.", "chevron-right", () => selectNeighbor(1));
   const left = editorButton("Sposta la nota a sinistra", "Sposta indietro", "chevron-left", () => nudge(-1));
   const right = editorButton("Sposta la nota a destra", "Sposta avanti", "chevron-right", () => nudge(1));
   $("editor-note-actions").before(navigator);
@@ -218,6 +222,7 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
     const saved = readDraft();
     state = saved ? { ...initial, ...saved.state, id: initial.id } : initial;
     properties.open = false;
+    noteTools.open = false;
     draftDirty = false;
     draftSaved = Boolean(saved);
     draftBadge.textContent = saved ? "Bozza salvata sul dispositivo" : "";
@@ -546,7 +551,14 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
       scroll.scrollTop = y;
     }
     playhead.hidden = true;
-    $("editor-play-label").textContent = "Ascolta";
+    updatePlaybackControl(false);
+  }
+
+  function updatePlaybackControl(active) {
+    const label = active ? "Ferma ascolto" : "Ascolta da qui";
+    const icon = active ? "stop" : "play";
+    listenLabel.textContent = listen.title = label;
+    listenIcon.src = "assets/kit/pictograms/" + icon + ".webp";
   }
 
   function leave() {
@@ -584,7 +596,7 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
       let next = 0;
       playbackOrigin = { page: view.page, x: scroll.scrollLeft, y: scroll.scrollTop };
       playing = true;
-      $("editor-play-label").textContent = "Ferma ascolto";
+      updatePlaybackControl(true);
       function frame() {
         if (token !== playbackToken) return;
         const time = Math.max(0, now() - start);
@@ -776,6 +788,12 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
     }
   });
   form.addEventListener("keydown", (event) => {
+    const drawer = event.target.closest("details[open]");
+    if (event.key === "Escape" && (drawer === properties || drawer === noteTools)) {
+      drawer.open = false;
+      drawer.querySelector("summary").focus();
+      return;
+    }
     if (!(event.metaKey || event.ctrlKey) || event.target.matches("input, textarea, select")) return;
     const key = event.key.toLowerCase();
     if (key !== "z" && key !== "y") return;

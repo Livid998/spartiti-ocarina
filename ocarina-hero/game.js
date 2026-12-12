@@ -155,6 +155,7 @@
   let courseStart = readCourseStart(records);
   let selectedCourseStage;
   let courseView = groupProgress.concert() || performanceEvents.loadConcertProgress() ? "concerti" : "viaggio";
+  let profileReturn;
   let legacyRecords = readRecords(legacyRecordsKey);
   let reducedChartRecords = readRecords(reducedChartRecordsKey);
   const audio = readAudio();
@@ -2088,7 +2089,7 @@
     const readyOnly = Boolean(journey && $("library-ready-only").checked);
     const terms = searchText($("library-search").value).trim().split(/\s+/).filter(Boolean);
     $("library-available").hidden = !journey;
-    const filterCount = Number(Boolean(difficulty)) + Number(readyOnly);
+    const filterCount = Number(Boolean(genre)) + Number(Boolean(difficulty)) + Number(readyOnly);
     $("library-filter-count").hidden = !filterCount;
     write("library-filter-count", String(filterCount));
     renderSpotlight(!genre && !difficulty && !terms.length && !readyOnly);
@@ -2193,7 +2194,8 @@
     goldHelp.open = false;
     listenPitches = [...new Set(chart.notes.map(({ pitch }) => pitch))].sort((a, b) => b - a);
     const edition = editionLabel(performanceItem, track);
-    write("feature-meta", [formatTime(chart.duration), gradeLabels[grade], edition].filter(Boolean).join(" · "));
+    const featureEdition = edition === "Edizione giocabile" ? "" : edition;
+    write("feature-meta", [formatTime(chart.duration), gradeLabels[grade], featureEdition].filter(Boolean).join(" · "));
     const source = track.source ?? performanceItem.source ?? activeTrack.source ?? song.source;
     const attribution = track.attribution ?? performanceItem.attribution ?? activeTrack.attribution ?? song.attribution;
     const showCredit = typeof attribution === "string" && Boolean(attribution);
@@ -2440,6 +2442,9 @@
     write("game-meta", gameModes[level].label + " · Tempo " + tempo);
     write("game-edition", (ensemblePreview && ensembleChoice ? "Prova del cambio" : practice ? "Frase di prova" : edition)
       + " · " + formatTime(playChart.duration / Number(speed)));
+    const cover = coverPath(groupRun?.group.item ?? performanceItem ?? song) ?? "assets/kit/locations/concerto.webp";
+    if ($("game-cover").getAttribute("src") !== cover) $("game-cover").src = cover;
+    $("game-cover").toggleAttribute("data-emblem", cover.includes("/instruments/"));
     renderGroupTakeOptions(level, Number(speed));
     reset();
     refresh();
@@ -2889,7 +2894,7 @@
     if (trialRoute) {
       const family = trialRoute[1];
       const trial = instrumentTrialTarget(family);
-      if (trial && journey) journey.choose(trial.id, { renderNow: false });
+      if (trial && journey) journey.choose(trial.id, { renderNow: false, toTrial: true });
       else if (trial) selectedCourseStage = trial.index;
       courseView = "viaggio";
       requested = "percorso";
@@ -2942,6 +2947,8 @@
     if ($("audio-settings").open) $("audio-settings").close();
     if ($("instrument-gallery").open) $("instrument-gallery").close();
     if ($("recording-dialog").open) $("recording-dialog").close();
+    if ($("profile-backup-dialog").open) $("profile-backup-dialog").close();
+    if (screen === "profilo") closeProfilePage({ restoreFocus: false });
     if ($("discard-concert-dialog").open) $("discard-concert-dialog").close("cancel");
     if ($("world-action-dialog").open) $("world-action-dialog").close("cancel");
     reset();
@@ -3521,6 +3528,7 @@
       }
       refresh();
       if (result) {
+        $("result-review").open = false;
         $("results").querySelector(".result-scroll").scrollTop = 0;
         $("results-title").focus({ preventScroll: true });
       }
@@ -3669,6 +3677,7 @@
       thumbnail.className = "result-phrase";
       thumbnail.type = "button";
       thumbnail.dataset.grade = percent >= 95 ? "strong" : percent >= 70 ? "steady" : "retry";
+      thumbnail.style.setProperty("--phrase-coverage", percent + "%");
       if (deltas?.[index]) thumbnail.dataset.challenge = deltas[index] > 0 ? "ahead" : "behind";
       thumbnail.textContent = String(index + 1);
       thumbnail.title = formatTime(phrases[index].start) + " · " + percent + "%";
@@ -3682,6 +3691,9 @@
     });
     navigation.replaceChildren(...buttons);
     navigation.hidden = buttons.length < 2;
+    $("result-passages").hidden = navigation.hidden;
+    write("result-review-label", run.group ? "Dettagli e parte suonata"
+      : navigation.hidden ? "Dettagli della partita" : "Passaggi e dettagli");
     $("retry-phrase").hidden = run.practice || Boolean(concertRun || incomingChallenge) || weakest === 100 || suggestedPhrase === undefined;
     const offsets = run.timing.filter(Number.isFinite).sort((a, b) => a - b);
     const median = offsets[Math.floor(offsets.length / 2)];
@@ -3740,7 +3752,7 @@
     result = practice.result;
     resultChallenge = practice.challenge;
     refresh();
-    practice.button.focus({ preventScroll: true });
+    practice.button.focus();
   }
 
   function passageChart(part, phrase) {
@@ -3764,10 +3776,16 @@
     for (const [channel, control] of [["ocarina", "ocarina-volume"], ["base", "base-volume"]]) {
       const value = Math.round(audio[channel] * 100);
       $(control).value = String(value);
-      write(control + "-value", value + "%");
+      renderVolume(control);
     }
   }
 
+  function renderVolume(control) {
+    const slider = $(control);
+    const level = slider.value + "%";
+    slider.style.setProperty("--mix-level", level);
+    write(control + "-value", level);
+  }
   function applyTimbre() {
     const rewards = courseRewards();
     equippedLooks = Object.fromEntries(Object.keys(timbres).map((family) => [family, activeLook(family, rewards)]));
@@ -3801,10 +3819,9 @@
   function paintInstrumentArt(id, family) {
     const art = $(id);
     const look = equippedLooks[family];
-    const source = id === "results-instrument" ? lookIcon(look) : id === "listen-instrument" ? look.portraitSrc : look.src;
+    const source = id === "results-instrument" ? lookIcon(look) : look.portraitSrc;
     if (art.getAttribute("src") !== source) art.src = source;
-    art.classList.toggle("instrument-with-scene", id === "free-instrument" && Boolean(look.scene));
-    if (id === "listen-instrument" && art.dataset.family !== family) art.dataset.family = family;
+    if (art.dataset.family !== family) art.dataset.family = family;
     if (id !== "results-instrument") {
       const label = timbres[family].label + " · " + look.title;
       if (art.alt !== label) art.alt = label;
@@ -4083,7 +4100,10 @@
     if (!trials[family]) return null;
     const scene = journey ? BardboundCampaign.chapters.find((chapter) => chapter.family === family)
       : courseStages.find(({ instrument, extraInstrument }) => [instrument, extraInstrument].includes(family));
-    return scene ? { id: scene.id, title: scene.title, index: courseStages.indexOf(scene), href: "#percorso-trial=" + family } : null;
+    if (!scene) return null;
+    const index = courseStages.indexOf(scene);
+    const available = journey ? campaign.view(scene.id).unlocked : Boolean(courseProgress().stages[index]?.unlocked);
+    return { id: scene.id, title: scene.title, index, available, href: "#percorso-trial=" + family };
   }
 
   function confirmWorldAction(title, description, label) {
@@ -4111,6 +4131,7 @@
     const trialLink = $("gallery-trial-link");
     trialLink.href = trial?.href ?? "#percorso";
     trialLink.hidden = familyAvailable || !trial;
+    trialLink.textContent = trial?.available ? "Vai alla prova" : "Come si sblocca";
     trialLink.onclick = () => dialog.close();
     for (const button of dialog.querySelectorAll("[data-gallery-timbre]")) {
       const current = button.dataset.galleryTimbre === galleryFamily;
@@ -5576,13 +5597,37 @@
       renderCourse();
     });
   }
-  for (const control of document.querySelectorAll("[data-profile-jump]")) {
-    control.addEventListener("click", () => {
-      const target = $(control.dataset.profileJump);
-      target.focus({ preventScroll: true });
-      target.scrollIntoView({ block: "start" });
-    });
+  function openProfilePage(control) {
+    const id = control.dataset.profileJump;
+    if (id === "profile-sync") {
+      $("profile-backup-dialog").showModal();
+      $("profile-backup-title").focus({ preventScroll: true });
+      return;
+    }
+    const notebook = $("profile-notebook");
+    profileReturn = { control, scroll: $("profilo").scrollTop };
+    for (const page of notebook.querySelectorAll("[data-profile-page]")) {
+      page.hidden = page.dataset.profilePage !== id;
+    }
+    $("profile-overview").hidden = true;
+    notebook.hidden = false;
+    $("profilo").scrollTop = 0;
+    $(id).focus({ preventScroll: true });
   }
+
+  function closeProfilePage({ restoreFocus = true } = {}) {
+    if ($("profile-notebook").hidden) return;
+    $("profile-notebook").hidden = true;
+    $("profile-overview").hidden = false;
+    $("profilo").scrollTop = restoreFocus ? profileReturn?.scroll ?? 0 : 0;
+    if (restoreFocus) (profileReturn?.control ?? $("diary-title")).focus({ preventScroll: true });
+    profileReturn = undefined;
+  }
+
+  for (const control of document.querySelectorAll("[data-profile-jump]")) {
+    control.addEventListener("click", () => openProfilePage(control));
+  }
+  $("profile-back").addEventListener("click", () => closeProfilePage());
   $("profile-family-filter").addEventListener("change", renderProfile);
   $("group-stage-take").addEventListener("change", (event) => { groupTakeId = event.target.value || undefined; });
   $("group-change-role").addEventListener("click", () => { location.hash = "brano"; });
@@ -5617,21 +5662,35 @@
     });
   }
   $("library-search").addEventListener("input", renderLibrary);
+  function revealLibraryGenre() {
+    const chip = $("brani").querySelector("[data-genre][aria-pressed=true]");
+    if (!chip) return;
+    const rail = chip.parentElement;
+    const { left, right } = chip.getBoundingClientRect();
+    const bounds = rail.getBoundingClientRect();
+    rail.scrollLeft += left < bounds.left ? left - bounds.left : Math.max(0, right - bounds.right + 20);
+  }
+
   $("library-clear-filters").addEventListener("click", () => {
     $("genre-filter").value = "";
     $("grade-filter").value = "";
     $("library-search").value = "";
     $("library-ready-only").checked = false;
     renderLibrary();
+    revealLibraryGenre();
     $("library-search").focus({ preventScroll: true });
   });
   for (const chip of $("brani").querySelectorAll("[data-genre]")) {
     chip.addEventListener("click", () => {
       $("genre-filter").value = chip.dataset.genre;
       renderLibrary();
+      revealLibraryGenre();
     });
   }
-  $("genre-filter").addEventListener("change", renderLibrary);
+  $("genre-filter").addEventListener("change", () => {
+    renderLibrary();
+    revealLibraryGenre();
+  });
   $("grade-filter").addEventListener("change", renderLibrary);
   $("library-ready-only").addEventListener("change", renderLibrary);
   $("game-mode").addEventListener("change", () => {
@@ -5765,6 +5824,10 @@
     refresh();
     $("game-mode").focus();
   });
+  $("result-review").addEventListener("toggle", (event) => {
+    const review = event.currentTarget;
+    if (review.open && !$("results").hidden) review.querySelector("summary").scrollIntoView({ block: "start" });
+  });
   $("replay").addEventListener("click", () => start("gioca"));
   $("retry-phrase").addEventListener("click", (event) => retryPhrase(suggestedPhrase, event.currentTarget));
   $("practice-checkpoint").addEventListener("close", (event) => {
@@ -5799,7 +5862,7 @@
     $(control).addEventListener("input", () => {
       audio[channel] = Number($(control).value) / 100;
       instrument.setMix(audio);
-      write(control + "-value", $(control).value + "%");
+      renderVolume(control);
     });
     $(control).addEventListener("change", storeAudio);
   }
