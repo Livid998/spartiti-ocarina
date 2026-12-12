@@ -61,7 +61,7 @@ const OcarinaHeroShop = (() => {
       inventory.hidden = !show;
       element("shop-strumenti").hidden = show;
       inventoryToggle.setAttribute("aria-expanded", String(show));
-      element("shop-inventory-icon").src = "assets/kit/pictograms/" + (show ? "back" : "book") + ".webp";
+      element("shop-inventory-icon").src = show ? "assets/polish/icone-aperta/indietro.webp" : "assets/kit/pictograms/book.webp";
       element("shop-inventory-label").textContent = show ? "Torna agli strumenti" : "Spartiti in vendita";
       if (!show) return;
       clearAudition();
@@ -154,8 +154,7 @@ const OcarinaHeroShop = (() => {
         pad.setAttribute("aria-keyshortcuts", key);
         pad.title = label + " · " + key;
       }
-      const directory = look.scene ? "assets/kit/variants/" : "assets/shop/objects/";
-      const source = look.shopSrc ?? directory + look.id + ".webp";
+      const source = look.portraitSrc;
       if (art.getAttribute("src") !== source) art.src = source;
       element("shop-seal").hidden = mode !== "equipped";
       element("shop-price-icon").hidden = mode !== "offer";

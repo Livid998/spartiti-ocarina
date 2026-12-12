@@ -88,6 +88,8 @@ for (const [family, options] of Object.entries(OcarinaHeroLooks)) {
       look.shopSrc = look.src;
       look.iconSrc = art + "-icon.webp";
     }
+    const portraitFolder = look.scene ? "assets/kit/variants/" : "assets/shop/objects/";
+    look.portraitSrc = look.shopSrc ?? portraitFolder + look.id + ".webp";
     look.padSrc = originalOcarinaPads.has(look.id)
       ? "assets/pad-sprites/" + look.id + ".webp"
       : "assets/polish/pads/" + (illustratedKeyboards.has(look.id) ? look.id : family) + ".webp";

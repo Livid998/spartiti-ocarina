@@ -55,6 +55,7 @@ const assets = new Set([
   "group-stage.css?v=" + release,
   "family-controls.css?v=" + release,
   "instrument-decks.css?v=" + release,
+  "listening-stage.css?v=" + release,
   ...["core", "library", "world", "game", "pads"].map((section) => "polish-" + section + ".css?v=" + release),
   "cover-art.js?v=" + release,
   "score-link.js?v=" + release,
@@ -110,6 +111,9 @@ const assets = new Set([
   "assets/polish/brand/mark.webp",
   ...["tessuto", "cornice", "piano-avorio", "piano-ebano", "cembalo-avorio", "cembalo-ebano"]
     .map((name) => "assets/polish/trame/" + name + ".webp"),
+  ...["palco-ascolta", "medaglia-grado"].map((name) => "assets/polish/trame/" + name + ".webp"),
+  ...["audio", "impostazioni", "filtri", "indietro", "riprova", "condividi", "salva", "qr"]
+    .map((name) => "assets/polish/icone-aperta/" + name + ".webp"),
   ...["brani", "percorso", "suona", "bottega", "profilo"].map((section) => "assets/polish/navigation/" + section + ".webp"),
   ...OcarinaHeroCoverArt.paths,
   ...["bosco", "lago", "deserto", "borgo", "torre", "passo", "castello"]

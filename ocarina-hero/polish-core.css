@@ -119,6 +119,22 @@ body {
   box-shadow: none;
 }
 :is(dialog.sheet, dialog.music-workshop) .icon-button.secondary img { width: 25px; height: 25px; }
+.icon-button.secondary:has(> img[src^="assets/polish/icone-aperta/"]) {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+.icon-button > img[src^="assets/polish/icone-aperta/"] {
+  width: 28px;
+  height: 28px;
+}
+:is(.button, summary) > img[src^="assets/polish/icone-aperta/"] {
+  width: 25px;
+  height: 25px;
+}
+.icon-button.secondary:has(> img[src^="assets/polish/icone-aperta/"]):active > img {
+  transform: translateY(1px);
+}
 .button:is(:disabled, [aria-disabled="true"]), .icon-button:is(:disabled, [aria-disabled="true"]) { box-shadow: none; }
 :is(.button, .icon-button, .tabs a):focus-visible { outline: 2px solid #fff0b5; outline-offset: 2px; }
 

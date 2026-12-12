@@ -1018,9 +1018,10 @@
     const opened = after.stages.filter(({ unlocked }, index) => unlocked && !before.stages[index].unlocked);
     const rewardsBefore = courseRewards(before);
     const rewardsAfter = courseRewards(after);
-    const summary = saved ? improved ? "Nuovo record" : "Record personale · " + scoreText(merged.score)
-      : "Record disponibile per questa sessione";
-    return [
+    const ribbon = saved && improved ? "Nuovo record" : "";
+    const summary = !saved ? "Record disponibile per questa sessione"
+      : improved ? "" : "Record personale · " + scoreText(merged.score);
+    const message = [
       summary,
       gained > 0 ? "+" + courseStarText(gained) + " nel Percorso" : "",
       ...(journey ? [] : opened.map(({ stage }) => "Nuova scena " + stage.title)),
@@ -1033,6 +1034,7 @@
         .filter(([id]) => rewardsAfter.has(id) && !rewardsBefore.has(id))
         .map(([, label]) => "Nuova veste " + label),
     ].filter(Boolean).join(" · ");
+    return { ribbon, message };
   }
 
   function editionStars(source, item, movement) {
@@ -1726,7 +1728,10 @@
       : concert?.summary ? `${concert.summary.label} · ${scoreText(concert.summary.score)} nel concerto`
       : concert?.ok ? `${concert.progress.results.length} / ${groupSet.length} brani completati` : groupRoleLabel(role) };
     if (record.ok && !record.saved || concert?.ok && !concert.saved) groupResult.status += " · Disponibile in questa sessione";
-    return record.improved ? "Nuovo record per questa parte" : "";
+    return {
+      ribbon: record.saved && record.improved ? "Nuovo record per questa parte" : "",
+      message: record.improved && !record.saved ? "Record della parte disponibile per questa sessione" : "",
+    };
   }
 
   function renderGroupResult() {
@@ -1988,7 +1993,7 @@
     const cover = document.createElement("img");
     cover.src = coverPath(item) ?? "assets/kit/pictograms/notes.webp";
     cover.alt = "";
-    cover.width = cover.height = 88;
+    cover.width = cover.height = 128;
     cover.decoding = "async";
     cover.loading = "lazy";
     cover.draggable = false;
@@ -2004,7 +2009,20 @@
     metadata.className = "song-meta";
     metadata.textContent = [gradeLabels[grade], formatTime(duration)].join(" · ");
     const access = catalogAccess(item, evaluation);
-    description.append(title, author, metadata);
+    const footer = document.createElement("span");
+    footer.className = "song-card-footer";
+    footer.append(metadata);
+    const side = document.createElement("span");
+    side.className = "song-card-marks";
+    const illustrations = editionIcons(item);
+    if (illustrations) side.append(illustrations);
+    if (!access.unlocked) {
+      const lock = editionIcon("assets/kit/pictograms/edition-lock.webp", "song-lock");
+      lock.alt = lock.title = access.details;
+      side.append(lock);
+    }
+    if (side.childElementCount) footer.append(side);
+    description.append(title, author, footer);
     const score = editions.get(item.id)?.[0] ?? item;
     const key = recordKey(score, score === item ? choice : "0", level);
     const family = editionFamilies(score)[0];
@@ -2019,14 +2037,7 @@
       score.setAttribute("aria-label", record.stars + " stelle su 3, " + scoreText(record.score));
       description.append(score);
     }
-    const side = document.createElement("span");
-    side.className = "song-card-marks";
-    const illustrations = editionIcons(item);
-    if (illustrations) side.append(illustrations);
-    const status = editionIcon("assets/kit/pictograms/" + (access.unlocked ? "chevron-right" : "edition-lock") + ".webp", "song-chevron");
-    if (!access.unlocked) status.alt = status.title = access.details;
-    side.append(status);
-    button.append(symbol, description, side);
+    button.append(symbol, description);
     button.addEventListener("click", () => openSong(item));
     row.append(button);
     return row;
@@ -3456,13 +3467,16 @@
         const resultStars = $("results-stars");
         resultStars.setAttribute("aria-label", stars + " stelle su 3");
         for (const [index, star] of [...resultStars.children].entries()) {
-          star.toggleAttribute("data-earned", index < stars);
+          const earned = index < stars;
+          star.toggleAttribute("data-earned", earned);
+          star.src = earned ? "assets/kit/feedback/star.webp" : "assets/kit/feedback/star-empty.webp";
         }
         const resultCover = $("results-cover");
-        resultCover.src = coverPath(run.group?.group.item ?? run.item) ?? "assets/kit/locations/concerto.webp";
-        resultCover.hidden = false;
+        const cover = coverPath(run.group?.group.item ?? run.item) ?? "assets/kit/locations/concerto.webp";
+        resultCover.src = cover;
+        resultCover.toggleAttribute("data-emblem", cover.includes("/instruments/"));
         const completedLabel = result.notes.some((note) => note.compound) ? "gesti riusciti" : "note riuscite";
-        write("results-summary", `${Math.floor(result.coverage)}% ${completedLabel} · ${Math.floor(result.accuracy ?? 0)}% precisione`);
+        write("results-summary", `Precisione ${Math.floor(result.accuracy ?? 0)}% · ${Math.floor(result.coverage)}% ${completedLabel}`);
         result.bonusPoints = run.bowBonus + run.goldBonus;
         const total = result.score + result.bonusPoints;
         write("results-points", scoreText(total));
@@ -3476,10 +3490,14 @@
         };
         const improved = run.record && betterRecord(entry, records.get(run.record));
         const comparison = finishPerformance(run, entry, improved);
-        const record = run.group && !run.practice ? finishGroupRound(run, entry) : run.record ? saveRecord(run.record, entry) : "";
-        write("results-record", scored ? record : "");
+        const record = run.group && !run.practice ? finishGroupRound(run, entry) : run.record ? saveRecord(run.record, entry) : null;
+        const ribbon = scored ? record?.ribbon ?? "" : "";
+        const message = scored ? record?.message ?? "" : "";
+        $("results-record-ribbon").hidden = !ribbon;
+        write("results-record-ribbon", ribbon);
+        write("results-record", message);
         if (!scored) $("share-challenge").hidden = true;
-        $("results-record").toggleAttribute("data-tokens", /\bgetton[ei]\b/u.test(record));
+        $("results-record").toggleAttribute("data-tokens", /\bgetton[ei]\b/u.test(message));
         showPhrases(run, comparison?.deltas);
         saveRewardEvidence(run, entry);
       } else {
@@ -3595,11 +3613,15 @@
         pad.toggleAttribute("data-bow-cue", Boolean(hold && canChangeBow(run, hold, time)));
         pad.classList.toggle("is-bowing", Boolean(hold && bowDone && run.bowed.has(hold)));
         pad.toggleAttribute("data-release-ready", Boolean(hold && calibrated >= run.round.releaseAt(hold)));
-        if (!reducedMotion.matches && laneJudgment !== renderedPadJudgments[lane] && feedback &&
-            ["perfect", "good"].includes(laneJudgment?.rating)) {
-          pad.animate([
-            { boxShadow: "inset 0 0 0 2px #fff0b7, 0 0 11px #ffd4838c" }, { boxShadow: "inset 0 0 0 1px #ffda7d24" },
-          ], { duration: 200, easing: "ease-out" });
+        if (run?.paused === null && feedback === "perfect" && laneJudgment !== renderedPadJudgments[lane] &&
+            !pad.hidden && !reducedMotion.matches) {
+          const strike = pad.querySelector(".pad-strike");
+          for (const animation of strike.getAnimations()) animation.cancel();
+          strike.animate([
+            { opacity: 1, transform: "scale(.98)" },
+            { opacity: .7, transform: "scale(1)", offset: .37 },
+            { opacity: 0, transform: "scale(1)" },
+          ], { duration: 176, easing: "ease-out" });
         }
         renderedPadJudgments[lane] = laneJudgment;
       }
@@ -3752,7 +3774,9 @@
       const showsEnsemble = ensembleChoice && picker.id !== "open-instrument-gallery" && picker.id !== "profile-instrument-picker";
       const current = picker.id === "open-instrument-gallery" || picker.id === "profile-instrument-picker" ? freeFamily : family;
       const look = equippedLooks[current];
-      picker.querySelector("[data-instrument-thumb]").src = lookIcon(look);
+      const portrait = picker.querySelector("[data-instrument-thumb]");
+      const source = picker.id === "profile-instrument-picker" ? look.portraitSrc : lookIcon(look);
+      if (portrait.getAttribute("src") !== source) portrait.src = source;
       picker.querySelector("[data-instrument-name]").textContent = showsEnsemble ? "Ensemble" : timbres[current].label;
       picker.querySelector("[data-instrument-detail]").textContent = showsEnsemble
         ? [...new Set(ensembleFamilies(performanceItem))].map((family) => timbres[family].label).join(" · ") : look.title;
@@ -3766,10 +3790,14 @@
   function paintInstrumentArt(id, family) {
     const art = $(id);
     const look = equippedLooks[family];
-    const source = id === "results-instrument" ? lookIcon(look) : look.src;
+    const source = id === "results-instrument" ? lookIcon(look) : id === "listen-instrument" ? look.portraitSrc : look.src;
     if (art.getAttribute("src") !== source) art.src = source;
-    art.classList.toggle("instrument-with-scene", id !== "results-instrument" && Boolean(look.scene));
-    if (id !== "results-instrument") art.alt = timbres[family].label + " · " + look.title;
+    art.classList.toggle("instrument-with-scene", id === "free-instrument" && Boolean(look.scene));
+    if (id === "listen-instrument" && art.dataset.family !== family) art.dataset.family = family;
+    if (id !== "results-instrument") {
+      const label = timbres[family].label + " · " + look.title;
+      if (art.alt !== label) art.alt = label;
+    }
   }
 
   function activeLook(family, rewards = courseRewards()) {
@@ -3924,7 +3952,7 @@
     const phase = progress?.won ? "won" : progress?.failed ? "missed" : progress ? "playing" : "idle";
     hud.toggleAttribute("hidden", !run?.gold);
     if (hud.dataset.phase !== phase) hud.dataset.phase = phase;
-    const label = progress ? progress.won ? "+" + scoreText(progress.bonus)
+    const label = progress ? progress.won ? "Frase dorata · +" + scoreText(progress.bonus)
       : "Frase dorata " + progress.hits + "/" + progress.total : "";
     if ($("gold-progress").textContent !== label) {
       write("gold-progress", label);
@@ -4268,6 +4296,10 @@
       button.append(face);
       OcarinaHeroPadArticulation.mount(button);
       if (mode === "gioca") {
+        const strike = document.createElement("span");
+        strike.className = "pad-strike";
+        strike.setAttribute("aria-hidden", "true");
+        button.append(strike);
         button.addEventListener("contextmenu", (event) => event.preventDefault());
       }
       if (control) {

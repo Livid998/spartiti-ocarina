@@ -33,6 +33,7 @@
   <link rel="stylesheet" href="polish-game.css?v=arazzo-menu-42">
   <link rel="stylesheet" href="polish-pads.css?v=arazzo-menu-42">
   <link rel="stylesheet" href="instrument-decks.css?v=arazzo-menu-42">
+  <link rel="stylesheet" href="listening-stage.css?v=arazzo-menu-42">
   <script src="../midi.js?v=arazzo-menu-42" defer></script>
   <script src="base-scores.js?v=arazzo-menu-42" defer></script>
   <script src="repertoire.js?v=arazzo-menu-42" defer></script>
@@ -109,7 +110,7 @@
             <input id="library-search" type="search" placeholder="Titolo o autore" autocomplete="off">
           </label>
           <details id="library-refine" class="library-refine">
-            <summary class="button secondary"><img src="assets/kit/pictograms/gear.webp" alt="" draggable="false"> Filtri<span id="library-filter-count" hidden></span></summary>
+            <summary class="button secondary"><img src="assets/polish/icone-aperta/filtri.webp" alt="" draggable="false"> Filtri<span id="library-filter-count" hidden></span></summary>
             <div class="library-filters">
               <label class="select-control">
                 <span class="sr-only">Difficoltà del brano</span>
@@ -239,31 +240,40 @@
       <section id="profilo" class="screen diary-screen profile-screen" aria-labelledby="diary-title" hidden>
         <div class="diary-heading">
           <h1 id="diary-title" tabindex="-1">Profilo</h1>
-          <button type="button" class="button secondary profile-save-jump" data-profile-jump="profile-sync"><img src="assets/kit/pictograms/diario.webp" alt="" width="24" height="24" draggable="false"> Salvataggi</button>
+          <button type="button" class="button secondary profile-save-jump" data-profile-jump="profile-sync"><img src="assets/polish/icone-aperta/salva.webp" alt="" width="24" height="24" draggable="false"> Salvataggi</button>
         </div>
-        <div class="diary-rank-card">
+        <div class="profile-rank-hero">
           <div class="diary-rank">
-            <p class="eyebrow">Livello <span id="profile-level">1</span></p>
+            <img class="profile-medal" src="assets/polish/trame/medaglia-grado.webp" alt="" width="154" height="154" draggable="false">
             <h2 id="profile-rank">Apprendista</h2>
             <div class="profile-experience">
+              <p class="eyebrow">Livello <span id="profile-level">1</span></p>
               <progress id="profile-xp" value="0" max="250" aria-label="Esperienza verso il prossimo livello"></progress>
               <small id="profile-xp-label">0 / 250 PE</small>
             </div>
           </div>
+        </div>
+        <button id="profile-instrument-picker" class="profile-instrument-picker" type="button" data-open-instruments aria-haspopup="dialog" aria-controls="instrument-gallery">
+          <img data-instrument-thumb src="assets/shop/objects/rame.webp" width="180" height="130" alt="" draggable="false" loading="lazy" decoding="async">
+          <span class="profile-instrument-copy">
+            <small>Strumento in uso</small>
+            <strong data-instrument-detail>Rame</strong>
+            <span data-instrument-name>Ocarina</span>
+            <span class="profile-change">Cambia <img src="assets/kit/pictograms/chevron-right.webp" alt="" width="15" height="15" draggable="false"></span>
+          </span>
+        </button>
+        <nav class="profile-index" aria-label="Sezioni del profilo">
+          <button type="button" data-profile-jump="profile-collection-title"><img src="assets/kit/pictograms/book.webp" alt="" width="60" height="60" draggable="false"> Collezione</button>
+          <button type="button" data-profile-jump="profile-records-title"><img src="assets/kit/feedback/star.webp" alt="" width="60" height="60" draggable="false"> Record</button>
+          <button type="button" data-profile-jump="bardbound-diary-title" hidden><img src="assets/kit/pictograms/diario.webp" alt="" width="60" height="60" draggable="false"> Diario</button>
+        </nav>
+        <div class="profile-utilities">
           <label class="diary-name">
             <span>Nome del musicista</span>
             <input id="profile-name" type="text" maxlength="28" autocomplete="nickname" placeholder="Musicista">
           </label>
+          <button type="button" class="profile-parts-jump" data-profile-jump="group-diary-title"><img src="assets/kit/pictograms/badge-ensemble.webp" alt="" width="26" height="26" draggable="false"> Parti salvate</button>
           <p id="profile-name-status" class="meta" role="status"></p>
-          <button id="profile-instrument-picker" class="profile-instrument-picker" type="button" data-open-instruments aria-haspopup="dialog" aria-controls="instrument-gallery">
-            <img data-instrument-thumb src="assets/kit/variants/rame.webp" width="72" height="72" alt="" draggable="false">
-            <span class="profile-instrument-copy">
-              <small>Strumento in uso</small>
-              <strong data-instrument-detail>Rame</strong>
-              <span data-instrument-name>Ocarina</span>
-            </span>
-            <span class="profile-change">Cambia <img src="assets/kit/pictograms/chevron-right.webp" alt="" width="15" height="15" draggable="false"></span>
-          </button>
         </div>
         <div class="profile-next">
           <img class="profile-next-crest" src="assets/kit/locations/mondo.webp" alt="" width="50" height="50" draggable="false">
@@ -279,12 +289,6 @@
           <div><dt><img src="assets/kit/locations/mondo.webp" width="20" height="20" alt="" draggable="false"> Scene completate</dt><dd id="profile-scenes">0</dd></div>
           <div><dt><img class="wallet-icon" src="assets/kit/feedback/gettone.webp" width="20" height="20" alt="" draggable="false"> Gettoni</dt><dd id="profile-coins">0</dd><small id="profile-earned">0 guadagnati</small></div>
         </dl>
-        <nav class="profile-index" aria-label="Sezioni del profilo">
-          <button type="button" data-profile-jump="profile-collection-title"><img src="assets/kit/instruments/ocarina.webp" alt="" width="23" height="23" draggable="false"> Collezione</button>
-          <button type="button" data-profile-jump="profile-records-title"><img src="assets/kit/feedback/star.webp" alt="" width="23" height="23" draggable="false"> Record</button>
-          <button type="button" data-profile-jump="group-diary-title"><img src="assets/kit/pictograms/badge-ensemble.webp" alt="" width="23" height="23" draggable="false"> Parti salvate</button>
-          <button type="button" data-profile-jump="bardbound-diary-title" hidden><img src="assets/kit/pictograms/book.webp" alt="" width="23" height="23" draggable="false"> Diario</button>
-        </nav>
         <section class="profile-section" aria-labelledby="profile-collection-title">
           <div class="profile-section-heading">
             <h2 id="profile-collection-title" tabindex="-1">Collezione</h2>
@@ -623,15 +627,17 @@
 
       <section id="ascolta" class="screen listening-screen" aria-labelledby="listen-title" hidden>
         <div class="listen-player">
-          <div class="song-heading">
-            <a class="detail-back" href="#brano">Torna al brano</a>
-            <h1 id="listen-title"></h1>
-            <p id="listen-author" class="meta"></p>
-            <div id="listen-instrument-cue" class="ensemble-hud" hidden></div>
-          </div>
-          <div class="instrument-scene listen-scene">
-            <img id="listen-instrument" src="assets/ocarina-rame.png" alt="Ocarina" draggable="false">
-            <span id="listen-pitch" class="pitch-indicator" aria-hidden="true"></span>
+          <div class="listen-stage">
+            <div class="song-heading">
+              <a class="detail-back" href="#brano"><img src="assets/polish/icone-aperta/indietro.webp" alt="" width="24" height="24" draggable="false"> Torna al brano</a>
+              <h1 id="listen-title"></h1>
+              <p id="listen-author" class="meta"></p>
+              <div id="listen-instrument-cue" class="ensemble-hud" hidden></div>
+            </div>
+            <div class="instrument-scene listen-scene">
+              <img id="listen-instrument" src="assets/shop/objects/rame.webp" alt="Ocarina" draggable="false" decoding="async">
+              <span id="listen-pitch" class="pitch-indicator" aria-hidden="true"></span>
+            </div>
           </div>
           <div class="listen-controls controls">
             <button id="listen-restart" class="icon-button secondary" type="button" aria-label="Torna all’inizio" title="Torna all’inizio">
@@ -871,6 +877,7 @@
         <div class="stage">
           <canvas id="lane-backdrop" aria-hidden="true"></canvas>
           <canvas id="lanes" role="img" aria-label="Le note cadono verso i tasti" aria-describedby="compound-notes-help"></canvas>
+          <div class="game-gold-seam" aria-hidden="true"><i></i></div>
           <p id="compound-notes-help" class="sr-only">Un solo tocco per ogni nota con un 3, con linee sovrapposte o con uno zig-zag. Indicano una terzina, un accordo o un abbellimento.</p>
           <p id="guide-badge" class="guide-badge" aria-hidden="true" hidden></p>
           <p id="phrase-goal-cue" class="phrase-goal-cue" role="status" hidden></p>
@@ -888,24 +895,31 @@
             </div>
           </section>
           <section id="results" class="results" aria-labelledby="results-title" hidden>
-            <img id="results-cover" class="result-cover" alt="" draggable="false" hidden>
             <div class="result-card">
               <div class="result-scroll">
+                <div class="result-hero" aria-hidden="true">
+                  <img id="results-cover" class="result-cover" alt="" draggable="false">
+                </div>
                 <div class="result-main">
-                  <img id="results-instrument" class="results-instrument" src="assets/ocarina-rame.png" alt="">
                   <h2 id="results-title" tabindex="-1">Brano completato</h2>
                   <p id="results-song-title"></p>
-                  <p id="results-player" class="meta" hidden></p>
                   <div class="result-verdict">
                     <p id="results-stars" class="result-stars" role="img">
-                      <img src="assets/kit/feedback/star.webp" alt="" draggable="false" width="36" height="36">
-                      <img src="assets/kit/feedback/star.webp" alt="" draggable="false" width="36" height="36">
-                      <img src="assets/kit/feedback/star.webp" alt="" draggable="false" width="36" height="36">
+                      <img src="assets/kit/feedback/star-empty.webp" alt="" draggable="false" width="36" height="36">
+                      <img src="assets/kit/feedback/star-empty.webp" alt="" draggable="false" width="36" height="36">
+                      <img src="assets/kit/feedback/star-empty.webp" alt="" draggable="false" width="36" height="36">
                     </p>
                     <strong id="results-points"></strong>
                   </div>
                   <p id="results-summary"></p>
-                  <p id="results-series"></p>
+                  <p id="results-record-ribbon" class="result-record-ribbon" hidden></p>
+                </div>
+                <div class="result-main result-details">
+                  <p id="results-player" class="meta" hidden></p>
+                  <div class="result-series">
+                    <img id="results-instrument" class="results-instrument" src="assets/ocarina-rame.png" alt="">
+                    <p id="results-series"></p>
+                  </div>
                   <p id="results-timing"></p>
                   <p id="results-record" class="record-message"></p>
                   <p id="practice-message" class="notice is-error" role="status"></p>

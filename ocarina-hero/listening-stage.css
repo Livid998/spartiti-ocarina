@@ -1,0 +1,128 @@
+#ascolta {
+  background: linear-gradient(180deg, #0d2025, #10282b 70%, #0e2225);
+}
+
+#ascolta .listen-player {
+  grid-template-rows: auto auto auto auto;
+  justify-items: stretch;
+  gap: 9px;
+}
+
+#ascolta .listen-stage {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: clamp(212px, 36dvh, 350px);
+  isolation: isolate;
+  overflow: hidden;
+  padding: 4px 10px 0;
+  border-bottom: 1px solid #bc955e88;
+  border-radius: 0 0 10px 10px;
+  background:
+    linear-gradient(180deg, #07191ca8, transparent 56%),
+    url("assets/polish/trame/palco-ascolta.webp") center bottom / 100% 100% no-repeat,
+    #10292c;
+  box-shadow: inset 0 -12px 26px #0e20253b;
+}
+
+#ascolta .listen-stage .song-heading {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  text-align: center;
+  justify-items: center;
+}
+
+#ascolta .listen-stage .detail-back {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 7px;
+  max-width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding-inline: 5px;
+  background: transparent;
+  border: 0;
+  color: #ffe2af;
+  font-size: .86rem;
+  text-shadow: 0 1px 5px #071519;
+}
+#ascolta .listen-stage .detail-back::before { content: none; }
+#ascolta .listen-stage .detail-back img { width: 22px; height: 22px; flex: none; }
+
+#ascolta .listen-stage #listen-title {
+  max-width: 100%;
+  margin: 1px 0 0;
+  color: #fff0cb;
+  font-size: clamp(1.7rem, 6.9vw, 2.85rem);
+  line-height: 1.01;
+  overflow-wrap: anywhere;
+  text-shadow: 0 2px 6px #051719;
+}
+
+#ascolta .listen-stage #listen-author {
+  margin: 3px 0 0;
+  color: #e7d4ae;
+  text-shadow: 0 2px 5px #07191d;
+}
+#ascolta .listen-stage #listen-instrument-cue { margin-top: 5px; }
+
+#ascolta .listen-stage .listen-scene {
+  width: 100%;
+  min-height: clamp(124px, 24dvh, 225px);
+  height: 100%;
+  margin: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#ascolta .listen-stage .listen-scene::before,
+#ascolta .listen-stage .listen-scene::after { content: none; }
+
+#ascolta .listen-stage #listen-instrument {
+  inset: auto 0 18%;
+  width: min(78%, 438px);
+  height: 92%;
+  margin: 0 auto;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 6px 6px #0a1108c7);
+}
+#ascolta .listen-stage #listen-instrument:is([data-family="ocarina"], [data-family="fisarmonica"], [data-family="pianoforte"]) {
+  width: min(79%, 440px);
+  height: 107%;
+  bottom: 15%;
+}
+#ascolta .listen-stage #listen-pitch {
+  inset: auto 0 4px auto;
+  background: #111f23db;
+  border-color: #e1b97675;
+}
+
+#ascolta .listen-controls .play-toggle {
+  padding-inline: clamp(10px, 4vw, 28px);
+  color: #302112;
+  background: linear-gradient(165deg, #f8dca0, #cd9a54);
+}
+#ascolta .listen-controls .icon-button img { width: 27px; height: 27px; }
+#ascolta .time-row { justify-self: center; }
+#ascolta .time-row progress { accent-color: #e3b976; }
+#ascolta progress::-webkit-progress-value { background: linear-gradient(90deg, #b37d41, #f4cc91); }
+#ascolta progress::-moz-progress-bar { background: linear-gradient(90deg, #b37d41, #f4cc91); }
+
+#ascolta .listen-viz {
+  border-top: 0;
+  padding-block-start: 10px;
+  background: repeating-linear-gradient(90deg, #a3824f80 0 4px, transparent 4px 8px) left top / 100% 1px no-repeat;
+}
+
+@media (max-height: 535px) and (orientation: landscape) {
+  #ascolta .listen-stage { min-height: clamp(120px, 49dvh, 205px); }
+  #ascolta .listen-stage .listen-scene { min-height: 70px; }
+  #ascolta .listen-stage #listen-title { font-size: clamp(1.1rem, 4.7dvh, 2rem); }
+  #ascolta .listen-stage .detail-back { min-height: 38px; }
+  #ascolta .listen-controls .play-toggle { padding-inline: 8px; }
+}

@@ -589,55 +589,115 @@
 .world-return { margin: 0 0 5px; }
 .world-return a { display: inline-flex; min-height: 44px; align-items: center; gap: 6px; color: var(--world-cream); }
 
-/* The profile starts with the musician’s card and their current instrument. */
-#profilo .diary-rank-card {
-  position: relative;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-  padding: 13px 10px 6px;
-  border: 1px solid #ae8755;
-  border-radius: 13px;
-  background: radial-gradient(ellipse at 15% 3%, #77523679, #1624283d 57%),
-    var(--polish-stitched-cloth, linear-gradient(144deg, #392f26, #1d312f 62%, #1a2a2e));
-  box-shadow: inset 0 0 0 3px #745b3732, 0 6px 15px #10121366;
+/* The rank medal and the equipped instrument sit on the same cloth. */
+#profilo {
+  --profile-thread: #c9a26490;
+  background: radial-gradient(ellipse at 50% 148px, #748d6030, transparent 200px),
+    linear-gradient(160deg, #08222d55, #09191fd9 68%),
+    var(--polish-stitched-cloth, none) center / 360px, #122b31;
 }
-#profilo .diary-rank-card::after {
-  position: absolute;
-  inset: 0;
-  border-image: var(--polish-stitched-frame, none) var(--polish-stitched-frame-slice, 39) / 9px stretch;
-  content: "";
-  pointer-events: none;
+#profilo .diary-heading { margin-bottom: 4px; }
+#profilo .profile-rank-hero { padding: 3px 4px 13px; }
+#profilo .diary-rank {
+  display: grid;
+  min-width: 0;
+  justify-items: center;
+  gap: 3px;
+  padding: 0;
+  text-align: center;
 }
-#profilo .diary-rank { min-width: 0; }
+#profilo .diary-rank::before { content: none; }
+#profilo .profile-medal {
+  width: clamp(114px, 39vw, 154px);
+  height: clamp(114px, 39vw, 154px);
+  object-fit: contain;
+  filter: drop-shadow(0 8px 7px #040b10b0);
+}
+#profilo .diary-rank h2 {
+  color: #ffe8b5;
+  font: 760 clamp(1.95rem, 9.5vw, 3rem)/1.06 var(--display);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+#profilo .diary-rank .eyebrow { color: #efd39a; font-size: .73rem; font-weight: 720; letter-spacing: .07em; }
+#profilo .profile-experience {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: min(100%, 340px);
+  gap: 4px 11px;
+  margin: 6px 0 0;
+}
+#profilo .profile-experience progress {
+  flex: 1 1 120px;
+  height: 11px;
+  border: 1px solid #c297588f;
+  border-radius: 20px;
+  background: #12282b;
+}
+#profilo .profile-experience progress::-webkit-progress-bar { background: #12282b; }
+#profilo .profile-experience small { color: #ffe9ba; font-size: .82rem; }
 #profilo input, #profilo select { min-width: 0; width: 100%; border-color: var(--world-line); background: #11252c; }
 #profilo #profile-name { min-height: 42px; background: #141d1ed1; border-radius: 6px; }
 #profilo .diary-name { max-width: 100%; }
 #profilo #profile-name-status:empty { display: none; }
-#profilo .diary-rank h2 { text-wrap: balance; }
-#profilo .diary-rank::before { width: clamp(40px, 10.25vw, 55px); filter: drop-shadow(0 3px 6px #0005); }
 #profilo .profile-instrument-picker {
   min-width: 0;
-  grid-template-columns: clamp(54px, 15vw, 74px) minmax(0, 1fr) auto;
-  gap: 6px;
-  padding: 5px 2px;
+  width: 100%;
+  grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr);
+  gap: clamp(7px, 3vw, 17px);
+  padding: 6px 3px;
   border: 0;
-  border-top: 1px solid #bf966169;
+  border-block: 1px dashed var(--profile-thread);
   border-radius: 0;
-  background: transparent;
+  background: radial-gradient(ellipse at 25% 80%, #aa753232, transparent 56%);
 }
-#profilo .profile-instrument-picker > img { width: 100%; height: 60px; filter: drop-shadow(0 4px 3px #0006); }
-#profilo .profile-instrument-copy { min-width: 0; overflow-wrap: anywhere; }
+#profilo .profile-instrument-picker > img {
+  width: 100%;
+  height: clamp(92px, 32vw, 133px);
+  object-fit: contain;
+  filter: drop-shadow(0 7px 5px #02090ce0);
+}
+#profilo .profile-instrument-copy { gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+#profilo .profile-instrument-copy small { color: var(--world-cream); font-size: .82rem; line-height: 1.16; }
+#profilo .profile-instrument-copy strong { color: #ffe8b5; font: 750 clamp(1.36rem, 6vw, 2.01rem)/1.06 var(--display); }
 #profilo .profile-change {
   display: inline-flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 2px;
-  padding: 4px 3px;
+  justify-self: start;
+  gap: 3px;
+  padding: 2px 0 0;
   border: 0;
   color: #f0c981;
   white-space: normal;
 }
 #profilo .profile-change img { width: 14px; height: 14px; object-fit: contain; }
+#profilo .profile-utilities {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 4px 8px;
+  padding-block: 10px 5px;
+  border-bottom: 1px solid var(--world-line);
+}
+#profilo .profile-utilities .diary-name { min-width: 0; align-self: stretch; }
+#profilo .profile-utilities #profile-name-status { grid-column: 1 / -1; }
+#profilo .profile-parts-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 2px 6px;
+  border: 0;
+  border-bottom: 1px solid var(--world-line);
+  background: transparent;
+  color: var(--world-cream);
+  font: 720 .77rem/1.18 var(--ui-font);
+  text-align: start;
+}
+#profilo .profile-parts-jump img { flex: 0 0 auto; width: 26px; height: 26px; object-fit: contain; }
+#profilo .profile-parts-jump:hover { background: #e4b5711a; }
 #profilo .profile-next {
   position: relative;
   min-width: 0;
@@ -655,12 +715,13 @@
 #profilo .profile-next a { display: grid; width: 44px; min-height: 44px; place-content: center; border-radius: 8px; }
 #profilo .profile-next a:hover { background: #d3a9662a; }
 #profilo .profile-next a::after { position: absolute; inset: 0; content: ""; }
-#profilo .diary-stats, #profilo .profile-index {
+#profilo .diary-stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.3rem), 1fr));
-  gap: 4px;
+  gap: 1px;
+  border-top: 1px solid var(--world-line);
+  border-bottom: 1px solid var(--world-line);
 }
-#profilo .diary-stats { gap: 1px; border-top: 1px solid var(--world-line); border-bottom: 1px solid var(--world-line); }
 #profilo .diary-stats > div {
   min-width: 0;
   grid-template-rows: auto auto 1fr;
@@ -675,19 +736,33 @@
 #profilo .diary-stats dt { display: grid; align-content: start; justify-items: center; gap: 3px; min-height: 3.65rem; line-height: 1.14; }
 #profilo .diary-stats dt img { width: 25px; height: 25px; object-fit: contain; }
 #profilo .diary-stats :is(dt,dd) { overflow-wrap: anywhere; }
+#profilo .profile-index {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr));
+  padding: 8px 0;
+  border-bottom: 1px dashed var(--profile-thread);
+}
 #profilo .profile-index > button {
   display: grid;
   align-content: start;
   justify-items: center;
-  min-height: 60px;
-  padding: 3px 2px 6px;
+  min-height: 75px;
+  min-width: 0;
+  padding: 2px 3px 4px;
   border: 0;
   border-radius: 0;
-  border-bottom: 1px solid var(--world-line);
-  color: var(--world-cream);
-  font-size: .74rem;
+  color: #ffe6b3;
+  font: 720 clamp(.9rem, 3.8vw, 1.16rem)/1.08 var(--display);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
-#profilo .profile-index > button img { width: 31px; height: 31px; object-fit: contain; }
+#profilo .profile-index > button:not(:first-child) { border-inline-start: 1px solid var(--world-line); }
+#profilo .profile-index > button img {
+  width: clamp(45px, 15vw, 63px);
+  height: clamp(44px, 15vw, 59px);
+  object-fit: contain;
+  filter: drop-shadow(0 4px 3px #040e13bf);
+}
 #profilo .profile-index > button:hover { background: #e4b5711a; }
 #profilo .profile-save-jump { align-items: center; gap: 6px; min-height: 44px; }
 #profilo .profile-section { min-width: 0; padding: 10px 0 0; border: 0; border-top: 1px solid var(--world-line); border-radius: 0; background: transparent; }
@@ -731,8 +806,12 @@
   #percorso .bardbound-zone-art { min-height: 91px; }
   #percorso .bardbound-journey { gap: 5px; }
   #percorso .bardbound-dialogue { padding-block: 4px; }
-  #profilo .diary-rank-card { gap: 6px; padding-top: 10px; }
-  #profilo .profile-instrument-picker { grid-template-columns: 50px minmax(0, 1fr) auto; }
-  #profilo .profile-instrument-picker > img { height: 52px; }
+  #profilo .profile-rank-hero { padding-block: 1px 6px; }
+  #profilo .diary-rank { gap: 2px; }
+  #profilo .profile-medal { width: 118px; height: 118px; }
+  #profilo .profile-instrument-picker { padding-block: 4px; }
+  #profilo .profile-instrument-picker > img { height: 89px; }
+  #profilo .profile-index { padding-block: 6px; }
+  #profilo .profile-index > button { min-height: 67px; }
   #profilo .profile-next { margin-block: 5px; }
 }
