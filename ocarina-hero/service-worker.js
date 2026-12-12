@@ -1,12 +1,18 @@
 "use strict";
 
-const release = "parti-orchestrali-48";
+const release = "audio-rapido-49";
 importScripts("guest-scores.js?v=" + release, "concert-scores.js?v=" + release, "instrument-looks.js?v=" + release,
   "cover-art.js?v=" + release);
 const root = new URL("./", self.location.href);
 const cachePrefix = "ocarina-hero-offline-";
 const cacheName = cachePrefix + release;
 const retainedCaches = new Set([cacheName, cachePrefix + "gruppo-29", cachePrefix + "bardbound-30"]);
+// Change this version when the WAV files change. App updates can reuse the same recordings.
+const waveCacheName = "ocarina-hero-wav-v1";
+const previousWaveCaches = new Set([
+  "parti-orchestrali-48", "arazzo-strumenti-47", "arazzo-studio-46", "arazzo-locandina-45",
+].map((version) => cachePrefix + version));
+const samplesPath = root.pathname + "audio/samples/";
 const shell = new URL("./?v=" + release, root).href;
 const images = [
   "app-180", "app-192", "app-512", "forest", "game", "headphones", "library", "note",
@@ -149,8 +155,34 @@ async function prepareOffline() {
 
 async function activateOffline() {
   const obsolete = (await caches.keys()).filter((name) => name.startsWith(cachePrefix) && !retainedCaches.has(name));
-  await Promise.all(obsolete.map((name) => caches.delete(name)));
+  for (const name of obsolete) {
+    if (previousWaveCaches.has(name)) {
+      try {
+        await migrateWaves(name);
+      } catch {
+        // The older cache can still serve recordings if the device has no space for a copy.
+        continue;
+      }
+    }
+    await caches.delete(name);
+  }
   await self.clients.claim();
+}
+
+function isWave(url) {
+  return url.origin === root.origin && url.pathname.startsWith(samplesPath) && url.pathname.endsWith(".wav");
+}
+
+async function migrateWaves(name) {
+  const previous = await caches.open(name);
+  const waves = (await previous.keys()).filter(({ url }) => isWave(new URL(url)));
+  if (!waves.length) return;
+  const cache = await caches.open(waveCacheName);
+  for (const request of waves) {
+    if (await cache.match(request)) continue;
+    const saved = await previous.match(request);
+    if (saved?.status === 200) await cache.put(request, saved);
+  }
 }
 
 async function openPage(request) {
@@ -168,13 +200,19 @@ async function openAsset(request) {
   return (await cache.match(request)) ?? fetch(request);
 }
 
-async function openSample(request) {
-  const cache = await caches.open(cacheName);
+async function openSample(request, wave) {
+  const cache = await caches.open(wave ? waveCacheName : cacheName);
   const saved = await cache.match(request);
-  if (saved) return saved;
+  if (saved) return { response: saved };
+  if (wave) {
+    for (const name of previousWaveCaches) {
+      const previous = await caches.match(request, { cacheName: name });
+      if (previous?.status === 200) return { response: previous };
+    }
+  }
   const response = await fetch(request);
-  if (response.ok) await cache.put(request, response.clone()).catch(() => {});
-  return response;
+  const writing = response.status === 200 ? cache.put(request, response.clone()).catch(() => {}) : undefined;
+  return { response, writing };
 }
 
 async function openRecording(request) {
@@ -222,7 +260,9 @@ self.addEventListener("fetch", (event) => {
   if (request.mode === "navigate" && isAppPage) event.respondWith(openPage(request));
   else if (recordingUrls.has(url.href)) event.respondWith(openRecording(request));
   else if (assets.has(url.href)) event.respondWith(openAsset(request));
-  else if (url.pathname.startsWith(root.pathname + "audio/samples/") && /\/(?:manifest\.json|[^/]+\.wav)$/.test(url.pathname)) {
-    event.respondWith(openSample(request));
+  else if (url.pathname.startsWith(samplesPath) && /\/(?:manifest\.json|[^/]+\.wav)$/.test(url.pathname)) {
+    const sample = openSample(request, isWave(url));
+    event.respondWith(sample.then(({ response }) => response));
+    event.waitUntil(sample.then(({ writing }) => writing).catch(() => {}));
   }
 });

@@ -231,6 +231,7 @@
   let laneAppearance = -1;
   let session;
   let preparingLead;
+  let warmingSamples;
   let preparingPassagePractice;
   let rotationPause;
   let result;
@@ -727,26 +728,65 @@
     return true;
   }
 
-  function samplePitches(notes, cues, voiceFor) {
-    const pitches = new Map();
-    const bandPitches = new Map();
-    function add(list, timbre, pitch) {
-      if (!instrument.isSampleTimbre(timbre) || !Number.isInteger(pitch)) return;
-      if (!list.has(timbre)) list.set(timbre, new Set());
-      list.get(timbre).add(pitch);
-    }
-    for (const note of notes) {
-      add(pitches, voiceFor(note.family), note.pitch);
-      for (const voice of groupedNotes(note)?.notes ?? []) add(pitches, voiceFor(voice.family ?? note.family), voice.pitch);
-    }
-    for (const cue of cues) {
-      if (cue.type === "group-voice") add(pitches, cue.timbre ?? voiceFor(cue.family), cue.pitch);
-      else if (cue.type === "note" || cue.type === "guide") add(pitches, cue.timbre, cue.pitch);
-      else if (cue.type === "base") {
-        for (const { role, pitch } of cue.voices) add(bandPitches, instrument.backingSampleTimbre(role), pitch);
+  function sampleSchedule(notes, cues, voiceFor) {
+    const requests = new Map();
+    function add(timbre, pitch, at, lead = false) {
+      if (!instrument.isSampleTimbre(timbre) || !Number.isInteger(pitch) || !Number.isFinite(at)) return;
+      const key = timbre + ":" + pitch + ":" + Math.floor(at / 12);
+      const current = requests.get(key);
+      if (!current) requests.set(key, { timbre, pitch, at, leadAt: lead ? at : Infinity });
+      else {
+        current.at = Math.min(current.at, at);
+        if (lead) current.leadAt = Math.min(current.leadAt, at);
       }
     }
-    return { pitches, bandPitches };
+    for (const note of notes) {
+      add(voiceFor(note.family), note.pitch, note.start, true);
+      for (const voice of groupedNotes(note)?.notes ?? []) add(voiceFor(voice.family ?? note.family), voice.pitch, note.start, true);
+    }
+    for (const cue of cues) {
+      if (cue.type === "group-voice") add(cue.timbre ?? voiceFor(cue.family), cue.pitch, cue.start);
+      else if (cue.type === "note" || cue.type === "guide") add(cue.timbre, cue.pitch, cue.start, true);
+      else if (cue.type === "base") {
+        for (const { role, pitch } of cue.voices) add(instrument.backingSampleTimbre(role), pitch, cue.start);
+      }
+    }
+    return [...requests.values()].sort((a, b) => a.at - b.at || a.leadAt - b.leadAt);
+  }
+
+  function warmSampleBatch(requests, signal) {
+    const pitches = new Map();
+    for (const { timbre, pitch } of requests) {
+      if (!pitches.has(timbre)) pitches.set(timbre, new Set());
+      pitches.get(timbre).add(pitch);
+    }
+    return instrument.prepareSamples(pitches.keys(), { pitches, signal }).catch(() => undefined);
+  }
+
+  async function warmFirstAttack(samples, start) {
+    const opening = samples.queue.filter(({ leadAt }) => leadAt <= start + 1.4)
+      .sort((a, b) => a.leadAt - b.leadAt).slice(0, 3);
+    if (!opening.length) return;
+    let timer;
+    try {
+      await Promise.race([
+        warmSampleBatch(opening, samples.controller.signal),
+        new Promise((resolve) => { timer = setTimeout(resolve, 360); }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function warmSamplesAhead(samples, time) {
+    if (!samples || samples.pending || samples.controller.signal.aborted) return;
+    const { queue } = samples;
+    if (samples.next >= queue.length || queue[samples.next].at > time + 18) return;
+    const end = Math.min(queue.length, samples.next + 4);
+    const batch = [];
+    while (samples.next < end && queue[samples.next].at <= time + 18) batch.push(queue[samples.next++]);
+    samples.pending = true;
+    warmSampleBatch(batch, samples.controller.signal).finally(() => { samples.pending = false; });
   }
 
   function playLead(pitch, when, duration, options = {}) {
@@ -3043,6 +3083,8 @@
     runToken++;
     preparingLead?.abort();
     preparingLead = null;
+    warmingSamples?.abort();
+    warmingSamples = null;
     cancelAnimationFrame(frame);
     cancelRotationResume();
     instrument.stop();
@@ -3311,27 +3353,20 @@
         }
       }
       cues.sort((a, b) => a.start - b.start);
-      const { pitches, bandPitches } = samplePitches(round.notes, cues, voiceFor);
-      let sampleMix = false;
-      if (pitches.size || bandPitches.size) {
-        const controller = new AbortController();
-        preparingLead = controller;
-        write(status, "Carico i campioni originali…");
-        refresh();
-        try {
-          const band = bandPitches.size ? await instrument.prepareSamples(bandPitches.keys(), {
-            pitches: bandPitches, signal: controller.signal,
-          }).catch(() => null) : null;
-          sampleMix = await prepareSamples(pitches, controller.signal) || Boolean(band?.size);
-        } finally {
-          if (preparingLead === controller) preparingLead = null;
-        }
+      const queue = sampleSchedule(round.notes, cues, voiceFor);
+      const sampleMix = queue.length > 0;
+      const samples = sampleMix ? { queue, next: 0, pending: false, controller: new AbortController() } : null;
+      if (samples) {
+        warmingSamples = samples.controller;
+        await warmFirstAttack(samples, guided ? previewFrom : 0);
       }
       if (token !== runToken) return;
       const arranged = playing && $("game-performance-arranged").checked && performanceArrangement.supports(performanceItem.id, family)
         ? await prepareArrangedLead(round, part, family, speed, voiceFor) : null;
       if (token !== runToken) return;
       if (playing && touchLandscape.matches && !passagePractice) {
+        samples?.controller.abort();
+        if (warmingSamples === samples?.controller) warmingSamples = null;
         loading = false;
         refresh();
         return;
@@ -3342,7 +3377,7 @@
         mode, round, speed, lead, beat, from, started: instrument.time + (guided ? -previewFrom + .14 : lead), paused: null,
         connectedPhrases: playing ? connectedPhrases(round.notes, family) : null, playedUntil: -Infinity,
         phrasedVoices: playing ? new WeakMap() : null, releaseGroups: [],
-        family, voiceFor, arranged, pitches, sampleMix, sections, beats: sections.length ? part.beats.map((start) => start / speed) : [],
+        family, voiceFor, arranged, samples, sampleMix, sections, beats: sections.length ? part.beats.map((start) => start / speed) : [],
         bowed: new WeakSet(), bowBonus: 0, goldBonus: 0,
         goal: practice ? null : phraseGoal, challenge: incomingChallenge, chart: part,
         group: playingGroup, campaign: playing && !practice ? campaignRun : null, fixedConcert: Boolean(concertRun),
@@ -3367,6 +3402,8 @@
       else tick();
     } catch (error) {
       if (token !== runToken) return;
+      warmingSamples?.abort();
+      warmingSamples = null;
       loading = false;
       if (passagePractice) {
         returnFromPassagePractice(passagePractice);
@@ -3417,7 +3454,6 @@
     refresh();
     try {
       await instrument.prepare();
-      await prepareSamples(run.pitches);
       if (run !== session || (rotation && rotation !== rotationPause)) return;
       if (document.hidden || (run.mode === "gioca" && touchLandscape.matches)) {
         if (rotation) rotation.resuming = false;
@@ -3470,6 +3506,7 @@
     const run = session;
     if (!run || run.paused !== null) return;
     const time = elapsed(run);
+    warmSamplesAhead(run.samples, time);
     const notes = run.round.notes;
     const listening = run.mode === "ascolta";
     while (run.nextCue < run.cues.length && run.cues[run.nextCue].start <= time + .14) {
