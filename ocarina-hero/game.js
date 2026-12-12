@@ -5146,7 +5146,7 @@
     const result = [];
     for (const { id, column, kind, label } of layout.lanes) {
       const black = kind === "black";
-      result[id] = { x: left + (column + .5) * width, width: manual && black ? width * (layout.compact ? .74 : .7) : width,
+      result[id] = { x: left + (column + .5) * width, width: manual && black ? width * (layout.compact ? .86 : .7) : width,
         kind, black, label };
     }
     boundsByLayout.set(layout, result);

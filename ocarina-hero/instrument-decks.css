@@ -192,15 +192,12 @@
   --key-rail: #75472d;
 }
 :is(#pads, #free-pads, #bottega #shop-keyboard)[data-layout="clavicembalo"][data-compact-manual] {
+  --keyboard-depth: clamp(110px, 16dvh, 132px);
   grid-template-columns: repeat(8, minmax(0, 1fr));
-  grid-template-rows: minmax(44px, 44%) minmax(44px, 1fr);
-  row-gap: 2px;
-}
-:is(#pads, #free-pads, #bottega #shop-keyboard)[data-layout="clavicembalo"][data-compact-manual] > button[data-key-kind="white"] {
-  grid-row: 2;
+  grid-template-rows: minmax(48px, 48%) minmax(54px, 1fr);
 }
 :is(#pads, #free-pads, #bottega #shop-keyboard)[data-layout="clavicembalo"][data-compact-manual] > button[data-key-kind="black"] {
-  width: 74%;
+  width: 86%;
 }
 :is(#pads, #free-pads, #bottega #shop-keyboard):is([data-layout="pianoforte"], [data-layout="clavicembalo"]) > button {
   grid-column: calc(var(--key-column) * 2 + 1) / span 2;
