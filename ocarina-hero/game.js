@@ -6558,7 +6558,11 @@
     route();
   }
   if (window.BardboundLoading) void window.BardboundLoading.appReady().then(openInitialRoute);
-  else openInitialRoute();
+  else {
+    const startup = $("bardbound-startup");
+    if (startup) startup.hidden = true;
+    openInitialRoute();
+  }
   prepareOffline();
   const resizeObserver = new ResizeObserver(() => {
     resizeGame();
