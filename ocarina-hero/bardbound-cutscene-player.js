@@ -5,12 +5,12 @@ window.BardboundCutscenePlayer = (() => {
   const storyAssets = new URL("assets/story/", moduleUrl).href;
   const kitAssets = new URL("assets/kit/", moduleUrl).href;
   const actorNames = {
-    iva: "Iva", neri: "Neri", mara: "Mara", timo: "Timo", lina: "Lina",
+    iva: "Iva", neri: "Neri", mara: "Mara", timo: "Timo", lina: "Lina", miro: "Miro",
     ofelia: "Ofelia", iria: "Iria", leda: "Leda", protagonista: "Viandante",
   };
   const crests = {
     bosco: "bosco", "bosco-riva": "bosco", lago: "lago", deserto: "deserto",
-    borgo: "festa", torre: "salotto", passo: "notturno", castello: "orchestra",
+    borgo: "festa", torre: "salotto", passo: "notturno", castello: "orchestra", bottega: "festa",
   };
   const rhythmTones = [74, 79, 81, 83];
 
@@ -151,7 +151,7 @@ window.BardboundCutscenePlayer = (() => {
       close();
     });
     dialog.addEventListener("close", () => {
-      if (!dialog.open) close();
+      if (!dialog.open && !active?.challenge?.onField) close();
     });
     dialog.addEventListener("keydown", (event) => {
       event.stopPropagation();
@@ -210,12 +210,14 @@ window.BardboundCutscenePlayer = (() => {
     if (!Object.hasOwn(actorNames, actor)) return displayImage(node, []);
     const speaking = actor === knownActor(line.actor);
     node.toggleAttribute("data-active", speaking);
+    node.toggleAttribute("data-mirror", Boolean(line.mirror?.includes(actor)));
     const dir = "portraits/" + actor;
     const gesture = speaking && storyImage(dir, line.specialPose);
     node.toggleAttribute("data-gesture", Boolean(gesture));
     return displayImage(node, [
       gesture,
-      storyImage(dir, speaking ? line.pose : "ascolta"),
+      storyImage(dir, speaking ? line.pose : line.listeningPose?.[actor]),
+      !speaking && storyImage(dir, "ascolta"),
       storyImage(dir, "neutro"),
     ], { keep });
   }
@@ -226,8 +228,8 @@ window.BardboundCutscenePlayer = (() => {
     view.frame.dataset.background = background ?? "";
     const knownBackground = Object.hasOwn(crests, scene.background);
     const region = scene.background === "bosco-riva" ? "bosco" : scene.background;
-    const fallback = knownBackground && kitAssets + "scene/bardbound-" + region + ".jpg";
-    displayImage(view.background, [storyImage("backgrounds", background), storyImage("backgrounds", scene.background), fallback],
+    const fallback = knownBackground && kitAssets + (region === "bottega" ? "scene/bottega.webp" : "scene/bardbound-" + region + ".jpg");
+    const backdrop = displayImage(view.background, [storyImage("backgrounds", background), storyImage("backgrounds", scene.background), fallback],
       { keep: state.hasFrame });
 
     displayImage(view.spola, [((line.spola ?? scene.spola) === true) && storyAssets + "spola.webp"], { keep: true });
@@ -235,9 +237,9 @@ window.BardboundCutscenePlayer = (() => {
     displayImage(view.prop, [storyImage("props", line.prop?.src)]);
     displayImage(view.setPiece, [storyImage("props", line.setPiece)], { keep: state.hasFrame });
     const [left, right] = castFor(state, line);
-    portrait(view.left, left, line, state.hasFrame);
-    portrait(view.right, right, line, state.hasFrame);
+    const figures = [portrait(view.left, left, line, state.hasFrame), portrait(view.right, right, line, state.hasFrame)];
     state.hasFrame = true;
+    return Promise.all([backdrop, ...figures]);
   }
 
   function visibleIndices(state) {
@@ -258,7 +260,9 @@ window.BardboundCutscenePlayer = (() => {
     view.speaker.textContent = line.speaker ?? (actor === "protagonista" ? state.name : actorNames[actor]) ?? "";
     view.words.textContent = line.text.replaceAll("{nome}", state.name).replaceAll("{brano}", state.song);
     view.count.textContent = (position + 1) + " / " + indices.length;
-    renderFrame(state, line);
+    const stopLoading = window.BardboundLoading?.begin({ label: "Preparazione della scena…", target: view.stage });
+    const frame = renderFrame(state, line);
+    if (stopLoading) frame.then(stopLoading, stopLoading);
     view.previous.disabled = position <= 0;
     view.nextLabel.textContent = shouldOpenRhythm(state) ? "Prova il ritmo"
       : position + 1 === indices.length ? "Concludi" : "Avanti";
@@ -306,6 +310,12 @@ window.BardboundCutscenePlayer = (() => {
     const state = active;
     if (!state?.hasRhythm || state.challenge) return;
     state.challenge = { abort: new AbortController(), timers: [], hits: new Set(), running: false };
+    if (typeof state.tutorial === "function") {
+      state.challenge.onField = true;
+      view.dialog.close();
+      void runRhythm(state, state.challenge);
+      return;
+    }
     view.speech.hidden = true;
     view.rhythm.hidden = false;
     view.tap.textContent = "Inizia";
@@ -337,6 +347,10 @@ window.BardboundCutscenePlayer = (() => {
   }
 
   function completeRhythm(state, success) {
+    if (state.challenge?.onField && !view.dialog.open) {
+      try { view.dialog.showModal(); }
+      catch { finish(false); return; }
+    }
     returnToDialogue();
     state.rhythmResult = success ? "success" : "retry";
     const next = visibleIndices(state).find((index) => index > state.rhythmPoint);
@@ -375,7 +389,10 @@ window.BardboundCutscenePlayer = (() => {
     if (typeof state.tutorial === "function") {
       try {
         const passed = await state.tutorial({ signal: attempt.abort.signal });
-        if (active === state && state.challenge === attempt) completeRhythm(state, passed === true);
+        if (active === state && state.challenge === attempt) {
+          if (passed === null) finish(false);
+          else completeRhythm(state, passed === true);
+        }
       } catch {
         if (active === state && state.challenge === attempt) completeRhythm(state, false);
       }
@@ -508,5 +525,5 @@ window.BardboundCutscenePlayer = (() => {
     });
   }
 
-  return { play, isOpen: () => Boolean(active && view?.dialog.open), close };
+  return { play, isOpen: () => Boolean(active), close };
 })();

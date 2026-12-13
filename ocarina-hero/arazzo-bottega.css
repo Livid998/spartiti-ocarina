@@ -261,3 +261,111 @@
 @media (max-height: 460px) and (orientation: landscape) {
   .bottega-art { height: clamp(109px, 38dvh, 166px); }
 }
+
+.app-bar .inventory-bag {
+  display: none;
+  width: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px;
+}
+
+body:is([data-screen="percorso"], [data-screen="suona"]) .inventory-bag { display: inline-flex; }
+.inventory-bag img, #inventory-shop-link img { object-fit: contain; }
+
+#profilo .profile-index > .profile-inventory-link {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  min-width: 0;
+  min-height: 67px;
+  padding: 2px 3px 4px;
+  color: #ffe6b3;
+  font: 720 clamp(.9rem, 3.8vw, 1.16rem)/1.08 var(--display);
+  text-decoration: none;
+}
+
+#profilo .profile-index > .profile-inventory-link:hover { background: #e4b5711a; }
+#profilo .profile-inventory-link img {
+  width: clamp(45px, 15vw, 63px);
+  height: clamp(44px, 15vw, 59px);
+  filter: drop-shadow(0 4px 3px #040e13bf);
+}
+
+#inventario { width: min(100%, 680px); justify-self: center; }
+.inventory-heading { display: flex; align-items: center; gap: 7px; margin-bottom: 10px; }
+.inventory-heading h1 { flex: 1; min-width: 0; margin: 0; }
+.inventory-heading > a { flex: none; width: 44px; min-height: 44px; }
+.inventory-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin-bottom: 10px; }
+.inventory-tabs .button { min-height: 44px; justify-content: center; padding-inline: 5px; line-height: 1.18; white-space: normal; text-align: center; }
+.inventory-tabs .button[aria-pressed="true"] { border-color: #dbb477; background: #493627; color: #ffe8bc; }
+.inventory-section { min-width: 0; padding: 7px 0; }
+.inventory-section .profile-section-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px; margin-bottom: 8px; }
+.inventory-section .profile-section-heading h2 { margin: 0; }
+.inventory-section select {
+  min-height: 44px;
+  padding: 3px 7px;
+  border: 1px solid #a8865490;
+  border-radius: 6px;
+  background-color: #182b32;
+  color: #ffe6bc;
+  font: 650 .85rem/1.1 var(--ui-font);
+}
+.inventory-items, .inventory-objects { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.inventory-items li, .inventory-objects li {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  gap: 8px;
+  min-height: 60px;
+  padding: 5px 7px;
+  border-color: #a886544f;
+  border-radius: 8px;
+  background: #182b32;
+}
+.inventory-items li[data-equipped] { border-color: #b5c989; background: #2a4036; }
+.inventory-items li > img { width: 48px; height: 45px; }
+.inventory-equip { min-height: 44px; padding-inline: 6px; font-size: .79rem; }
+.inventory-equipped { padding: 4px 6px; border-left: 1px solid #b5c98966; color: #e3efbb; font-size: .78rem; }
+.inventory-objects li { grid-template-columns: 64px minmax(0, 1fr); background: #302a24; }
+.inventory-objects li > img { width: 64px; height: 56px; }
+.inventory-items li.world-empty, .inventory-objects li.world-empty { display: block; min-height: auto; padding: 12px; }
+.inventory-items li:focus-visible { outline: 2px solid #f7d596; outline-offset: -2px; }
+
+#bottega { --bottega-bench: url("assets/story/backgrounds/bottega.webp"); }
+
+.shop-closed {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 10px;
+  min-height: min(310px, 60dvh);
+  padding: 20px 11px;
+  background: linear-gradient(0deg, #201811e8, #2d2117c7), url("assets/kit/scene/bardbound-borgo.jpg") center / cover, #322619;
+  border: 1px solid #b8945f;
+  border-radius: 14px;
+  text-align: center;
+}
+.shop-closed :is(h2, p) { margin: 0; max-width: 32ch; color: #fff0cc; }
+.shop-closed h2 { font: 730 clamp(1.55rem, 5vw, 2.3rem)/1.08 var(--display); }
+.shop-closed p { color: #f0dbbb; }
+.shop-closed .button { min-height: 44px; }
+
+#bottega .bottega-portrait {
+  position: relative;
+  background: radial-gradient(ellipse at 50% 50%, #f8bc6d26, #18151377 81%),
+    var(--bottega-bench, url("assets/shop/bottega.webp")) center 67% / cover, #493125;
+}
+#bottega .bottega-portrait::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 16%;
+  background: linear-gradient(180deg, #9b673b00, #20150fbf);
+  pointer-events: none;
+}
+#bottega .bottega-art {
+  max-width: 88%;
+  padding-block: 4px 8px;
+  filter: drop-shadow(0 11px 6px #170e0a);
+}
+#bottega .bottega-item-copy { background: linear-gradient(110deg, #4a3224, #292523); }

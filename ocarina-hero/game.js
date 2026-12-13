@@ -19,7 +19,7 @@
   const groupChoices = new Map();
   const groupArrangements = new WeakMap();
   const $ = (id) => document.getElementById(id);
-  const screens = ["brani", "brano", "editor", "catalogo", "percorso", "profilo", "ascolta", "suona", "bottega", "gioca"];
+  const screens = ["brani", "brano", "editor", "catalogo", "percorso", "profilo", "ascolta", "suona", "bottega", "inventario", "gioca"];
   const release = document.querySelector('meta[name="ocarina-build"]');
   const build = Number(release.content);
   const bardboundCatalog = typeof BardboundRepertoire !== "undefined" ? BardboundRepertoire : null;
@@ -28,6 +28,14 @@
   const profileCurrent = () => !profileReset || profileReset.isCurrent(profileGeneration);
   const campaign = typeof BardboundCampaign !== "undefined"
     ? BardboundCampaign.create({ editionAvailable: (leg) => Boolean(campaignScore(leg)), writable: profileCurrent }) : null;
+  const canVisitShop = () => !campaign || campaign.view("borgo").unlocked;
+  const shopOpeningNote = "La Bottega apre quando raggiungi il Borgo della Festa.";
+  const inventoryStoryObjects = [
+    { event: "prologo.apertura", art: "invito-busta", title: "L’invito del Castello", detail: "La lettera che Leda ha spedito a Iva." },
+    { event: "borgo.dopoconcerto", art: "verbale-piegato", title: "Copia del verbale", detail: "La copia con la piega che Timo ti ha affidato." },
+    { event: "torre.dopoconcerto", art: "nota-di-prova", title: "Appunto di prova", detail: "Il foglio che Ofelia ha unito al verbale." },
+    { event: "castello.dopoconcerto", art: "programma-finale", title: "Il programma del concerto", detail: "Il programma che riporta i nomi dei musicisti." },
+  ];
   const bardboundLegacyAccessKey = "ocarinaHero.bardboundLegacyAccess.v1";
   const catalogEntries = new Map(
     [...document.querySelectorAll(".catalog-list a[data-midi]")].map((link) => [
@@ -214,6 +222,11 @@
   let campaignSolo;
   let campaignMigration;
   let journey;
+  let storyPractice;
+  let storyFieldRoute;
+  let finishGameLoading;
+  let storyResultDelay;
+  const storyFieldHash = "#prova-percorso";
   let inheritedCatalog = false;
   const campaignQualificationScans = new Map();
   let concertSelection = lanternConcert.id;
@@ -273,8 +286,7 @@
         requirement: trial ? "Prova dello strumento · " + trial.title : look.reward,
       };
     },
-    buy: (id) => profile.buy(id),
-    equip: equipLook,
+    buy: (id) => canVisitShop() ? profile.buy(id) : { ok: false, reason: "locked" },
   });
   const workshop = OcarinaHeroWorkshop.create({ instrument,
     getTimbre: (family) => equippedLooks[family].timbre,
@@ -409,12 +421,12 @@
       songIds: profileSongIds, instruments: Object.keys(trials).filter((family) => hasInstrument(family)), milestones });
   }
 
-  function renderProfile() {
-    renderCampaignDiary();
+  function renderInventory() {
+    $("inventory-shop-link").hidden = !canVisitShop();
     const rewards = courseRewards();
     const filter = $("profile-family-filter").value;
     const collection = Object.entries(OcarinaHeroLooks).filter(([family]) => !filter || family === filter).flatMap(([family, options]) =>
-      options.filter((look) => ownsLook(family, look, rewards)).map((look) => {
+      options.filter((look) => ownsLook(family, look, rewards) || profile.owns(look.id)).map((look) => {
         const row = document.createElement("li");
         const art = document.createElement("img");
         const copy = document.createElement("span");
@@ -422,24 +434,88 @@
         const detail = document.createElement("small");
         const equipped = family === audio.timbre && look === equippedLooks[family];
         row.toggleAttribute("data-equipped", equipped);
+        row.dataset.inventoryLook = look.id;
+        row.tabIndex = -1;
         art.src = lookIcon(look);
         art.alt = "";
         art.width = art.height = 44;
         art.draggable = false;
         name.textContent = look.title;
-        detail.textContent = [timbres[family].label, look.sample ? "Campionato" : "Originale", equipped ? "In uso" : ""].filter(Boolean).join(" · ");
+        detail.textContent = timbres[family].label + (look.sample ? " · Campionato" : "");
         copy.append(name, detail);
         row.append(art, copy);
+        if (equipped) {
+          const badge = document.createElement("span");
+          badge.className = "inventory-equipped";
+          badge.textContent = "In uso";
+          row.append(badge);
+        } else if (ownsLook(family, look, rewards)) {
+          const equip = document.createElement("button");
+          equip.type = "button";
+          equip.className = "button secondary inventory-equip";
+          equip.textContent = "Equipaggia";
+          equip.setAttribute("aria-label", "Equipaggia " + look.title);
+          equip.onclick = () => {
+            if (!equipLook(family, look)) return;
+            renderInventory();
+            $("profile-collection").querySelector('[data-inventory-look="' + CSS.escape(look.id) + '"]')?.focus({ preventScroll: true });
+            write("inventory-status", look.title + " in uso.");
+          };
+          row.append(equip);
+        } else {
+          const trial = instrumentTrialTarget(family);
+          const unlock = document.createElement("a");
+          unlock.className = "button secondary inventory-equip";
+          unlock.href = trial?.href ?? "#percorso";
+          unlock.textContent = trial?.available ? "Vai alla prova" : "Sblocca nel Percorso";
+          row.append(unlock);
+        }
         return row;
       }));
     if (!collection.length) {
       const empty = document.createElement("li");
       empty.className = "world-empty";
-      empty.textContent = "Questa famiglia non ha ancora strumenti in collezione.";
+      empty.textContent = "Non hai ancora strumenti di questa famiglia.";
       collection.push(empty);
     }
+    collection.sort((left, right) => Number(right.hasAttribute("data-equipped")) - Number(left.hasAttribute("data-equipped")));
     $("profile-collection").replaceChildren(...collection);
+    const scenes = journey?.storySnapshot().scenes ?? {};
+    const legacyArrival = campaign?.snapshot()?.legacyThrough ?? 0;
+    const objects = inventoryStoryObjects.filter(({ event }) => {
+      if (scenes[event]) return scenes[event].status === "seen";
+      if (!campaign) return false;
+      const chapter = event.split(".")[0];
+      return chapter === "prologo" ? campaign.view("lago").unlocked
+        : Boolean(campaign.view(chapter).best || legacyArrival >
+          BardboundCampaign.chapters.findIndex(({ id }) => id === chapter));
+    }).map(({ art, title, detail }) => {
+      const row = document.createElement("li");
+      const image = document.createElement("img");
+      image.src = "assets/story/props/" + art + ".webp";
+      image.alt = "";
+      image.width = image.height = 60;
+      image.draggable = false;
+      const copy = document.createElement("span");
+      const heading = document.createElement("strong");
+      heading.textContent = title;
+      const text = document.createElement("small");
+      text.textContent = detail;
+      copy.append(heading, text);
+      row.append(image, copy);
+      return row;
+    });
+    if (!objects.length) {
+      const empty = document.createElement("li");
+      empty.className = "world-empty";
+      empty.textContent = "Qui troverai gli oggetti raccolti durante il Viaggio.";
+      objects.push(empty);
+    }
+    $("inventory-story-items").replaceChildren(...objects);
+  }
 
+  function renderProfile() {
+    renderCampaignDiary();
     const link = $("profile-goal");
     if (journey) {
       const stages = BardboundCampaign.chapters.map(({ id }) => campaign.view(id));
@@ -646,10 +722,27 @@
     const note = $("feature-unlock");
     $("play-song").hidden = !state.unlocked;
     note.hidden = state.unlocked;
-    note.textContent = state.unlocked ? "" : state.details;
+    const shopClosed = !state.unlocked && state.purchaseId && !canVisitShop();
+    note.textContent = state.unlocked ? "" : shopClosed ? shopOpeningNote : state.details;
     button.hidden = state.unlocked || !state.purchaseId;
-    button.disabled = !state.ready;
-    write("feature-buy-label", state.ready ? "Acquista · " + state.price + " gettoni" : "Servono " + state.price + " gettoni");
+    button.disabled = shopClosed || !state.ready;
+    write("feature-buy-label", shopClosed ? "Offerta al Borgo" : state.ready ? "Acquista · " + state.price + " gettoni" : "Servono " + state.price + " gettoni");
+  }
+
+  function renderShop({ firstVisit = false } = {}) {
+    const unlocked = canVisitShop();
+    const wasClosed = $("shop-open").hidden;
+    $("shop-open").hidden = !unlocked;
+    $("shop-closed").hidden = unlocked;
+    $("shop-heading-actions").hidden = !unlocked;
+    if (!unlocked) {
+      shop.leave();
+      return;
+    }
+    shop.enter(audio.timbre);
+    shop.refresh();
+    renderSongShop();
+    if (firstVisit || wasClosed) void journey?.openShopStory?.();
   }
 
   function renderSongShop() {
@@ -1235,6 +1328,81 @@
     return { item, score, notation, grade, revision };
   }
 
+  function prepareStoryPractice(sceneId, signal) {
+    if (signal.aborted || storyPractice || screen !== "percorso" || !profileCurrent()) return Promise.resolve(null);
+    const bow = sceneId === "passo.preconcerto";
+    const score = scoreById.get(bow ? "air-bach-violoncello" : "il-richiamo-del-vento");
+    const family = bow ? "violoncello" : "ocarina";
+    if (!score) return Promise.resolve(false);
+    const { notation } = trackChart(score, "0", layoutVersion);
+    if (notation.notes.length < 4) return Promise.resolve(false);
+    const playable = makePlayChart(notation, "facile", { speed: 1, optimizeThumbs: adaptiveFingering,
+      layoutVersion, layoutFamily: family, sustainFamily: family, sustainVersion });
+    const part = practicePhrase(playable, notation.notes[0].start, notation.notes[4]?.start ?? notation.duration);
+    if (part.targets.length < 3) return Promise.resolve(false);
+    const title = bow ? "Il cenno di Iria" : "Quattro battiti con Iva";
+    const heading = ["game-title", "game-meta", "game-edition"].map((id) => [id, $(id).textContent]);
+    const cover = $("game-cover");
+    const coverState = { src: cover.getAttribute("src"), emblem: cover.hasAttribute("data-emblem") };
+    const hiddenControls = [...$("gioca").querySelectorAll(".game-settings, .game-readout, .game-song-back, #game-instrument-picker")]
+      .map((control) => [control, control.hidden]);
+    return new Promise((resolve) => {
+      const cancel = () => { if (storyPractice?.resolve === resolve) finishStoryPractice(null, false); };
+      storyPractice = { score, family, part, title, tempos: bow ? [.75, 1] : [.75], index: 0,
+        previousChart: playChart, heading, coverState, hiddenControls, resolve, signal, cancel };
+      signal.addEventListener("abort", cancel, { once: true });
+      playChart = part;
+      const art = coverPath(sourceById.get(score.id) ?? score) ?? familyIcon(family);
+      cover.src = art;
+      cover.toggleAttribute("data-emblem", art.includes("/instruments/"));
+      for (const [control] of hiddenControls) control.hidden = true;
+      moveStoryField("gioca");
+      if (screen !== "gioca") {
+        finishStoryPractice(null, false);
+        return;
+      }
+      void start("gioca");
+    });
+  }
+
+  function moveStoryField(destination) {
+    storyFieldRoute = destination;
+    history.replaceState(history.state, "", destination === "gioca" ? storyFieldHash : "#percorso");
+    try { route(); }
+    finally { storyFieldRoute = undefined; }
+  }
+
+  function finishStoryPractice(outcome, returnToCourse = true) {
+    if (!storyPractice) return;
+    const attempt = storyPractice;
+    storyPractice = null;
+    attempt.signal.removeEventListener("abort", attempt.cancel);
+    reset();
+    playChart = attempt.previousChart;
+    for (const [id, label] of attempt.heading) write(id, label);
+    if (attempt.coverState.src === null) $("game-cover").removeAttribute("src");
+    else $("game-cover").setAttribute("src", attempt.coverState.src);
+    $("game-cover").toggleAttribute("data-emblem", attempt.coverState.emblem);
+    for (const [control, hidden] of attempt.hiddenControls) control.hidden = hidden;
+    $("gioca").removeAttribute("data-story-practice");
+    $("game-label").classList.add("sr-only");
+    if (returnToCourse && screen === "gioca") moveStoryField("percorso");
+    attempt.resolve(outcome);
+  }
+
+  function finishStoryRound(attempt, round) {
+    const passed = round.coverage >= 75;
+    if (passed && attempt.index + 1 < attempt.tempos.length) {
+      attempt.index++;
+      reset();
+      write("game-status", "Ora prova la stessa frase al tempo del concerto.");
+      refresh();
+      $("game-toggle").focus({ preventScroll: true });
+      return;
+    }
+    finishStoryPractice(passed);
+  }
+
   function openCampaignSolo(chapterId, ref) {
     if (!campaign.view(chapterId).solos.some(({ song, unlocked }) => unlocked && song === ref.song)) return;
     const resolved = campaignScore(ref);
@@ -1294,6 +1462,12 @@
     location.hash = "percorso";
   }
 
+  function storyResultSignal(round) {
+    if (!round || result !== round) return undefined;
+    storyResultDelay ??= new AbortController();
+    return storyResultDelay.signal;
+  }
+
   function scanCampaignQualifications(notification) {
     if (!campaign) return;
     const facts = readRewards()?.performances ?? [];
@@ -1315,7 +1489,7 @@
           if (newlySaved && position < 2) {
             const title = chapter.solos.find(({ edition }) => edition === notification.edition)?.title;
             void journey.afterQualification(chapter.id, position, title, () => screen === "gioca" && result === notification.round,
-              () => returnToJourney(chapter.id));
+              () => returnToJourney(chapter.id), storyResultSignal(notification.round));
           }
         }
         if (outcome.added && outcome.saved && screen === "percorso") renderCourse();
@@ -1350,7 +1524,7 @@
     if (outcome.firstCompletion && outcome.saved) {
       updateProfile();
       void journey.afterConcert(active.active.chapterId, () => screen === "gioca" && result === completed && campaignRun === active,
-        () => returnToJourney(active.active.chapterId));
+        () => returnToJourney(active.active.chapterId), storyResultSignal(completed));
     }
     if (campaignRun !== active || !result) return;
     const next = $("next-concert");
@@ -1399,7 +1573,7 @@
         legacyArrival: () => campaign.snapshot()?.legacyThrough ?? 0,
         storyAllowed: () => screen === "percorso" && courseView === "viaggio",
         storyCurrent: profileCurrent,
-        tutorialSettings: () => ({ noteVolume: audio.ocarina, beatVolume: audio.base }),
+        runStoryPractice: prepareStoryPractice,
       },
     });
   }
@@ -2399,7 +2573,7 @@
   }
 
   function primaryFamily() {
-    return performanceItem ? editionFamilies(performanceItem, performanceChoice())[0] : audio.timbre;
+    return storyPractice?.family ?? (performanceItem ? editionFamilies(performanceItem, performanceChoice())[0] : audio.timbre);
   }
 
   function familyIcon(family) {
@@ -2895,21 +3069,8 @@
 
   async function prepareOffline() {
     if (!("serviceWorker" in navigator) || !("caches" in window)) return;
-    const cacheName = "ocarina-hero-offline-" + release.dataset.version;
-    const page = new URL("./?v=" + release.dataset.version, location.href);
-    async function updateOfflineStatus() {
-      try {
-        const cached = await caches.match(page.href, { cacheName });
-        $("offline-ready").hidden = !cached || !navigator.serviceWorker.controller;
-      } catch {
-        $("offline-ready").hidden = true;
-      }
-    }
     try {
       await navigator.serviceWorker.register("./service-worker.js", { updateViaCache: "none" });
-      navigator.serviceWorker.addEventListener("controllerchange", updateOfflineStatus);
-      await navigator.serviceWorker.ready;
-      await updateOfflineStatus();
     } catch {
       // Some browser sessions disable service workers and can still use the online app.
     }
@@ -3027,8 +3188,14 @@
     }
   }
 
+  let trialBackTo = "";
+
   function route() {
     let requested = location.hash.slice(1);
+    if (location.hash === storyFieldHash) {
+      requested = storyPractice ? "gioca" : "percorso";
+      if (!storyPractice) history.replaceState(history.state, "", "#percorso");
+    }
     if (location.hash.startsWith("#sfida=")) {
       const hash = location.hash;
       history.replaceState(history.state, "", "#brani");
@@ -3056,12 +3223,19 @@
     if (trialRoute) {
       const family = trialRoute[1];
       const trial = instrumentTrialTarget(family);
+      if (["bottega", "inventario", "suona", "profilo", "brano", "gioca"].includes(screen)) trialBackTo = screen;
       if (trial && journey) journey.choose(trial.id, { renderNow: false, toTrial: true });
       else if (trial) selectedCourseStage = trial.index;
       courseView = "viaggio";
       requested = "percorso";
     }
-    $("course-trial-return").hidden = !trialRoute || screen !== "bottega";
+    if (requested !== "percorso" && requested !== "gioca") trialBackTo = "";
+    const trialBack = $("course-trial-return");
+    trialBack.hidden = requested !== "percorso" || !trialBackTo;
+    if (!trialBack.hidden) {
+      trialBack.href = "#" + trialBackTo;
+      trialBack.setAttribute("aria-label", "Torna a " + trialBackTo);
+    }
     const next = requested === "gioco" ? "gioca" : screens.includes(requested) ? requested : "brani";
     scoreQR.close();
     if ($("delete-dialog").open) $("delete-dialog").close("cancel");
@@ -3070,7 +3244,11 @@
       if (trialRoute) renderCourse();
       return;
     }
-    if (journey?.closeStory() && next === "percorso") journey.deferStoryEntrance();
+    const lessonTransition = storyFieldRoute === next;
+    if (!lessonTransition) {
+      if (storyPractice) finishStoryPractice(null, false);
+      if (journey?.closeStory() && next === "percorso") journey.deferStoryEntrance();
+    }
     workshop.close();
     if (screen === "brani") {
       $("library-add").open = false;
@@ -3115,10 +3293,12 @@
     if ($("discard-concert-dialog").open) $("discard-concert-dialog").close("cancel");
     if ($("world-action-dialog").open) $("world-action-dialog").close("cancel");
     reset();
+    if (next === "inventario") $("inventory-back").href = "#" + (screen || "profilo");
     screen = next;
     document.body.dataset.screen = screen;
-    const tab = screen === "gioca" && (concertRun || groupConcert || campaignRun || campaignSolo) ? "percorso"
+    const tab = screen === "gioca" && (storyPractice || concertRun || groupConcert || campaignRun || campaignSolo) ? "percorso"
       : ["catalogo", "editor", "brano", "ascolta", "gioca"].includes(screen) ? "brani"
+        : screen === "inventario" ? "profilo"
         : screen;
     for (const id of screens) $(id).hidden = id !== screen;
     for (const link of document.querySelectorAll(".navigation a")) {
@@ -3139,7 +3319,7 @@
     if (screen === "percorso") {
       renderCourse();
       $("course-title").focus({ preventScroll: true });
-      if (!campaignMigration) journey?.enter();
+      if (!campaignMigration && !lessonTransition) journey?.enter();
     }
     if (screen === "profilo") {
       updateProfile();
@@ -3148,10 +3328,14 @@
       $("diary-title").focus({ preventScroll: true });
     }
     if (screen === "suona") applyTimbre();
+    if (screen === "inventario") {
+      write("inventory-status", "");
+      renderInventory();
+      $("inventory-title").focus({ preventScroll: true });
+    }
     if (screen === "bottega") {
-      shop.enter(audio.timbre);
-      renderSongShop();
       $("bottega-title").focus({ preventScroll: true });
+      renderShop({ firstVisit: true });
     }
     resizeGame();
     resize(listenField);
@@ -3160,6 +3344,10 @@
 
   function reset() {
     runToken++;
+    storyResultDelay?.abort();
+    storyResultDelay = null;
+    finishGameLoading?.();
+    finishGameLoading = null;
     preparingLead?.abort();
     preparingLead = null;
     warmingSamples?.abort();
@@ -3190,19 +3378,30 @@
     const playing = playRun?.paused === null;
     const listening = listenRun?.paused === null;
     const practice = playRun?.passagePractice ?? preparingPassagePractice;
+    const lesson = screen === "gioca" ? storyPractice : null;
     document.body.dataset.round = playing ? "live" : playRun ? "paused" : result ? "result" : "ready";
     $("gioca").toggleAttribute("data-passage-practice", Boolean(practice));
-    $("practice-progress").hidden = !practice;
+    $("gioca").toggleAttribute("data-story-practice", Boolean(lesson));
+    $("practice-progress").hidden = !practice && !lesson;
+    if (lesson) {
+      const progress = lesson.tempos.length > 1 ? "Passaggio " + (lesson.index + 1) + " di " + lesson.tempos.length + " · " : "Prova guidata · ";
+      write("game-title", lesson.title);
+      write("game-meta", "");
+      write("game-edition", "");
+      write("practice-progress", progress + tempoPercent(lesson.tempos[lesson.index]));
+    }
     if (practice) write("practice-progress", "Passaggio " + (practice.index + 1) + " · " +
       tempoPercent(practice.speed) + " · " + practice.cleanPasses + "/2 giri puliti");
-    write("game-label", playing ? "Pausa" : playRun ? "Riprendi" : result ? "Rigioca" : "Inizia");
+    $("game-label").classList.toggle("sr-only", !lesson || Boolean(playRun));
+    const lessonStart = lesson?.index > 0 ? "Prova al tempo del concerto" : "Inizia la prova";
+    write("game-label", playing ? "Pausa" : playRun ? "Riprendi" : result ? "Rigioca" : lesson ? lessonStart : "Inizia");
     write("listen-label", listening ? "Pausa" : listenRun ? "Riprendi" : "Riproduci");
     $("game-icon").src = playing ? "assets/kit/pictograms/pause.webp" : "assets/kit/pictograms/play.webp";
     $("listen-icon").src = "assets/kit/pictograms/" + (listening ? "pause" : "play") + ".webp";
     $("listen-toggle").disabled = loading || !chart.notes.length;
     $("listen-restart").disabled = loading || !listenRun;
-    $("game-stop").hidden = Boolean(playRun) || (!preparingPassagePractice && !preparingLead);
-    const stopLabel = practice ? "Esci dall’allenamento" : "Ferma";
+    $("game-stop").hidden = lesson ? Boolean(playRun) : Boolean(playRun) || (!preparingPassagePractice && !preparingLead);
+    const stopLabel = lesson ? "Torna al Percorso" : practice ? "Esci dall’allenamento" : "Ferma";
     $("game-stop").setAttribute("aria-label", stopLabel);
     $("game-stop").title = stopLabel;
     $("game-paused").hidden = !playRun || playing;
@@ -3212,7 +3411,7 @@
     const pauseStatus = loading ? "Preparazione dell’audio…" : $("game-status").textContent;
     $("game-pause-detail").hidden = !pauseStatus || pauseStatus === "In pausa";
     write("game-pause-detail", pauseStatus);
-    write("game-pause-stop-label", practice ? "Esci dalla prova" : "Termina");
+    write("game-pause-stop-label", lesson ? "Torna al Percorso" : practice ? "Esci dalla prova" : "Termina");
     $("replay").disabled = loading || Boolean(campaignRun?.review);
     $("results").hidden = !result;
     const showResultExits = Boolean(result && !(editorTrial || instrumentTrial || concertRun || groupConcert || campaignRun));
@@ -3355,11 +3554,12 @@
 
   async function start(mode, { previousCoverage = null, passagePractice = null } = {}) {
     if (mode !== screen || (mode === "gioca" && (campaignRun?.review || (touchLandscape.matches && !passagePractice)))) return;
-    if (mode === "gioca" && $("game-format").value !== "frase" && !campaignSolo && !campaignRun && !concertRun &&
+    const lesson = mode === "gioca" ? storyPractice : null;
+    if (mode === "gioca" && !lesson && $("game-format").value !== "frase" && !campaignSolo && !campaignRun && !concertRun &&
         !groupRun && !incomingChallenge && !catalogAccess(song).unlocked) return;
-    if (mode === "gioca" && !passagePractice && !incomingChallenge && playChart.sustain?.family !== primaryFamily()) configureGame();
+    if (mode === "gioca" && !lesson && !passagePractice && !incomingChallenge && playChart.sustain?.family !== primaryFamily()) configureGame();
     reset();
-    const part = mode === "gioca" ? passagePractice?.part ?? playChart : chart;
+    const part = mode === "gioca" ? lesson?.part ?? passagePractice?.part ?? playChart : chart;
     if (!part?.notes.length) {
       refresh();
       return;
@@ -3370,8 +3570,24 @@
     const token = runToken;
     const status = mode === "gioca" ? "game-status" : "listen-status";
     write(status, "Preparazione del suono…");
+    const doneLoading = mode === "gioca" ? globalThis.BardboundLoading?.begin({
+      label: lesson ? "Preparazione della prova" : "Preparazione del brano", target: $("gioca").querySelector(".stage"),
+    }) : null;
+    finishGameLoading = doneLoading;
+    let audioTimeout;
     try {
-      await instrument.prepare();
+      const audioReady = instrument.prepare();
+      if (lesson) {
+        const prepared = await Promise.race([audioReady.then(() => true),
+          new Promise((resolve) => { audioTimeout = setTimeout(() => resolve(false), 1800); })]);
+        if (!prepared && token === runToken) {
+          loading = false;
+          write(status, "Tocca Inizia la prova per attivare l’audio.");
+          refresh();
+          $("game-toggle").focus({ preventScroll: true });
+          return;
+        }
+      } else await audioReady;
       if (token !== runToken) return;
       const playing = mode === "gioca";
       if (playing && touchLandscape.matches && !passagePractice) {
@@ -3379,21 +3595,21 @@
         refresh();
         return;
       }
-      const speed = passagePractice?.speed ?? Number($(playing ? "game-speed" : "listen-speed").value);
+      const speed = lesson?.tempos[lesson.index] ?? passagePractice?.speed ?? Number($(playing ? "game-speed" : "listen-speed").value);
       const round = playing ? new RhythmRound(part, speed, { offset: audio.offset }) : {
         duration: part.duration / speed,
         notes: part.notes.map((note) => ({ ...note, start: note.start / speed, end: note.end / speed })),
       };
-      const level = $("game-mode").value;
+      const level = lesson ? "facile" : $("game-mode").value;
       const changeTrial = playing && Boolean(ensemblePreview);
-      const practice = playing && (Boolean(passagePractice) || changeTrial || song === harpWarmup ||
+      const practice = playing && (Boolean(lesson || passagePractice) || changeTrial || song === harpWarmup ||
         $("game-format").value === "frase" || editorTrial?.item === song);
       const repeat = previousCoverage !== null;
-      const guide = !practice || repeat ? "0" : passagePractice ? (passagePractice.heard ? "0" : "1") : $("game-guide").value;
+      const guide = !practice || repeat || lesson ? "0" : passagePractice ? (passagePractice.heard ? "0" : "1") : $("game-guide").value;
       const guideVolume = guide === "1" ? .75 : guide === "2" ? .44 : 0;
       const guided = guideVolume > 0;
       const beat = Math.min(1.25, Math.max(.22, ((part.beats?.[1] - part.beats?.[0]) || part.beatDuration) / speed));
-      const beatsIn = repeat || passagePractice ? 2 : Math.max(1, Math.min(8, part.beatsPerMeasure || 4));
+      const beatsIn = lesson ? 4 : repeat || passagePractice ? 2 : Math.max(1, Math.min(8, part.beatsPerMeasure || 4));
       const lead = playing ? Math.max(part.mode.look / scrollRate + .12, beat * beatsIn + .12) : .15;
       const previewFrom = guided ? -lead - round.duration - .42 : 0;
       const from = practice ? part.from ?? 0 : 0;
@@ -3413,7 +3629,7 @@
         const { tickAt } = tempoTimeline(ticksPerBeat, tempos);
         backingTrack = { ...performanceTrack, playerDrums: drumStrokes.map(({ start }) => Math.round(tickAt(from + start))) };
       }
-      const backing = companions?.backing ?? makeBacking({
+      const backing = lesson ? [] : companions?.backing ?? makeBacking({
         songId: performanceItem.id, trackIndex: Number(performanceChoice()), track: backingTrack,
         ticksPerBeat, tempoChanges: tempos,
         duration: part.duration, from, speed,
@@ -3454,7 +3670,7 @@
         await warmFirstAttack(samples, guided ? previewFrom : 0);
       }
       if (token !== runToken) return;
-      const arranged = playing && $("game-performance-arranged").checked && performanceArrangement.supports(performanceItem.id, family)
+      const arranged = playing && !lesson && $("game-performance-arranged").checked && performanceArrangement.supports(performanceItem.id, family)
         ? await prepareArrangedLead(round, part, family, speed, voiceFor) : null;
       if (token !== runToken) return;
       if (playing && touchLandscape.matches && !passagePractice) {
@@ -3478,10 +3694,10 @@
         takeHolds: playingGroup && !practice ? new Map() : null,
         gold: playing && !practice && isCatalogEdition()
           ? OcarinaHeroGoldPhrases.create(performanceItem.id, part, round, speed, { backing, notation: chart }) : null,
-        item: performanceItem, choice: performanceChoice(), level,
+        item: lesson?.score ?? performanceItem, choice: performanceChoice(), level,
         rests: playing && !practice && isCatalogEdition() ? musicalRests(round.notes, beat) : [],
         cues, base, backingAccents, nextCue: 0, crossed: 0, voices: new Map(), timing: [], practice, changeTrial, guided, guideVolume, previewFrom, beatsIn,
-        passagePractice, loop: practice && !passagePractice && $("game-loop").checked, previousCoverage,
+        passagePractice, storyPractice: lesson, loop: practice && !lesson && !passagePractice && $("game-loop").checked, previousCoverage,
         phraseIndex: passagePractice?.index ?? Number($("game-phrase").value),
         record: playing && !playingGroup && !practice && (!incomingChallenge || (catalogAccess(song).unlocked && canPlayEdition(song, performanceItem))) ?
           performanceRecordKey(level) : null,
@@ -3505,6 +3721,10 @@
       }
       write(status, error.message || "Riproduzione audio non disponibile.");
       refresh();
+    } finally {
+      clearTimeout(audioTimeout);
+      doneLoading?.();
+      if (finishGameLoading === doneLoading) finishGameLoading = null;
     }
   }
 
@@ -3646,6 +3866,10 @@
     if (time > finish) {
       if (!profileCurrent()) {
         reset();
+        return;
+      }
+      if (run.storyPractice) {
+        finishStoryRound(run.storyPractice, run.round);
         return;
       }
       if (run.passagePractice) {
@@ -5833,7 +6057,15 @@
     control.addEventListener("click", () => openProfilePage(control));
   }
   $("profile-back").addEventListener("click", () => closeProfilePage());
-  $("profile-family-filter").addEventListener("change", renderProfile);
+  $("profile-family-filter").addEventListener("change", renderInventory);
+  for (const button of document.querySelectorAll("[data-inventory-view]")) {
+    button.addEventListener("click", () => {
+      for (const tab of document.querySelectorAll("[data-inventory-view]")) {
+        tab.setAttribute("aria-pressed", String(tab === button));
+        $(tab.getAttribute("aria-controls")).hidden = tab !== button;
+      }
+    });
+  }
   $("group-stage-take").addEventListener("change", (event) => { groupTakeId = event.target.value || undefined; });
   $("group-change-role").addEventListener("click", () => { location.hash = "brano"; });
   $("group-next-song").addEventListener("click", () => {
@@ -5920,7 +6152,7 @@
     const button = event.currentTarget;
     const item = song;
     const state = catalogAccess(item);
-    if (!state.purchaseId || state.unlocked || !state.ready) return;
+    if (!canVisitShop() || !state.purchaseId || state.unlocked || !state.ready) return;
     button.disabled = true;
     const outcome = await profile.buy(state.purchaseId);
     if (item === song) {
@@ -6011,6 +6243,10 @@
     $("game-toggle").focus({ preventScroll: true });
   });
   $("game-stop").addEventListener("click", () => {
+    if (storyPractice) {
+      finishStoryPractice(null);
+      return;
+    }
     const practice = session?.passagePractice ?? preparingPassagePractice;
     if (practice) {
       returnFromPassagePractice(practice);
@@ -6251,15 +6487,22 @@
       return;
     }
     if (!profileCurrent()) return;
-    if (campaign && event.key === BardboundCampaign.key && screen === "percorso") renderCourse();
+    if (campaign && event.key === BardboundCampaign.key) {
+      if (screen === "percorso") renderCourse();
+      if (screen === "inventario") renderInventory();
+      if (screen === "bottega") renderShop();
+      if (screen === "brano") renderCatalogDetail();
+    }
     if (journey && event.key === BardboundJourney.storyKey) {
       if (screen === "percorso") renderCourse();
       if (screen === "profilo") renderCampaignDiary();
+      if (screen === "inventario") renderInventory();
     }
     if (journey && (event.key === BardboundRewards.key || event.key === OcarinaHeroProfile.key)) {
       renderCatalogDetail();
       if (screen === "profilo") renderCampaignDiary();
-      if (screen === "bottega") renderSongShop();
+      if (screen === "bottega") renderShop();
+      if (screen === "inventario") renderInventory();
       renderLibrary();
     }
     const groupKeys = OcarinaHeroGroupProgress.keys;
@@ -6312,6 +6555,7 @@
   applyAudio();
   selectSong(library[0]);
   route();
+  window.BardboundLoading?.appReady();
   prepareOffline();
   const resizeObserver = new ResizeObserver(() => {
     resizeGame();

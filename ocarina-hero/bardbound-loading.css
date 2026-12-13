@@ -1,0 +1,181 @@
+.bardbound-startup {
+  position: fixed;
+  z-index: 40;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: max(14px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  background:
+    radial-gradient(ellipse at 50% 34%, #243347d9, #0d1822f7 77%),
+    url("assets/kit/ui/tessuto.webp") center / 192px;
+  color: #fff0cf;
+}
+
+.bardbound-startup-book {
+  position: relative;
+  width: min(86vw, 430px, 42svh);
+  min-width: min(200px, 88vw);
+  margin: auto;
+  text-align: center;
+}
+
+.bardbound-startup-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 3;
+  border: 1px solid #e1b57378;
+  border-radius: 2px;
+  background: linear-gradient(150deg, #5e4d354c, #16283a75),
+    url("assets/kit/ui/tessuto.webp") center / 192px;
+  box-shadow: 0 15px 40px #010811a1, 0 0 0 3px #201d1b;
+}
+
+.bardbound-startup-title {
+  position: absolute;
+  top: 26%;
+  inset-inline: 5px;
+  font: 660 clamp(2rem, 11vw, 4.5rem)/1 var(--display, Georgia, serif);
+  letter-spacing: -.025em;
+  color: #efc783;
+  text-shadow: 0 2px 6px #101214;
+}
+
+.bardbound-startup[data-art] .bardbound-startup-title {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.bardbound-startup-caption {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  padding: clamp(14px, 2.8dvh, 23px) 7px 3px;
+}
+
+.bardbound-startup-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font: 650 1.18rem/1.1 var(--display, Georgia, serif);
+}
+.bardbound-startup-mark img { width: 26px; height: 26px; object-fit: contain; }
+.bardbound-startup-status {
+  color: #e9d7bb;
+  font: 595 .83rem/1.3 var(--ui-font, system-ui, sans-serif);
+}
+
+.bardbound-load-meter {
+  display: block;
+  height: 6px;
+  width: 100%;
+  border: 0;
+  border-radius: 99px;
+  overflow: hidden;
+  appearance: none;
+  accent-color: #efc887;
+  background: #e2bd7833;
+}
+
+.bardbound-startup-caption .bardbound-load-meter { width: min(100%, 220px); margin-block: 4px; }
+.bardbound-load-meter::-webkit-progress-bar { background-color: #e2bd7833; }
+.bardbound-load-meter::-webkit-progress-value { background: linear-gradient(90deg, #926234, #ffd78c); }
+.bardbound-load-meter::-moz-progress-bar { background: linear-gradient(90deg, #926234, #ffd78c); }
+.bardbound-load-meter:indeterminate {
+  background: linear-gradient(100deg, #e2bd7833 32%, #e8bc78 50%, #e2bd7833 68%) 0 0 / 220% 100%;
+  animation: bardbound-loading-thread 1.7s ease-in-out infinite;
+}
+.bardbound-load-meter:indeterminate::-webkit-progress-bar { background: transparent; }
+
+.bardbound-offline-progress {
+  display: grid;
+  gap: 5px;
+  width: min(100%, 320px);
+  margin-block: 10px 0;
+  margin-inline: auto;
+  padding: 9px 13px;
+  border: 1px solid #c6a57555;
+  border-radius: 8px;
+  background: #213940a6;
+}
+.bardbound-offline-count {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font: 600 .72rem/1.15 var(--ui-font, system-ui, sans-serif);
+  white-space: nowrap;
+}
+.bardbound-offline-count span { color: #f0d4a3; font-variant-numeric: tabular-nums; }
+
+.bardbound-loading-transition {
+  position: absolute;
+  z-index: 5;
+  inset-block-start: 10px;
+  inset-inline: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: fit-content;
+  max-width: calc(100% - 20px);
+  margin-inline: auto;
+  padding: 8px 12px;
+  border: 1px solid #e6bb797d;
+  border-radius: 7px;
+  color: #fff0d6;
+  background: #142926ee url("assets/kit/ui/tessuto.webp") center / 192px;
+  box-shadow: 0 3px 14px #06101172;
+  font: 650 .82rem/1.3 var(--ui-font, system-ui, sans-serif);
+  pointer-events: none;
+  animation: bardbound-loading-appear 130ms ease-out both;
+}
+.bardbound-loading-transition[data-floating] {
+  position: fixed;
+  z-index: 38;
+  inset-block-start: max(75px, calc(60px + env(safe-area-inset-top)));
+}
+.bardbound-loading-transition::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border: 1px solid #f4cb85;
+  background: linear-gradient(120deg, #a47035, #fae1a9);
+  transform: rotate(45deg);
+}
+
+body[data-round="ready"] #gioca[data-story-practice] #game-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-width: 46px;
+  gap: 7px;
+  padding-inline: 11px;
+  white-space: normal;
+}
+body[data-round="ready"] #gioca[data-story-practice] #game-label:not(.sr-only) {
+  max-width: 120px;
+  font-size: .79rem;
+  text-align: left;
+  line-height: 1.1;
+}
+
+@keyframes bardbound-loading-thread {
+  from { background-position: 110% 0; }
+  to { background-position: -50% 0; }
+}
+@keyframes bardbound-loading-appear {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bardbound-loading-transition, .bardbound-load-meter:indeterminate { animation: none; }
+}

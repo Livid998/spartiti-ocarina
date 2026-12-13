@@ -23,7 +23,7 @@ const OcarinaHeroShop = (() => {
     return family === "fisarmonica" ? OcarinaHeroFamilyPerformances.freeNotes(id, pitch) : [pitch];
   }
 
-  function create({ looks, instrument, describe, buy, equip }) {
+  function create({ looks, instrument, describe, buy }) {
     const element = (id) => document.getElementById(id);
     const screen = element("bottega");
     const list = element("shop-list");
@@ -34,8 +34,7 @@ const OcarinaHeroShop = (() => {
     const familyPicker = element("shop-family-picker");
     const familyToggle = element("shop-family-toggle");
     const families = [...familyPicker.querySelectorAll("[data-shop-family]")];
-    const inventoryToggle = element("shop-inventory-toggle");
-    const inventory = element("shop-spartiti");
+    const shelves = [...element("shop-tabs").querySelectorAll("[data-shop-shelf]")];
     const pads = Array.from({ length: 12 }, (_, lane) => {
       const pad = document.createElement("button");
       pad.type = "button";
@@ -57,13 +56,13 @@ const OcarinaHeroShop = (() => {
     let audition;
     let purchasing = false;
 
-    function showInventory(show) {
-      inventory.hidden = !show;
-      element("shop-strumenti").hidden = show;
-      inventoryToggle.setAttribute("aria-expanded", String(show));
-      element("shop-inventory-icon").src = show ? "assets/polish/icone-aperta/indietro.webp" : "assets/kit/pictograms/book.webp";
-      element("shop-inventory-label").textContent = show ? "Torna agli strumenti" : "Spartiti in vendita";
-      if (!show) return;
+    function showShelf(name) {
+      for (const button of shelves) {
+        const selected = button.dataset.shopShelf === name;
+        button.setAttribute("aria-pressed", String(selected));
+        element(button.getAttribute("aria-controls")).hidden = !selected;
+      }
+      if (name === "strumenti") return;
       clearAudition();
       setKeyboard(false);
     }
@@ -159,13 +158,11 @@ const OcarinaHeroShop = (() => {
       const source = look.portraitSrc;
       if (art.getAttribute("src") !== source) art.src = source;
       element("shop-seal").hidden = mode !== "equipped";
-      element("shop-price-icon").hidden = mode !== "offer";
-      element("shop-action-label").textContent = purchasing && mode === "offer" ? "Acquisto in corso…" : {
-        locked: "Da sbloccare", equipped: "In uso", owned: "Equipaggia", offer: "Acquista · " + coinText(state.price || 0),
-      }[mode];
+      element("shop-action-label").textContent = purchasing ? "Acquisto in corso…" : "Acquista · " + coinText(state.price || 0);
       action.dataset.status = mode;
-      action.hidden = mode === "equipped" || mode === "locked";
-      action.disabled = purchasing || mode === "locked" || mode === "equipped" || (mode === "offer" && state.price > state.balance);
+      action.hidden = mode !== "offer";
+      action.disabled = purchasing || state.price > state.balance;
+      element("shop-inventory-link").hidden = mode !== "equipped" && mode !== "owned";
       const course = element("shop-course");
       course.hidden = mode !== "locked";
       course.href = state.trial?.href ?? "#percorso";
@@ -406,16 +403,8 @@ const OcarinaHeroShop = (() => {
     async function activate() {
       const item = look;
       const state = describe(family, item);
-      if (!active || purchasing || !state.unlocked || state.equipped) return;
-      if (state.owned) {
-        const restoreFocus = document.activeElement === element("shop-action");
-        if (!equip(family, item)) return;
-        message(describe(family, item).equipped ? item.title + " in uso." : "Timbro ripristinato · " + item.title);
-        refresh();
-        if (restoreFocus && element("shop-action").hidden) element("shop-item-title").focus({ preventScroll: true });
-        return;
-      }
-      if (state.price > state.balance) return;
+      if (!active || purchasing || status(state) !== "offer" || state.price > state.balance) return;
+      const restoreFocus = document.activeElement === element("shop-action");
       purchasing = true;
       refresh();
       let result;
@@ -428,12 +417,15 @@ const OcarinaHeroShop = (() => {
         refresh();
       }
       if (!active || item !== look) return;
-      if (result?.ok) message(item.title + " in collezione.");
+      if (result?.ok) {
+        message(item.title + " aggiunto all’Inventario.");
+        if (restoreFocus) element("shop-inventory-link").focus({ preventScroll: true });
+      }
       else if (result?.reason === "funds") message("I gettoni disponibili sono cambiati.");
       else message("Acquisto non disponibile. Riprova.");
     }
 
-    inventoryToggle.addEventListener("click", () => showInventory(inventory.hidden));
+    for (const button of shelves) button.addEventListener("click", () => showShelf(button.dataset.shopShelf));
     familyToggle.addEventListener("click", () => {
       familyPicker.showModal();
       familyToggle.setAttribute("aria-expanded", "true");

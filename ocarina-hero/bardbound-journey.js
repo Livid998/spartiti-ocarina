@@ -10,9 +10,11 @@ const BardboundJourney = (() => {
   const storyKey = "bardbound.story.v1";
   const opening = "prologo.apertura";
   const lessonScene = "bosco.tutorial";
+  const bowScene = "passo.preconcerto";
+  const shopScene = "borgo.bottega";
   const epilogue = "epilogo.panca";
   const qualificationScenes = ["prima-qualifica", "seconda-qualifica"];
-  const storyIds = new Set([opening, lessonScene, epilogue, ...locations.flatMap(([id]) =>
+  const storyIds = new Set([opening, lessonScene, shopScene, epilogue, ...locations.flatMap(([id]) =>
     ["arrivo", ...qualificationScenes, "preconcerto", "dopoconcerto"].map((suffix) => id + "." + suffix))]);
   const crestPath = (crest) => "assets/kit/locations/" + crest + ".webp";
   const emptyStory = () => ({ version: 1, entry: null, scenes: {} });
@@ -80,7 +82,7 @@ const BardboundJourney = (() => {
     const { host, map, scenes, counter, progress, stars } = elements;
     const { view, playerName, setName, scoreInfo, play, listen, trial, start, resume, discard, switchAttempt,
       suggestedSpeed, speedOptions, totalStars, legacyArrival, confirmDiscard,
-      storyAllowed = () => true, storyCurrent = () => true, tutorialSettings = () => ({}) } = capabilities;
+      storyAllowed = () => true, storyCurrent = () => true, runStoryPractice } = capabilities;
     let activeChapter;
     let preferTrial = false;
     let order = [];
@@ -143,7 +145,8 @@ const BardboundJourney = (() => {
       try {
         completed = await viewer.play(scene, { name: playerName(), song: song ?? previous?.song, lineup: lineup ?? previous?.lineup,
           startAt: !replay && previous?.revision === book().revision ? previous?.line ?? 0 : 0, onLine,
-          tutorial: id === lessonScene && !replay ? tutorialSettings() : false, leaveLabel });
+          tutorial: !replay && runStoryPractice && (id === lessonScene || id === bowScene)
+            ? ({ signal }) => runStoryPractice(id, signal) : false, leaveLabel });
       } catch {
         // The next visit can resume this scene after a failed player launch.
       }
@@ -166,7 +169,7 @@ const BardboundJourney = (() => {
       if (!story.entry) return null;
       if (story.entry !== "continue" && !seen(story, opening)) return opening;
       if (story.entry === "beginning" && !seen(story, "bosco.arrivo")) return "bosco.arrivo";
-      const waiting = book().all.find(({ id }) => story.scenes[id]?.status === "pending" && !id.endsWith(".preconcerto"));
+      const waiting = book().all.find(({ id }) => id !== shopScene && story.scenes[id]?.status === "pending" && !id.endsWith(".preconcerto"));
       if (waiting) return waiting.id;
       const savedConcert = chapters.find(({ id }) => seen(story, id + ".preconcerto") && !seen(story, id + ".dopoconcerto") && view(id).best);
       if (savedConcert) return savedConcert.id + ".dopoconcerto";
@@ -214,6 +217,11 @@ const BardboundJourney = (() => {
       deferEntrance = true;
     }
 
+    function openShopStory() {
+      if (!hasStory()) return Promise.resolve(false);
+      return readScene(shopScene, { leaveLabel: "Bottega" });
+    }
+
     function sceneTitle(state, id) {
       const position = qualificationScenes.indexOf(id.split(".")[1]);
       const edition = state?.qualified[position]?.edition;
@@ -231,9 +239,9 @@ const BardboundJourney = (() => {
         const { id, title } = scene;
         const last = id.split(".")[1];
         const recorded = story.scenes[id];
-        const unlocked = recorded || historical || state.best || last === "arrivo" && state.qualified.length > 0 ||
+        const unlocked = recorded || id !== shopScene && (historical || state.best || last === "arrivo" && state.qualified.length > 0 ||
           last === "preconcerto" && state.active || qualificationScenes.includes(last) && sceneTitle(state, id) ||
-          chapterId === "bosco" && (id === opening || id === lessonScene && state.qualified.length > 0);
+          chapterId === "bosco" && (id === opening || id === lessonScene && state.qualified.length > 0));
         if (!unlocked) return [];
         const label = recorded?.status === "pending" ? "Riprendi" : recorded?.status === "seen" ? "Rileggi" : "Leggi";
         const lineup = last === "preconcerto" ? confirmedTitles(state.active) ?? recorded?.lineup : undefined;
@@ -242,20 +250,34 @@ const BardboundJourney = (() => {
       });
     }
 
-    async function afterQualification(chapterId, position, song, reveal, returnToJourney) {
+    async function afterQualification(chapterId, position, song, reveal, returnToJourney, signal) {
       const suffix = qualificationScenes[position];
       if (!suffix || !hasStory() || !readStory().entry) return;
       const id = chapterId + "." + suffix;
       queueScene(id, { song });
-      if (reveal() && !await readScene(id, { song }) && reveal()) returnToJourney();
+      if (await allowResultsReading(reveal, signal) && !await readScene(id, { song }) && reveal()) returnToJourney();
     }
 
-    async function afterConcert(chapterId, reveal, returnToJourney) {
+    async function allowResultsReading(reveal, signal) {
+      if (!reveal() || signal?.aborted) return false;
+      await new Promise((resolve) => {
+        const timer = setTimeout(finish, 900);
+        signal?.addEventListener("abort", finish, { once: true });
+        function finish() {
+          clearTimeout(timer);
+          signal?.removeEventListener("abort", finish);
+          resolve();
+        }
+      });
+      return reveal() && !signal?.aborted && !document.hidden;
+    }
+
+    async function afterConcert(chapterId, reveal, returnToJourney, signal) {
       if (!hasStory() || !readStory().entry) return;
       const id = chapterId + ".dopoconcerto";
       queueScene(id);
       if (chapterId === "castello") queueScene(epilogue);
-      if (!reveal()) return;
+      if (!await allowResultsReading(reveal, signal)) return;
       const after = await readScene(id);
       if (!reveal()) return;
       if (!after || (chapterId === "castello" && !await readScene(epilogue) && reveal())) returnToJourney();
@@ -638,7 +660,8 @@ const BardboundJourney = (() => {
       if (focusedSong !== undefined) host.querySelector('[data-bardbound-song="' + focusedSong + '"]')?.focus({ preventScroll: true });
     }
 
-    return { render, choose, enter, closeStory, deferStoryEntrance, diaryScenes, afterQualification, afterConcert, storySnapshot: readStory };
+    return { render, choose, enter, closeStory, deferStoryEntrance, openShopStory, diaryScenes,
+      afterQualification, afterConcert, storySnapshot: readStory };
   }
 
   return { create, storyKey, validateStory, mergeStory };

@@ -187,22 +187,24 @@
 }
 
 .bardbound-cutscene-portrait {
+  --cutscene-mirror: 1;
   position: absolute;
   bottom: 0;
   width: min(60cqw, 40svh, 278px);
   height: auto;
-  transform: translateY(3%) scale(.91);
+  transform: translateY(3%) scale(.91) scaleX(var(--cutscene-mirror));
   transform-origin: 50% 96%;
   filter: brightness(.76) saturate(.79) drop-shadow(0 5px 8px #0816168c);
   transition: transform 230ms ease, filter 230ms ease;
 }
 
+.bardbound-cutscene-portrait[data-mirror] { --cutscene-mirror: -1; }
 .bardbound-cutscene-portrait[data-side="left"] { left: max(-8%, -35px); }
 .bardbound-cutscene-portrait[data-side="right"] { right: max(-8%, -35px); }
 
 .bardbound-cutscene-portrait[data-active] {
   z-index: 1;
-  transform: translateY(0) scale(1.02);
+  transform: translateY(0) scale(1.02) scaleX(var(--cutscene-mirror));
   filter: drop-shadow(0 5px 10px #10171881);
 }
 

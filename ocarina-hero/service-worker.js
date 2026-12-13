@@ -1,6 +1,6 @@
 "use strict";
 
-const release = "storia-54";
+const release = "storia-55";
 importScripts("guest-scores.js?v=" + release, "concert-scores.js?v=" + release, "instrument-looks.js?v=" + release,
   "cover-art.js?v=" + release, "bardbound-cutscenes.js?v=" + release);
 const root = new URL("./", self.location.href);
@@ -14,6 +14,7 @@ const previousWaveCaches = new Set([
 ].map((version) => cachePrefix + version));
 const samplesPath = root.pathname + "audio/samples/";
 const shell = new URL("./?v=" + release, root).href;
+const contentMarker = new URL("./?content-ready=" + release, root).href;
 const sceneGallery = new URL("scene.html", root).href;
 const images = [
   "app-180", "app-192", "app-512", "forest", "game", "headphones", "library", "note",
@@ -53,6 +54,7 @@ const assets = new Set([
   "bardbound-editor.css?v=" + release,
   "bardbound-journey.css?v=" + release,
   "bardbound-cutscene.css?v=" + release,
+  "bardbound-loading.css?v=" + release,
   "bardbound-scene-gallery.css?v=" + release,
   "arazzo-bottega.css?v=" + release,
   "arazzo-gioco.css?v=" + release,
@@ -115,10 +117,12 @@ const assets = new Set([
   "bardbound-campaign.js?v=" + release,
   "bardbound-cutscenes.js?v=" + release,
   "bardbound-cutscene-player.js?v=" + release,
+  "bardbound-loading.js?v=" + release,
   "bardbound-scene-gallery.js?v=" + release,
   "scene.html",
   "bardbound-journey.js?v=" + release,
   ...BardboundCutscenes.assetPaths,
+  "assets/story/arazzo-apertura.webp",
   "assets/percorso.webp",
   "audio/samples/crediti.html",
   "assets/instrument-serif.woff2",
@@ -135,7 +139,7 @@ const assets = new Set([
   ...["palco-ascolta", "medaglia-grado", "banco-suona"].map((name) => "assets/polish/trame/" + name + ".webp"),
   ...["audio", "impostazioni", "filtri", "indietro", "riprova", "condividi", "salva", "qr", "diario"]
     .map((name) => "assets/polish/icone-aperta/" + name + ".webp"),
-  ...["brani", "percorso", "suona", "bottega", "profilo"].map((section) => "assets/polish/navigation/" + section + ".webp"),
+  ...["brani", "percorso", "suona", "bottega", "profilo", "inventario"].map((section) => "assets/polish/navigation/" + section + ".webp"),
   ...OcarinaHeroCoverArt.paths,
   ...["bosco", "lago", "deserto", "borgo", "torre", "passo", "castello"]
     .map((id) => "assets/kit/scene/bardbound-" + id + ".jpg"),
@@ -151,18 +155,45 @@ const assets = new Set([
     ["assets/shop/variants/" + id + ".webp", "assets/shop/objects/" + id + ".webp"])),
 ].map((asset) => new URL(asset, root).href));
 
+const appAssets = [...assets].filter((asset) => {
+  const { pathname } = new URL(asset);
+  return /\.(?:css|js|webmanifest)$/.test(pathname) && !pathname.includes("bardbound-scene-gallery");
+});
+const required = new Set(appAssets);
+const contentAssets = [...assets].filter((asset) => !required.has(asset));
+let contentWork;
+
+async function reportOffline(progress) {
+  try {
+    const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of clients) {
+      if (client.url.startsWith(root.href)) client.postMessage({ type: "BardboundOfflineProgress", release, ...progress });
+    }
+  } catch {
+    // Saving files still works when no window can receive progress.
+  }
+}
+
 async function prepareOffline() {
+  const progress = { phase: "shell", completed: 0, total: appAssets.length + 1, failed: 0 };
+  await reportOffline(progress);
   const cache = await caches.open(cacheName);
   const page = await fetch(shell, { cache: "reload" });
   if (!page.ok || !(await page.clone().text()).includes('game.js?v=' + release + '"')) {
     throw new Error("La versione da salvare offline non è ancora disponibile.");
   }
-  await cache.addAll([...assets].map((url) => new Request(url, { cache: "reload" })));
+  await cache.addAll(appAssets.map((url) => new Request(url, { cache: "reload" })));
   await cache.put(shell, page);
+  progress.completed = progress.total;
+  await reportOffline(progress);
   await self.skipWaiting();
 }
 
 async function activateOffline() {
+  await self.clients.claim();
+}
+
+async function retirePreviousCaches() {
   const obsolete = (await caches.keys()).filter((name) => name.startsWith(cachePrefix) && !retainedCaches.has(name));
   for (const name of obsolete) {
     if (previousWaveCaches.has(name)) {
@@ -175,7 +206,59 @@ async function activateOffline() {
     }
     await caches.delete(name);
   }
-  await self.clients.claim();
+}
+
+async function cacheContentFile(cache, url) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  try {
+    const response = await fetch(url, { cache: "reload", signal: controller.signal });
+    if (!response.ok) return false;
+    await cache.put(url, response);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function prepareContent() {
+  const cache = await caches.open(cacheName);
+  const stored = new Set((await cache.keys()).map(({ url }) => url));
+  const missing = contentAssets.filter((url) => !stored.has(url));
+  const progress = { phase: "content", completed: contentAssets.length - missing.length, total: contentAssets.length, failed: 0 };
+  if (missing.length) {
+    await reportOffline(progress);
+    let position = 0;
+    await Promise.all(Array.from({ length: Math.min(4, missing.length) }, async () => {
+      while (position < missing.length) {
+        const url = missing[position++];
+        if (await cacheContentFile(cache, url)) progress.completed++;
+        else progress.failed++;
+        if ((progress.completed + progress.failed) % 8 === 0) await reportOffline(progress);
+      }
+    }));
+  }
+  progress.phase = progress.failed ? "partial" : "ready";
+  if (!progress.failed) await cache.put(contentMarker, new Response(""));
+  await reportOffline(progress);
+  if (!progress.failed) await retirePreviousCaches();
+}
+
+async function prepareOrReportContent(prepare) {
+  const cache = await caches.open(cacheName);
+  if (await cache.match(contentMarker)) {
+    await reportOffline({ phase: "ready", completed: contentAssets.length, total: contentAssets.length, failed: 0 });
+    return;
+  }
+  if (!prepare) return;
+  if (!contentWork) {
+    contentWork = prepareContent().catch(() => reportOffline({
+      phase: "partial", completed: 0, total: contentAssets.length, failed: contentAssets.length,
+    })).finally(() => { contentWork = undefined; });
+  }
+  await contentWork;
 }
 
 function isWave(url) {
@@ -206,7 +289,17 @@ async function openPage(request, cachedPage = shell) {
 
 async function openAsset(request) {
   const cache = await caches.open(cacheName);
-  return (await cache.match(request)) ?? fetch(request);
+  const saved = await cache.match(request);
+  if (saved) return saved;
+  let online;
+  try {
+    online = await fetch(request);
+    if (online.ok) return online;
+  } catch {
+    // Keep serving previously downloaded illustrations during an update.
+  }
+  const previous = !required.has(request.url) && await caches.match(request);
+  return previous || online || Response.error();
 }
 
 async function openSample(request, wave) {
@@ -260,6 +353,10 @@ async function recordingRange(cached, range) {
 
 self.addEventListener("install", (event) => event.waitUntil(prepareOffline()));
 self.addEventListener("activate", (event) => event.waitUntil(activateOffline()));
+self.addEventListener("message", (event) => {
+  if (event.data?.type !== "BardboundOfflinePrepare" || event.data.release !== release) return;
+  event.waitUntil(prepareOrReportContent(event.data.prepare !== false));
+});
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
