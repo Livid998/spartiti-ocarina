@@ -13,6 +13,8 @@
   color: #fff0cf;
 }
 
+.bardbound-startup:not([hidden]) ~ .app-shell { visibility: hidden; }
+
 .bardbound-startup-book {
   position: relative;
   width: min(86vw, 430px, 42svh);

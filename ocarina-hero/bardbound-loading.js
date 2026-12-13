@@ -11,32 +11,45 @@ window.BardboundLoading = (() => {
   const release = document.querySelector('meta[name="ocarina-build"]')?.dataset.version;
   const worker = navigator.serviceWorker;
   const transitions = new WeakMap();
+  const minimumOpening = 1000;
   let bootPending = Boolean(startup);
-  let revealStartup;
+  let firstVisibleFrame;
+  let firstFrameRequest;
+  let ready = false;
+  let finishTimer;
   let startupDeadline;
   let shellWasInert;
   let cleanupStartup;
+  let resolveStartup;
+  const startupDone = startup ? new Promise((resolve) => { resolveStartup = resolve; }) : Promise.resolve();
 
-  function showStartup() {
-    if (!bootPending) return;
-    const art = startup.querySelector(".bardbound-startup-art");
-    art.addEventListener("load", () => startup.setAttribute("data-art", ""), { once: true });
-    art.src = art.dataset.src;
-    startup.hidden = false;
-    if (shell) {
-      shellWasInert = shell.inert;
-      shell.inert = true;
-    }
-  }
-
-  function appReady() {
+  function finishStartup() {
     if (!bootPending) return;
     bootPending = false;
-    clearTimeout(revealStartup);
+    cancelAnimationFrame(firstFrameRequest);
+    clearTimeout(finishTimer);
     clearTimeout(startupDeadline);
     cleanupStartup?.();
     startup.hidden = true;
     if (shell && shellWasInert !== undefined) shell.inert = shellWasInert;
+    resolveStartup();
+  }
+
+  function scheduleFinish() {
+    if (!ready || firstVisibleFrame === undefined) return;
+    const remaining = minimumOpening - (performance.now() - firstVisibleFrame);
+    if (remaining <= 0) finishStartup();
+    else finishTimer = setTimeout(finishStartup, remaining);
+  }
+
+  function appReady() {
+    if (bootPending && !ready) {
+      ready = true;
+      const meter = document.getElementById("bardbound-startup-progress");
+      meter.value = meter.max;
+      scheduleFinish();
+    }
+    return startupDone;
   }
 
   function progressMeter(meter, completed, total) {
@@ -75,7 +88,7 @@ window.BardboundLoading = (() => {
     const counted = new Set();
     const abort = new AbortController();
     const done = ({ currentTarget }) => {
-      if (!bootPending || counted.has(currentTarget)) return;
+      if (!bootPending || ready || counted.has(currentTarget)) return;
       counted.add(currentTarget);
       progressMeter(meter, counted.size, modules.length);
       if (counted.size === modules.length) abort.abort();
@@ -116,11 +129,23 @@ window.BardboundLoading = (() => {
   }
 
   if (startup) {
+    startup.hidden = false;
+    if (shell) {
+      shellWasInert = shell.inert;
+      shell.inert = true;
+    }
+    const art = startup.querySelector(".bardbound-startup-art");
+    const showCover = () => startup.setAttribute("data-art", "");
+    if (art.complete && art.naturalWidth) showCover();
+    else art.addEventListener("load", showCover, { once: true });
     cleanupStartup = watchStartupModules();
-    if (worker?.controller || performance.getEntriesByType("navigation")[0]?.type === "back_forward") {
-      revealStartup = setTimeout(showStartup, 180);
-    } else showStartup();
-    startupDeadline = setTimeout(appReady, 4500);
+    firstFrameRequest = requestAnimationFrame(() => {
+      firstFrameRequest = requestAnimationFrame(() => {
+        firstVisibleFrame = performance.now();
+        scheduleFinish();
+      });
+    });
+    startupDeadline = setTimeout(finishStartup, 4500);
     window.addEventListener("DOMContentLoaded", appReady, { once: true });
     if (document.readyState === "complete") appReady();
   }

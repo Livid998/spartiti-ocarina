@@ -1,6 +1,6 @@
 "use strict";
 
-const release = "storia-55";
+const release = "storia-56";
 importScripts("guest-scores.js?v=" + release, "concert-scores.js?v=" + release, "instrument-looks.js?v=" + release,
   "cover-art.js?v=" + release, "bardbound-cutscenes.js?v=" + release);
 const root = new URL("./", self.location.href);

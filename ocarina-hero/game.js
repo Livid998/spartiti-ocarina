@@ -6421,7 +6421,6 @@
     $("song-recording").pause();
     $("song-recording").currentTime = 0;
   });
-  window.addEventListener("hashchange", route);
   window.addEventListener("keydown", (event) => {
     if (screen !== "gioca" && screen !== "suona") return;
     if ($("audio-settings").open || $("instrument-gallery").open || $("challenge-dialog").open || workshop.opened || event.ctrlKey || event.altKey || event.metaKey ||
@@ -6554,8 +6553,12 @@
   updateProfile();
   applyAudio();
   selectSong(library[0]);
-  route();
-  window.BardboundLoading?.appReady();
+  function openInitialRoute() {
+    window.addEventListener("hashchange", route);
+    route();
+  }
+  if (window.BardboundLoading) void window.BardboundLoading.appReady().then(openInitialRoute);
+  else openInitialRoute();
   prepareOffline();
   const resizeObserver = new ResizeObserver(() => {
     resizeGame();
