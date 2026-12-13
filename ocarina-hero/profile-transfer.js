@@ -280,6 +280,11 @@ const OcarinaHeroProfileTransfer = (({ validateConcertProgress, concerts }) => {
       result.bardboundRewards = rewards.validateSnapshot(value.bardboundRewards);
       check(result.bardboundRewards);
     }
+    if (value.bardboundStory !== undefined && value.bardboundStory !== null) {
+      const story = typeof module === "object" ? require("./bardbound-journey.js") : BardboundJourney;
+      result.bardboundStory = story.validateStory?.(value.bardboundStory);
+      check(result.bardboundStory);
+    }
     if (value.bardboundLegacy !== undefined) {
       check(typeof value.bardboundLegacy === "boolean");
       result.bardboundLegacy = value.bardboundLegacy;

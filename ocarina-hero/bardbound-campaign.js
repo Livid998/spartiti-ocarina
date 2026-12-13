@@ -307,7 +307,7 @@ const BardboundCampaign = (() => {
   }
 
   function create({ storage = optionalGlobal("localStorage"), coordinator = optionalGlobal("navigator")?.locks, now = Date.now,
-    makeId = defaultId, editionAvailable = () => true } = {}) {
+    makeId = defaultId, editionAvailable = () => true, writable = () => true } = {}) {
     function snapshot() {
       const { state, error } = read(storage);
       return error === "unsupported" ? null : state ?? emptyState();
@@ -315,6 +315,7 @@ const BardboundCampaign = (() => {
 
     function transact(apply) {
       function work() {
+        if (!writable()) return failure("inactive");
         const { raw, state, error } = read(storage);
         if (error) return failure(error);
         const outcome = apply(state);

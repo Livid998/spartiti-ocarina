@@ -1,8 +1,8 @@
 "use strict";
 
-const release = "ritmo-52";
+const release = "storia-53";
 importScripts("guest-scores.js?v=" + release, "concert-scores.js?v=" + release, "instrument-looks.js?v=" + release,
-  "cover-art.js?v=" + release);
+  "cover-art.js?v=" + release, "bardbound-cutscenes.js?v=" + release);
 const root = new URL("./", self.location.href);
 const cachePrefix = "ocarina-hero-offline-";
 const cacheName = cachePrefix + release;
@@ -51,6 +51,7 @@ const assets = new Set([
   "arazzo.css?v=" + release,
   "bardbound-editor.css?v=" + release,
   "bardbound-journey.css?v=" + release,
+  "bardbound-cutscene.css?v=" + release,
   "arazzo-bottega.css?v=" + release,
   "arazzo-gioco.css?v=" + release,
   "ensemble-hud.css?v=" + release,
@@ -100,6 +101,7 @@ const assets = new Set([
   "performance-events.js?v=" + release,
   "performance-arrangement.js?v=" + release,
   "bardbound-rewards.js?v=" + release,
+  "bardbound-profile-reset.js?v=" + release,
   "player-profile.js?v=" + release,
   "profile-backup.js?v=" + release,
   "profile-transfer.js?v=" + release,
@@ -109,7 +111,10 @@ const assets = new Set([
   "ensemble-hud.js?v=" + release,
   "ensemble-cards.js?v=" + release,
   "bardbound-campaign.js?v=" + release,
+  "bardbound-cutscenes.js?v=" + release,
+  "bardbound-cutscene-player.js?v=" + release,
   "bardbound-journey.js?v=" + release,
+  ...BardboundCutscenes.assetPaths,
   "assets/percorso.webp",
   "audio/samples/crediti.html",
   "assets/instrument-serif.woff2",

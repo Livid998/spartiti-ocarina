@@ -1,6 +1,6 @@
 "use strict";
 
-const OcarinaHeroProfile = (() => {
+const OcarinaHeroProfile = ((resetState) => {
   const key = "ocarinaHero.profile.v1";
   const prices = Object.freeze({ brina: 6, "arpa-miele": 9, "arpa-salice": 8, "arpa-corte": 12,
     "fisarmonica-cantastorie": 7, "fisarmonica-festa": 10, "fisarmonica-notturna": 12,
@@ -118,6 +118,8 @@ const OcarinaHeroProfile = (() => {
     const getStorage = () => storage ?? localStorage;
     const coordinator = locks ?? (typeof navigator === "object" ? navigator.locks : undefined);
     const owner = root.defaultView;
+    const generation = resetState?.generation(storage);
+    const currentProfile = () => !resetState || resetState.isCurrent(generation, storage);
 
     function canonicalize(value) {
       const state = normalize(value);
@@ -136,6 +138,7 @@ const OcarinaHeroProfile = (() => {
     let lastMilestones = "";
 
     function persist(next) {
+      if (!currentProfile()) return false;
       try {
         const area = getStorage();
         const encoded = JSON.stringify(next);
@@ -154,6 +157,7 @@ const OcarinaHeroProfile = (() => {
     }
 
     function merge(value) {
+      if (!currentProfile()) return totals(state);
       const next = join(join(read(), state), canonicalize(value));
       persist(next);
       accept(next);
@@ -225,6 +229,7 @@ const OcarinaHeroProfile = (() => {
 
     function purchase(id) {
       const cost = price(id);
+      if (!currentProfile()) return { ok: false, reason: "storage", balance: totals(state).balance };
       const latest = join(read(), state);
       const { balance } = totals(latest);
       accept(latest);
@@ -244,6 +249,7 @@ const OcarinaHeroProfile = (() => {
     }
 
     function saveName(value) {
+      if (!currentProfile()) return { ok: false, message: "Il profilo è stato riavviato in un’altra scheda." };
       const name = nameText(value);
       if (!name) return { ok: false, message: "Inserisci il nome del protagonista." };
       const latest = join(read(), state);
@@ -281,6 +287,7 @@ const OcarinaHeroProfile = (() => {
   }
 
   return { create, key, price, itemId, mergeSnapshots: (left, right) => join(normalize(left), normalize(right)) };
-})();
+})(typeof module === "object" ? require("./bardbound-profile-reset.js") :
+  typeof OcarinaHeroProfileReset === "undefined" ? null : OcarinaHeroProfileReset);
 
 if (typeof module === "object") module.exports = OcarinaHeroProfile;

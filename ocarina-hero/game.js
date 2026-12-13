@@ -23,8 +23,11 @@
   const release = document.querySelector('meta[name="ocarina-build"]');
   const build = Number(release.content);
   const bardboundCatalog = typeof BardboundRepertoire !== "undefined" ? BardboundRepertoire : null;
+  const profileReset = typeof OcarinaHeroProfileReset === "undefined" ? null : OcarinaHeroProfileReset;
+  const profileGeneration = profileReset?.generation();
+  const profileCurrent = () => !profileReset || profileReset.isCurrent(profileGeneration);
   const campaign = typeof BardboundCampaign !== "undefined"
-    ? BardboundCampaign.create({ editionAvailable: (leg) => Boolean(campaignScore(leg)) }) : null;
+    ? BardboundCampaign.create({ editionAvailable: (leg) => Boolean(campaignScore(leg)), writable: profileCurrent }) : null;
   const bardboundLegacyAccessKey = "ocarinaHero.bardboundLegacyAccess.v1";
   const catalogEntries = new Map(
     [...document.querySelectorAll(".catalog-list a[data-midi]")].map((link) => [
@@ -521,16 +524,37 @@
       const details = document.createElement("details");
       const summary = document.createElement("summary");
       summary.textContent = chapter.title + " · " + chapter.mentor;
-      const intro = document.createElement("p");
-      intro.textContent = "«" + name + ", " + chapter.intro[0].toLocaleLowerCase("it") + chapter.intro.slice(1) + "»";
-      details.append(summary, intro);
+      details.append(summary);
+      const chaptersScenes = journey.diaryScenes(chapter.id);
+      if (chaptersScenes.length) {
+        const scenes = document.createElement("ul");
+        scenes.className = "bardbound-diary-scenes";
+        for (const scene of chaptersScenes) {
+          const item = document.createElement("li");
+          const action = document.createElement("button");
+          action.type = "button";
+          action.className = "button secondary bardbound-diary-replay";
+          action.textContent = scene.label + " · " + scene.title;
+          action.onclick = async () => {
+            if (await scene.open() && scene.label === "Riprendi" && screen === "profilo") action.textContent = "Rileggi · " + scene.title;
+          };
+          item.append(action);
+          scenes.append(item);
+        }
+        details.append(scenes);
+      } else {
+        const intro = document.createElement("p");
+        intro.textContent = "«" + name + ", " + chapter.intro[0].toLocaleLowerCase("it") + chapter.intro.slice(1) + "»";
+        details.append(intro);
+      }
       if (state.best) {
         const closing = document.createElement("p");
         closing.textContent = chapter.closing;
         const patch = document.createElement("p");
         patch.className = "bardbound-eyebrow";
         patch.textContent = chapter.patch + " · " + state.best.label;
-        details.append(closing, patch);
+        if (!chaptersScenes.length) details.append(closing);
+        details.append(patch);
       }
       if (state.active) {
         const review = document.createElement("a");
@@ -682,13 +706,15 @@
       qualifyingSolo: kind === "solo" && !run.campaign && !run.fixedConcert && run.choice === "0",
       revision: "score-" + performanceEvents.chartFingerprint(trackChart(run.item, "0").notation),
     };
+    const qualification = entry.stars > 0 ? { edition: data.edition, round: run.round } : null;
     saveRewards((snapshot) => BardboundRewards.recordPerformance(snapshot, data)).then((saved) => {
-      if (saved && data.qualifyingSolo) scanCampaignQualifications();
+      if (saved && data.qualifyingSolo) scanCampaignQualifications(qualification);
     });
   }
 
   function saveRewards(update) {
     const writeEvidence = () => {
+      if (!profileCurrent()) return false;
       const current = readRewards();
       const updated = current && update(current);
       if (!updated) return false;
@@ -1030,6 +1056,7 @@
   }
 
   function saveRecord(key, entry) {
+    if (!profileCurrent()) return null;
     const current = readRecords();
     let updated = false;
     for (const [id, record] of records) {
@@ -1233,7 +1260,7 @@
     });
     if (legs.includes(null)) return { ok: false, message: "Una partitura della scaletta è in preparazione." };
     const outcome = await campaign.start(chapterId, legs);
-    return outcome.ok && outcome.saved && resumeCampaign(outcome.active) ? { ok: true }
+    return outcome.ok && outcome.saved ? { ok: true, active: outcome.active }
       : { ok: false, message: "La scaletta non è stata salvata. Puoi riprovare dal Percorso." };
   }
 
@@ -1251,7 +1278,14 @@
     location.hash = "ascolta";
   }
 
-  function scanCampaignQualifications() {
+  function returnToJourney(chapterId) {
+    courseView = "viaggio";
+    journey.deferStoryEntrance();
+    journey.choose(chapterId, { renderNow: false });
+    location.hash = "percorso";
+  }
+
+  function scanCampaignQualifications(notification) {
     if (!campaign) return;
     const facts = readRewards()?.performances ?? [];
     for (const chapter of BardboundCampaign.chapters) {
@@ -1266,6 +1300,15 @@
       campaignQualificationScans.set(chapter.id, scanned);
       campaign.qualifyFromRecords(chapter.id, entries).then((outcome) => {
         if (!outcome.ok) campaignQualificationScans.delete(chapter.id);
+        if (outcome.added && outcome.saved && notification) {
+          const position = outcome.qualified.findIndex(({ edition }) => edition === notification.edition);
+          const newlySaved = position >= outcome.qualified.length - outcome.added;
+          if (newlySaved && position < 2) {
+            const title = chapter.solos.find(({ edition }) => edition === notification.edition)?.title;
+            void journey.afterQualification(chapter.id, position, title, () => screen === "gioca" && result === notification.round,
+              () => returnToJourney(chapter.id));
+          }
+        }
         if (outcome.added && outcome.saved && screen === "percorso") renderCourse();
       });
     }
@@ -1293,8 +1336,13 @@
   }
 
   async function saveCampaignRound(active) {
+    const completed = result;
     const outcome = await campaign.finish(active.active.id, active.index, active.pending);
-    if (outcome.firstCompletion && outcome.saved) updateProfile();
+    if (outcome.firstCompletion && outcome.saved) {
+      updateProfile();
+      void journey.afterConcert(active.active.chapterId, () => screen === "gioca" && result === completed && campaignRun === active,
+        () => returnToJourney(active.active.chapterId));
+    }
     if (campaignRun !== active || !result) return;
     const next = $("next-concert");
     next.disabled = false;
@@ -1319,7 +1367,7 @@
       capabilities: {
         view: (id) => campaign.view(id),
         playerName: () => profile.snapshot().name,
-        setName: (name) => profile.setName(name),
+        setName: (name) => profileCurrent() ? profile.setName(name) : { ok: false, message: "Il profilo è stato azzerato in un’altra finestra." },
         confirmDiscard: () => confirmWorldAction("Abbandonare la scaletta?", "Potrai prepararne una nuova. I risultati già salvati rimangono nel Diario.", "Abbandona scaletta"),
         scoreInfo: (ref) => {
           const resolved = campaignScore(ref);
@@ -1340,6 +1388,9 @@
         speedOptions: [...$("game-speed").options].map(({ value }) => Number(value)),
         totalStars: () => profile.snapshot().stars.reduce((total, [, count]) => total + count, 0),
         legacyArrival: () => campaign.snapshot()?.legacyThrough ?? 0,
+        storyAllowed: () => screen === "percorso" && courseView === "viaggio",
+        storyCurrent: profileCurrent,
+        tutorialSettings: () => ({ noteVolume: audio.ocarina, beatVolume: audio.base }),
       },
     });
   }
@@ -2663,6 +2714,7 @@
       concertSummaries: performanceEvents.loadConcertSummaries(),
       concertProgress: performanceEvents.loadConcertProgress(), goals: performanceEvents.earnedGoals(),
       ...(campaign ? { bardboundCampaign: campaign.snapshot(), bardboundRewards: readRewards(), bardboundLegacy: inheritedCatalog } : {}),
+      ...(journey ? { bardboundStory: journey.storySnapshot() } : {}),
       ...(OcarinaHeroGroupProgress.readSnapshot ? { group: OcarinaHeroGroupProgress.readSnapshot() } : {}),
     };
   }
@@ -2700,6 +2752,7 @@
   }
 
   function applyDiary(raw) {
+    if (!profileCurrent()) throw new Error("Il profilo è stato azzerato in un’altra finestra.");
     const incoming = OcarinaHeroProfileTransfer.validate(raw, { validScore, looks: OcarinaHeroLooks });
     const settings = incoming.settings;
     const nextRecords = mergeDiaryRecords(recordsKey, records, incoming.records);
@@ -2743,6 +2796,11 @@
         : BardboundRewards.mergeSnapshots(rewards, incoming.bardboundRewards);
       if (!merged) throw new Error("Non è stato possibile unire quest e trofei.");
       extra.push([BardboundRewards.key, JSON.stringify(merged)]);
+    }
+    if (journey && incoming.bardboundStory) {
+      const merged = BardboundJourney.mergeStory(journey.storySnapshot(), incoming.bardboundStory);
+      if (!merged) throw new Error("Non è stato possibile unire le scene del Diario.");
+      extra.push([BardboundJourney.storyKey, JSON.stringify(merged)]);
     }
     if (incoming.bardboundLegacy || legacyDiary) extra.push([bardboundLegacyAccessKey, "1"]);
     if (incoming.group) {
@@ -3003,6 +3061,7 @@
       if (trialRoute) renderCourse();
       return;
     }
+    if (journey?.closeStory() && next === "percorso") journey.deferStoryEntrance();
     workshop.close();
     if (screen === "brani") {
       $("library-add").open = false;
@@ -3071,6 +3130,7 @@
     if (screen === "percorso") {
       renderCourse();
       $("course-title").focus({ preventScroll: true });
+      if (!campaignMigration) journey?.enter();
     }
     if (screen === "profilo") {
       updateProfile();
@@ -3575,6 +3635,10 @@
 
     const finish = Math.max((listening ? run.round.duration : run.round.completeAt) + .25, run.playedUntil);
     if (time > finish) {
+      if (!profileCurrent()) {
+        reset();
+        return;
+      }
       if (run.passagePractice) {
         repeatPassagePractice(run);
         return;
@@ -5726,6 +5790,7 @@
     control.addEventListener("click", () => {
       courseView = control.dataset.courseView;
       renderCourse();
+      if (!campaignMigration && courseView === "viaggio") journey?.enter();
     });
   }
   function openProfilePage(control) {
@@ -6169,7 +6234,19 @@
   touchLandscape.addEventListener("change", renderPracticeOrientation);
   window.addEventListener("pageshow", checkVersion);
   window.addEventListener("storage", (event) => {
+    if (profileReset && event.key === profileReset.key) {
+      journey?.closeStory();
+      reset();
+      if (screen === "editor") editor.leave();
+      if (profileReset.isCommitted(event.newValue)) profileReset.reloadToStart(window);
+      return;
+    }
+    if (!profileCurrent()) return;
     if (campaign && event.key === BardboundCampaign.key && screen === "percorso") renderCourse();
+    if (journey && event.key === BardboundJourney.storyKey) {
+      if (screen === "percorso") renderCourse();
+      if (screen === "profilo") renderCampaignDiary();
+    }
     if (journey && (event.key === BardboundRewards.key || event.key === OcarinaHeroProfile.key)) {
       renderCatalogDetail();
       if (screen === "profilo") renderCampaignDiary();
@@ -6215,7 +6292,10 @@
       ? saveRewards((snapshot) => importLegacyQualificationRecords(snapshot, records)) : Promise.resolve(true);
     campaignMigration = pending.then((saved) => saved && campaign.migrateLegacy(legacyReached)).then(() => {
       campaignMigration = null;
-      if (screen === "percorso") renderCourse();
+      if (screen === "percorso") {
+        renderCourse();
+        journey.enter();
+      }
     });
     journey = createJourney();
   }

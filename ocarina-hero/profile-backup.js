@@ -1,6 +1,6 @@
 "use strict";
 
-const OcarinaHeroBackup = (() => {
+const OcarinaHeroBackup = ((resetState) => {
   const format = "ocarina-hero-diary";
   const version = 1;
   const maxBytes = 16 * 1024 * 1024;
@@ -20,6 +20,63 @@ const OcarinaHeroBackup = (() => {
       throw new TypeError(invalidMessage);
     }
     return data;
+  }
+
+  function wireRestart(root, download) {
+    const open = root.getElementById("open-profile-reset");
+    const dialog = root.getElementById("profile-reset-dialog");
+    if (!open || !dialog || !resetState) return;
+    const backup = root.getElementById("profile-reset-backup");
+    const confirm = root.getElementById("profile-reset-confirm");
+    const cancel = root.getElementById("profile-reset-cancel");
+    const status = root.getElementById("profile-reset-status");
+    const view = root.defaultView;
+    let generation;
+    let busy = false;
+
+    function show(message, error = false) {
+      status.classList.toggle("is-error", error);
+      status.textContent = message;
+    }
+
+    open.addEventListener("click", () => {
+      if (busy || dialog.open) return;
+      generation = resetState.generation();
+      show("");
+      dialog.showModal();
+      cancel.focus({ preventScroll: true });
+    });
+
+    backup.addEventListener("click", async () => {
+      backup.disabled = confirm.disabled = true;
+      try { await download(show); }
+      finally { if (!busy) backup.disabled = confirm.disabled = false; }
+    });
+
+    dialog.addEventListener("cancel", (event) => {
+      if (busy) event.preventDefault();
+    });
+
+    confirm.addEventListener("click", async () => {
+      if (busy || !dialog.open) return;
+      busy = true;
+      backup.disabled = confirm.disabled = cancel.disabled = true;
+      show("Riavvio in corso…");
+      const outcome = await resetState.reset({ expected: generation });
+      if (outcome.ok || outcome.reason === "stale") {
+        resetState.reloadToStart(view);
+        return;
+      }
+      generation = resetState.generation();
+      show("Impossibile completare il riavvio. Riprova.", true);
+      busy = false;
+      backup.disabled = confirm.disabled = cancel.disabled = false;
+    });
+
+    resetState.recover().then(({ ok, recovered }) => {
+      if (recovered) resetState.reloadToStart(view);
+      else if (!ok) show("Riapri il Profilo e riprova a completare il riavvio.", true);
+    });
   }
 
   function create({ getSnapshot, applySnapshot, root = document }) {
@@ -61,13 +118,13 @@ const OcarinaHeroBackup = (() => {
       status.textContent = message;
     }
 
-    async function download() {
+    async function download(feedback = show) {
       exportButton.disabled = true;
       try {
         const data = await getSnapshot();
         const blob = new Blob([encode(data)], { type: "application/json" });
         if (blob.size > maxBytes) {
-          show("La copia supera il limite di 16 MB.", true);
+          feedback("La copia supera il limite di 16 MB.", true);
           return;
         }
         const url = view.URL.createObjectURL(blob);
@@ -81,9 +138,9 @@ const OcarinaHeroBackup = (() => {
           anchor.remove();
           view.setTimeout(() => view.URL.revokeObjectURL(url), 12000);
         }
-        show("Copia pronta.");
+        feedback("Copia pronta.");
       } catch {
-        show("Impossibile creare la copia del Diario.", true);
+        feedback("Impossibile creare la copia del Diario.", true);
       } finally {
         exportButton.disabled = false;
       }
@@ -115,17 +172,19 @@ const OcarinaHeroBackup = (() => {
       }
     }
 
-    exportButton.addEventListener("click", download);
+    exportButton.addEventListener("click", () => download());
     importButton.addEventListener("click", () => file.click());
     file.addEventListener("change", () => {
       const source = file.files?.[0];
       file.value = "";
       restore(source);
     });
+    wireRestart(root, download);
     return { download, restore };
   }
 
   return { create, encode, decode, maxBytes };
-})();
+})(typeof module === "object" ? require("./bardbound-profile-reset.js") :
+  typeof OcarinaHeroProfileReset === "undefined" ? null : OcarinaHeroProfileReset);
 
 if (typeof module === "object") module.exports = OcarinaHeroBackup;

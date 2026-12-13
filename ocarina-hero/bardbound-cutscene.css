@@ -1,0 +1,399 @@
+#bardbound-cutscene {
+  --scene-gold: #efca82;
+  --scene-ink: #172925;
+  --scene-paper: #fff3da;
+  --scene-wash: #192e2aef;
+  position: fixed;
+  inset: 0;
+  width: min(100%, 540px);
+  max-width: none;
+  height: 100%;
+  height: 100dvh;
+  max-height: none;
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  color: var(--scene-paper);
+  background: #192b29;
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#bardbound-cutscene::backdrop { background: #10191aeb; }
+#bardbound-cutscene [hidden] { display: none !important; }
+
+.bardbound-cutscene-frame {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: auto minmax(9rem, 1fr) auto;
+  container-type: inline-size;
+  min-height: 100%;
+  overflow: clip;
+  font-family: var(--display, Georgia, serif);
+}
+
+.bardbound-cutscene-frame :is(h2, h3, p) { margin: 0; }
+.bardbound-cutscene-frame img { display: block; }
+.bardbound-cutscene-frame[data-background="torre"] {
+  --scene-ink: #202a37;
+  --scene-wash: #283240ed;
+}
+
+.bardbound-cutscene-scenery,
+.bardbound-cutscene-shade {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.bardbound-cutscene-scenery {
+  object-fit: cover;
+  object-position: 55% 43%;
+}
+
+.bardbound-cutscene-shade {
+  z-index: -1;
+  background:
+    linear-gradient(180deg, #121b1eef 0%, #172021a2 13%, transparent 36%, transparent 48%, #13232167 71%, #0c1719ef 96%),
+    radial-gradient(ellipse at 50% 42%, transparent 49%, #23221c54 100%);
+}
+
+[data-background="torre"] .bardbound-cutscene-scenery { object-position: 50% 34%; }
+
+.bardbound-cutscene-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 7px 10px;
+  padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+}
+
+.bardbound-cutscene-heading {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 11px;
+  text-shadow: 0 2px 6px #101716, 0 1px 15px #101716;
+}
+
+.bardbound-cutscene-heading::after {
+  content: "";
+  flex: 1 1 12px;
+  align-self: end;
+  min-width: 7px;
+  height: 1px;
+  margin-bottom: 6px;
+  background: linear-gradient(90deg, #eac57b8c, transparent);
+}
+
+.bardbound-cutscene-crest {
+  flex: none;
+  width: 43px;
+  height: 43px;
+  padding: 3px;
+  border: 1px solid #d5ab6991;
+  border-radius: 12px;
+  object-fit: contain;
+  background: #152729bb url("assets/kit/ui/tessuto.webp") center / 156px;
+  box-shadow: inset 0 0 0 2px #172927;
+}
+
+.bardbound-cutscene-frame .bardbound-cutscene-title {
+  margin-top: 1px;
+  font-size: clamp(1.45rem, 6.4cqw, 2rem);
+  font-weight: 660;
+  line-height: 1.04;
+  color: var(--scene-paper);
+  text-wrap: balance;
+}
+
+.bardbound-cutscene-place,
+.bardbound-cutscene-count {
+  font: 650 .71rem/1.3 var(--ui-font, system-ui, sans-serif);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.bardbound-cutscene-place { color: var(--scene-gold); }
+
+#bardbound-cutscene button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid #d7af7165;
+  border-radius: 7px;
+  color: #faebcd;
+  background: #182b29;
+  font: 650 .875rem/1.1 var(--ui-font, system-ui, sans-serif);
+  white-space: normal;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+#bardbound-cutscene button:focus-visible { outline: 2px solid #ffdfa2; outline-offset: 3px; }
+#bardbound-cutscene button:disabled { opacity: .46; cursor: default; }
+#bardbound-cutscene .bardbound-cutscene-top {
+  width: fit-content;
+  background: #142021ce;
+  font-size: .79rem;
+  box-shadow: 0 4px 12px #0e171c44;
+}
+
+.bardbound-cutscene-chevron {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
+}
+
+.bardbound-cutscene-chevron[data-back] { transform: rotate(225deg); }
+
+.bardbound-cutscene-stage {
+  position: relative;
+  min-height: 0;
+  margin-bottom: -24px;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.bardbound-cutscene-portrait {
+  position: absolute;
+  bottom: 0;
+  width: min(60cqw, 40svh, 278px);
+  height: auto;
+  transform: translateY(3%) scale(.91);
+  transform-origin: 50% 96%;
+  filter: brightness(.76) saturate(.79) drop-shadow(0 5px 8px #0816168c);
+  transition: transform 230ms ease, filter 230ms ease;
+}
+
+.bardbound-cutscene-portrait[data-side="left"] { left: max(-8%, -35px); }
+.bardbound-cutscene-portrait[data-side="right"] { right: max(-8%, -35px); }
+
+.bardbound-cutscene-portrait[data-active] {
+  z-index: 1;
+  transform: translateY(0) scale(1.02);
+  filter: drop-shadow(0 5px 10px #10171881);
+}
+
+.bardbound-cutscene-portrait[data-gesture] { bottom: 10px; }
+
+.bardbound-cutscene-spola {
+  position: absolute;
+  z-index: 2;
+  top: 34%;
+  left: 49%;
+  width: clamp(44px, 16%, 70px);
+  height: auto;
+  filter: drop-shadow(0 0 9px #ffe4a297);
+  animation: bardbound-spola-hover 4s ease-in-out infinite alternate;
+}
+
+@keyframes bardbound-spola-hover {
+  from { transform: translate(-2px, 2px) rotate(-8deg); }
+  to { transform: translate(4px, -6px) rotate(5deg); }
+}
+
+.bardbound-cutscene-tableau {
+  position: absolute;
+  inset: 5px 8px 24px;
+  width: calc(100% - 16px);
+  height: calc(100% - 29px);
+  object-fit: contain;
+  filter: drop-shadow(0 7px 14px #061011a6);
+}
+
+.bardbound-cutscene-stage[data-art] :is(.bardbound-cutscene-portrait, .bardbound-cutscene-spola) { visibility: hidden; }
+
+.bardbound-cutscene-tableau[data-detail] {
+  z-index: 3;
+  inset: 14% 12%;
+  width: 76%;
+  height: 72%;
+}
+
+.bardbound-cutscene-prop {
+  position: absolute;
+  z-index: 2;
+  bottom: 12%;
+  left: 36%;
+  width: 28%;
+  height: 42%;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 8px #061011ac);
+}
+.bardbound-cutscene-prop[data-position="left"] { left: 9%; }
+.bardbound-cutscene-prop[data-position="right"] { left: 63%; }
+
+.bardbound-cutscene-panel {
+  z-index: 2;
+  min-width: 0;
+  margin: 0 max(14px, env(safe-area-inset-right)) max(15px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  padding: 17px clamp(13px, 4cqw, 22px) 13px;
+  border: 1px solid #e6bc75c9;
+  border-radius: 10px;
+  background: linear-gradient(110deg, var(--scene-wash), var(--scene-ink) 57%, var(--scene-wash)),
+    url("assets/kit/ui/tessuto.webp") center / 240px;
+  box-shadow: 0 10px 24px #0a1119b8, inset 0 0 0 4px var(--scene-ink), inset 0 0 0 5px #b48d505c;
+}
+
+.bardbound-cutscene-linehead {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(7px, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.bardbound-cutscene-frame .bardbound-cutscene-speaker {
+  color: var(--scene-gold);
+  font-family: inherit;
+  font-size: 1.1rem;
+  font-weight: 660;
+  line-height: 1.3;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.bardbound-cutscene-rule {
+  height: 1px;
+  background: linear-gradient(90deg, #aa8652a8, #a8875133);
+}
+
+.bardbound-cutscene-count {
+  color: #dccfb9;
+  letter-spacing: .05em;
+  font-variant-numeric: tabular-nums;
+}
+
+.bardbound-cutscene-frame .bardbound-cutscene-words {
+  min-height: 3.75em;
+  margin: 10px 0 13px;
+  color: var(--scene-paper);
+  font-size: clamp(1.2rem, 5.85cqw, 1.65rem);
+  font-weight: 500;
+  line-height: 1.22;
+  text-wrap: pretty;
+}
+
+.bardbound-cutscene-controls {
+  display: grid;
+  grid-template-columns: 1fr 1.22fr;
+  gap: 9px;
+  padding-top: 10px;
+  border-top: 1px solid #d5af743f;
+}
+
+.bardbound-cutscene-set {
+  margin-bottom: 8px;
+  color: #eee0c7;
+  font: 580 .84rem/1.25 var(--ui-font, system-ui, sans-serif);
+}
+.bardbound-cutscene-set summary {
+  min-height: 44px;
+  padding-block: 12px;
+  cursor: pointer;
+  color: var(--scene-gold);
+}
+.bardbound-cutscene-set ol { margin: 0 0 10px; padding-left: 1.5rem; }
+.bardbound-cutscene-set li + li { margin-top: 4px; }
+
+#bardbound-cutscene .bardbound-cutscene-primary {
+  color: #291d10;
+  background: linear-gradient(180deg, #f8d499e8, #be8f54eb),
+    url("assets/kit/ui/tessuto.webp") center / 145px;
+  border-color: #efc88b;
+  box-shadow: inset 0 0 0 2px #704d333f, 0 2px 6px #0c16142e;
+}
+
+.bardbound-cutscene-retry {
+  grid-column: 1 / -1;
+}
+
+.bardbound-cutscene-frame .bardbound-cutscene-rhythm-instruction {
+  margin: 6px 0 11px;
+  color: var(--scene-paper);
+  font-size: 1.15rem;
+  line-height: 1.2;
+}
+
+.bardbound-cutscene-beats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 0;
+  margin: 0 0 7px;
+  list-style: none;
+}
+
+.bardbound-cutscene-beats li {
+  display: grid;
+  place-content: center;
+  min-height: 22px;
+  border: 1px solid #d7af7165;
+  border-radius: 6px;
+  color: #eddfc9;
+  font: 650 .78rem/1 var(--ui-font, system-ui, sans-serif);
+}
+
+.bardbound-cutscene-beats [data-beat] { background: #9c7439; color: #fff9e9; }
+.bardbound-cutscene-beats [data-hit] { color: #1c2119; background: #f0cb83; }
+#bardbound-cutscene .bardbound-cutscene-tap { min-height: 52px; }
+
+.bardbound-cutscene-runway, .bardbound-cutscene-keys {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.bardbound-cutscene-runway { height: 52px; margin-bottom: 4px; }
+.bardbound-cutscene-runway > div {
+  position: relative;
+  overflow: clip;
+  border: 1px solid #d7af7145;
+  border-bottom-color: #efca82d4;
+  border-radius: 6px 6px 0 0;
+  background: #10191dbb;
+}
+.bardbound-cutscene-runway span {
+  position: absolute;
+  inset: auto 17% 2px;
+  height: 12px;
+  border: 1px solid #fff0c8;
+  border-radius: 4px;
+  background: #efca82;
+}
+
+.bardbound-cutscene-keys { margin-bottom: 9px; }
+#bardbound-cutscene .bardbound-cutscene-keys button[data-target] {
+  border-color: var(--scene-gold);
+  box-shadow: inset 0 0 0 1px #e4ad55;
+}
+#bardbound-cutscene .bardbound-cutscene-keys button[data-hit] {
+  color: #1c2119;
+  background: #f0cb83;
+}
+
+@media (max-height: 670px) {
+  .bardbound-cutscene-header { padding-top: max(8px, env(safe-area-inset-top)); }
+  .bardbound-cutscene-panel { padding-block-start: 13px; }
+  .bardbound-cutscene-frame .bardbound-cutscene-words { margin-block: 6px 9px; }
+  .bardbound-cutscene-spola { top: 23%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bardbound-cutscene-portrait { transition: none; }
+  .bardbound-cutscene-spola { animation: none; }
+}
