@@ -1,0 +1,62 @@
+:root { color-scheme: dark; }
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+.scene-gallery-page {
+  min-height: 100dvh;
+  margin: 0;
+  background: linear-gradient(165deg, #203638, #111b22 70%);
+  color: #f7e9cf;
+}
+
+.scene-gallery-page:has(#bardbound-cutscene[open]) { overflow: hidden; }
+
+.scene-gallery {
+  width: min(100%, 38rem);
+  margin: 0 auto;
+  padding: max(24px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(30px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+
+.scene-gallery-head { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+.scene-gallery-head img { flex: 0 0 56px; width: 56px; height: auto; }
+.scene-gallery h1, .scene-gallery h2 { margin: 0; font-family: var(--display, Georgia, serif); line-height: 1.08; }
+.scene-gallery h1 { font-size: clamp(1.7rem, 6vw, 2.45rem); }
+.scene-gallery h2 { font-size: 1.35rem; }
+.scene-gallery-head p { margin: 5px 0 0; color: #d3dddb; }
+.scene-gallery-filter { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; }
+.scene-gallery-filter select, .scene-gallery button {
+  min-height: 44px;
+  border: 1px solid #aa885f;
+  border-radius: 7px;
+  padding: 8px 12px;
+  background: #192b2e;
+  color: #fff3da;
+  font: inherit;
+}
+.scene-gallery button { cursor: pointer; touch-action: manipulation; }
+.scene-gallery :is(button, select):focus-visible { outline: 2px solid #ffe1a3; outline-offset: 3px; }
+.scene-gallery button:hover { background-color: #293d3d; }
+.scene-gallery button:disabled { opacity: .46; cursor: default; }
+.scene-gallery-next { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+.scene-gallery-next button { flex: 1 1 8rem; }
+.scene-gallery-group {
+  margin-top: 21px;
+  padding: 12px;
+  border: 1px solid #8e7658;
+  border-radius: 10px;
+  background: linear-gradient(146deg, #293d3be0, #122529dc), url("assets/kit/ui/tessuto.webp") center / 156px;
+}
+.scene-gallery-group h2 { display: flex; align-items: center; gap: 9px; color: #ffe4ab; }
+.scene-gallery-group h2 img { flex: 0 0 32px; width: 32px; height: 32px; object-fit: contain; }
+.scene-gallery-group ul { display: grid; gap: 6px; list-style: none; margin: 10px 0 0; padding: 0; }
+.scene-gallery-group button { width: 100%; text-align: left; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.scene-gallery-group button::after {
+  content: "";
+  flex: 0 0 8px;
+  height: 8px;
+  margin-right: 3px;
+  border: solid #f1c985;
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
+}

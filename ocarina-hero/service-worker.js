@@ -1,6 +1,6 @@
 "use strict";
 
-const release = "storia-53";
+const release = "storia-54";
 importScripts("guest-scores.js?v=" + release, "concert-scores.js?v=" + release, "instrument-looks.js?v=" + release,
   "cover-art.js?v=" + release, "bardbound-cutscenes.js?v=" + release);
 const root = new URL("./", self.location.href);
@@ -14,6 +14,7 @@ const previousWaveCaches = new Set([
 ].map((version) => cachePrefix + version));
 const samplesPath = root.pathname + "audio/samples/";
 const shell = new URL("./?v=" + release, root).href;
+const sceneGallery = new URL("scene.html", root).href;
 const images = [
   "app-180", "app-192", "app-512", "forest", "game", "headphones", "library", "note",
   "ocarina", "pause", "play", "plus", "rain", "restart", "stop",
@@ -52,6 +53,7 @@ const assets = new Set([
   "bardbound-editor.css?v=" + release,
   "bardbound-journey.css?v=" + release,
   "bardbound-cutscene.css?v=" + release,
+  "bardbound-scene-gallery.css?v=" + release,
   "arazzo-bottega.css?v=" + release,
   "arazzo-gioco.css?v=" + release,
   "ensemble-hud.css?v=" + release,
@@ -113,6 +115,8 @@ const assets = new Set([
   "bardbound-campaign.js?v=" + release,
   "bardbound-cutscenes.js?v=" + release,
   "bardbound-cutscene-player.js?v=" + release,
+  "bardbound-scene-gallery.js?v=" + release,
+  "scene.html",
   "bardbound-journey.js?v=" + release,
   ...BardboundCutscenes.assetPaths,
   "assets/percorso.webp",
@@ -190,14 +194,14 @@ async function migrateWaves(name) {
   }
 }
 
-async function openPage(request) {
+async function openPage(request, cachedPage = shell) {
   try {
     const page = await fetch(request);
     if (page.ok) return page;
   } catch {
     // A cached copy also works when GitHub Pages is unreachable.
   }
-  return (await (await caches.open(cacheName)).match(shell)) ?? Response.error();
+  return (await (await caches.open(cacheName)).match(cachedPage)) ?? Response.error();
 }
 
 async function openAsset(request) {
@@ -263,6 +267,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== root.origin) return;
   const isAppPage = url.pathname === root.pathname || url.pathname === root.pathname + "index.html";
   if (request.mode === "navigate" && isAppPage) event.respondWith(openPage(request));
+  else if (request.mode === "navigate" && url.pathname === new URL(sceneGallery).pathname) event.respondWith(openPage(request, sceneGallery));
   else if (recordingUrls.has(url.href)) event.respondWith(openRecording(request));
   else if (assets.has(url.href)) event.respondWith(openAsset(request));
   else if (url.pathname.startsWith(samplesPath) && /\/(?:manifest\.json|[^/]+\.wav)$/.test(url.pathname)) {

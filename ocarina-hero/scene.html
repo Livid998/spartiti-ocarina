@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#18272a">
+  <title>Cutscene di Bardbound</title>
+  <link rel="icon" href="assets/polish/brand/mark.webp">
+  <link rel="stylesheet" href="arazzo.css?v=storia-54">
+  <link rel="stylesheet" href="bardbound-cutscene.css?v=storia-54">
+  <link rel="stylesheet" href="bardbound-scene-gallery.css?v=storia-54">
+  <script src="bardbound-cutscenes.js?v=storia-54" defer></script>
+  <script src="bardbound-cutscene-player.js?v=storia-54" defer></script>
+  <script src="bardbound-scene-gallery.js?v=storia-54" defer></script>
+</head>
+<body class="scene-gallery-page">
+  <main class="scene-gallery" aria-labelledby="gallery-title">
+    <header class="scene-gallery-head">
+      <img src="assets/polish/navigation/percorso.webp" alt="" width="64" height="64">
+      <div>
+        <h1 id="gallery-title">Cutscene di Bardbound</h1>
+        <p>Apri qualsiasi scena, dal prologo all’epilogo.</p>
+      </div>
+    </header>
+    <label class="scene-gallery-filter" for="scene-gallery-chapter">
+      Tappa
+      <select id="scene-gallery-chapter">
+        <option value="">Tutte le tappe</option>
+      </select>
+    </label>
+    <nav id="scene-gallery-next" class="scene-gallery-next" aria-label="Scene adiacenti" hidden>
+      <button type="button" data-step="-1">Scena precedente</button>
+      <button type="button" data-step="1">Scena successiva</button>
+    </nav>
+    <div id="scene-gallery-list"></div>
+    <noscript>Attiva JavaScript per aprire le scene.</noscript>
+  </main>
+</body>
+</html>

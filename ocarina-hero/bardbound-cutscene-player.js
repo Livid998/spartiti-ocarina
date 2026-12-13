@@ -1,7 +1,9 @@
 "use strict";
 
 window.BardboundCutscenePlayer = (() => {
-  const storyAssets = "assets/story/";
+  const moduleUrl = document.currentScript?.src || document.baseURI;
+  const storyAssets = new URL("assets/story/", moduleUrl).href;
+  const kitAssets = new URL("assets/kit/", moduleUrl).href;
   const actorNames = {
     iva: "Iva", neri: "Neri", mara: "Mara", timo: "Timo", lina: "Lina",
     ofelia: "Ofelia", iria: "Iria", leda: "Leda", protagonista: "Viandante",
@@ -72,6 +74,7 @@ window.BardboundCutscenePlayer = (() => {
           <button type="button" class="bardbound-cutscene-top" data-part="leave">
             <i class="bardbound-cutscene-chevron" data-back aria-hidden="true"></i><span data-part="leaveLabel">Percorso</span>
           </button>
+          <img class="bardbound-cutscene-clue" data-part="prop" alt="" draggable="false" hidden>
           <button type="button" class="bardbound-cutscene-top" data-part="skip">Salta</button>
           <div class="bardbound-cutscene-heading">
             <img class="bardbound-cutscene-crest" data-part="crest" width="43" height="43" alt="" draggable="false" hidden>
@@ -82,10 +85,9 @@ window.BardboundCutscenePlayer = (() => {
           </div>
         </header>
         <div class="bardbound-cutscene-stage" data-part="stage">
-          <img class="bardbound-cutscene-tableau" data-part="tableau" alt="" draggable="false" hidden>
+          <img class="bardbound-cutscene-set-piece" data-part="setPiece" alt="" draggable="false" hidden>
           <img class="bardbound-cutscene-portrait" data-part="left" data-side="left" width="512" height="512" alt="" draggable="false" hidden>
           <img class="bardbound-cutscene-portrait" data-part="right" data-side="right" width="512" height="512" alt="" draggable="false" hidden>
-          <img class="bardbound-cutscene-prop" data-part="prop" alt="" draggable="false" hidden>
           <img class="bardbound-cutscene-spola" data-part="spola" width="320" height="320" alt="" draggable="false" hidden>
         </div>
         <section class="bardbound-cutscene-panel" data-part="speech" aria-label="Dialogo">
@@ -204,7 +206,7 @@ window.BardboundCutscenePlayer = (() => {
     return orderedCast.includes(lead) ? orderedCast : [other, lead];
   }
 
-  function portrait(node, actor, line) {
+  function portrait(node, actor, line, keep) {
     if (!Object.hasOwn(actorNames, actor)) return displayImage(node, []);
     const speaking = actor === knownActor(line.actor);
     node.toggleAttribute("data-active", speaking);
@@ -215,39 +217,27 @@ window.BardboundCutscenePlayer = (() => {
       gesture,
       storyImage(dir, speaking ? line.pose : "ascolta"),
       storyImage(dir, "neutro"),
-    ], { keep: node.getAttribute("src")?.startsWith(storyAssets + dir + "/") });
+    ], { keep });
   }
 
   function renderFrame(state, line) {
-    const { scene, index } = state;
+    const { scene } = state;
     const background = line.background ?? scene.background;
-    const sameBackground = view.frame.dataset.background === background;
     view.frame.dataset.background = background ?? "";
     const knownBackground = Object.hasOwn(crests, scene.background);
     const region = scene.background === "bosco-riva" ? "bosco" : scene.background;
-    const fallback = knownBackground && "assets/kit/scene/bardbound-" + region + ".jpg";
+    const fallback = knownBackground && kitAssets + "scene/bardbound-" + region + ".jpg";
     displayImage(view.background, [storyImage("backgrounds", background), storyImage("backgrounds", scene.background), fallback],
-      { keep: sameBackground });
+      { keep: state.hasFrame });
 
-    const artIndex = scene.artAt === "last" ? scene.lines.length - 1
-      : scene.artAt === "first" ? 0 : scene.artAt ?? 0;
-    const detail = line.detailArt;
-    const art = line.art ?? detail ?? (index === artIndex ? scene.art : undefined);
-    const artSrc = storyImage("art", art);
-    view.stage.removeAttribute("data-art");
-    view.tableau.toggleAttribute("data-detail", Boolean(detail && !line.art));
-    view.tableau.alt = line.artAlt ?? scene.artAlt ?? "";
-    displayImage(view.tableau, [artSrc]).then((shown) => {
-      if (active === state && index === state.index) {
-        view.stage.toggleAttribute("data-art", shown && !(detail && !line.art));
-      }
-    });
     displayImage(view.spola, [((line.spola ?? scene.spola) === true) && storyAssets + "spola.webp"], { keep: true });
-    view.prop.dataset.position = line.prop?.position ?? "center";
-    displayImage(view.prop, [storyImage("props", line.prop?.src), storyImage("art", line.prop?.src)]);
+    view.prop.alt = line.prop?.alt ?? "";
+    displayImage(view.prop, [storyImage("props", line.prop?.src)]);
+    displayImage(view.setPiece, [storyImage("props", line.setPiece)], { keep: state.hasFrame });
     const [left, right] = castFor(state, line);
-    portrait(view.left, left, line);
-    portrait(view.right, right, line);
+    portrait(view.left, left, line, state.hasFrame);
+    portrait(view.right, right, line, state.hasFrame);
+    state.hasFrame = true;
   }
 
   function visibleIndices(state) {
@@ -484,7 +474,7 @@ window.BardboundCutscenePlayer = (() => {
     view.place.hidden = !scene.chapterLabel;
     view.title.textContent = scene.title;
     const crest = filename(scene.crest ?? crests[scene.background]);
-    displayImage(view.crest, [crest && "assets/kit/locations/" + crest]);
+    displayImage(view.crest, [crest && kitAssets + "locations/" + crest]);
     const songs = Array.isArray(lineup) ? lineup.filter((title) => typeof title === "string" && title.trim()).slice(0, 3) : [];
     view.set.hidden = !songs.length;
     view.set.open = false;

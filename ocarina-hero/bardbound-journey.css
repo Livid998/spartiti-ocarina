@@ -214,3 +214,11 @@
 .bardbound-filter input {
   accent-color: #eaca89;
 }
+.bardbound-diary-illustration {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-block: 10px;
+  border: 1px solid #aa885f;
+  border-radius: 7px;
+}

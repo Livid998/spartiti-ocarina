@@ -24,11 +24,13 @@ const BardboundJourney = (() => {
     for (const [id, entry] of Object.entries(value.scenes)) {
       if (!storyIds.has(id) || !["pending", "seen"].includes(entry?.status) ||
           !Number.isSafeInteger(entry.line) || entry.line < 0 || entry.line > 100 ||
+          (entry.revision !== undefined && (!Number.isSafeInteger(entry.revision) || entry.revision < 1)) ||
           (entry.song !== undefined && (typeof entry.song !== "string" || entry.song.length > 180)) ||
           (entry.lineup !== undefined && (!Array.isArray(entry.lineup) || entry.lineup.length !== 3 ||
             entry.lineup.some((title) => typeof title !== "string" || !title.length || title.length > 180)))) return null;
       const { status, line, song, lineup } = entry;
       scenes[id] = { status, line, song, lineup: lineup?.slice() };
+      if (entry.revision !== undefined) scenes[id].revision = entry.revision;
     }
     return { version: 1, entry: value.entry, scenes };
   }
@@ -40,7 +42,9 @@ const BardboundJourney = (() => {
     for (const [id, candidate] of Object.entries(theirs.scenes)) {
       const previous = ours.scenes[id];
       if (!previous) ours.scenes[id] = candidate;
-      else if (previous.status === "pending" && (candidate.status === "seen" || candidate.line > previous.line)) {
+      else if (previous.status === "pending" && (candidate.status === "seen" ||
+          (candidate.revision ?? 1) > (previous.revision ?? 1) ||
+          ((candidate.revision ?? 1) === (previous.revision ?? 1) && candidate.line > previous.line))) {
         ours.scenes[id] = { ...candidate, song: candidate.song ?? previous.song, lineup: candidate.lineup ?? previous.lineup };
       }
     }
@@ -116,7 +120,9 @@ const BardboundJourney = (() => {
 
     function queueScene(id, { song, lineup } = {}) {
       if (!book()?.get(id) || readStory().scenes[id]) return;
-      changeStory(({ scenes }) => { scenes[id] ??= { status: "pending", line: 0, song: song?.slice(0, 180), lineup }; });
+      changeStory(({ scenes }) => {
+        scenes[id] ??= { status: "pending", line: 0, revision: book().revision, song: song?.slice(0, 180), lineup };
+      });
     }
 
     async function readScene(id, { song, lineup, replay = false, leaveLabel } = {}) {
@@ -128,12 +134,15 @@ const BardboundJourney = (() => {
       if (!replay && previous?.status === "seen") return true;
       if (!replay) queueScene(id, { song, lineup });
       const onLine = replay ? undefined : (line) => changeStory(({ scenes }) => {
-        if (scenes[id]?.status === "pending" && Number.isSafeInteger(line) && line >= 0 && line <= 100) scenes[id].line = line;
+        if (scenes[id]?.status === "pending" && Number.isSafeInteger(line) && line >= 0 && line <= 100) {
+          scenes[id].line = line;
+          scenes[id].revision = book().revision;
+        }
       });
       let completed = false;
       try {
         completed = await viewer.play(scene, { name: playerName(), song: song ?? previous?.song, lineup: lineup ?? previous?.lineup,
-          startAt: replay ? 0 : previous?.line ?? 0, onLine,
+          startAt: !replay && previous?.revision === book().revision ? previous?.line ?? 0 : 0, onLine,
           tutorial: id === lessonScene && !replay ? tutorialSettings() : false, leaveLabel });
       } catch {
         // The next visit can resume this scene after a failed player launch.

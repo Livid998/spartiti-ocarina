@@ -548,6 +548,15 @@
         details.append(intro);
       }
       if (state.best) {
+        const artwork = globalThis.BardboundCutscenes?.chapterIllustrations?.[chapter.id];
+        if (artwork) {
+          const illustration = document.createElement("img");
+          illustration.src = "assets/story/art/" + artwork + ".webp";
+          illustration.className = "bardbound-diary-illustration";
+          illustration.alt = "";
+          illustration.loading = "lazy";
+          details.append(illustration);
+        }
         const closing = document.createElement("p");
         closing.textContent = chapter.closing;
         const patch = document.createElement("p");
