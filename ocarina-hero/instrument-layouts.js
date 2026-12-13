@@ -181,6 +181,194 @@ const OcarinaHeroLayouts = ((thumbs) => {
     return result;
   }
 
+  function drumPattern(seeds, cues, from, until, beat, level) {
+    const length = until - from;
+    const authored = seeds.map(note => ({ start: note.start, end: note.end, pitch: note.pitch, weight: .65 }));
+    const source = cues.length > 1 ? cues : authored;
+    const pickup = (events, position) => events.reduce((best, event) => {
+      const phase = (event.start - from) / beat;
+      // Syncopated attacks identify the groove better than a second plain beat.
+      const rank = event.weight + (Math.abs(phase - Math.round(phase)) > .10 ? .6 : 0) -
+        Math.abs((event.start - from) / length - position);
+      return !best || rank > best.rank ? { event, rank } : best;
+    }, null)?.event;
+    if (level !== "facile") {
+      const slots = Math.max(4, Math.round(length / beat * (level === "esperto" ? 2 : 1.5)));
+      if (source.length <= slots || source === authored) return source;
+      const available = Array.from({ length: slots }, () => []);
+      for (const event of source) available[Math.min(slots - 1, Math.floor((event.start - from) / length * slots))].push(event);
+      return available.flatMap((events, index) => {
+        const selected = !index ? events[0] : pickup(events, (index + .5) / slots);
+        return selected ? [selected] : [];
+      });
+    }
+    if (source.length <= 2) return source;
+    const selected = [source[0]];
+    const half = from + length * .5;
+    const offbeat = pickup(source.slice(1).filter(event => event.start < half), .375);
+    if (offbeat) selected.push(offbeat);
+    const second = source.find(event => event.start >= half);
+    if (second && (!offbeat || length >= beat * 2.8)) selected.push(second);
+    return selected;
+  }
+
+  function drumStrikes(track, chart, from, until, speed, level, attackId, useBacking) {
+    if (!track.length) return track;
+    const end = Math.min(until, chart.duration);
+    const meter = chart.beatsPerMeasure || 4;
+    const cues = useBacking ? chart.drumCues ?? [] : [];
+    const bars = [from, ...(chart.beats ?? []).filter((time, index) => index % meter === 0 && time > from && time < end), end];
+    const strikes = [];
+    let first = 0;
+    let cueIndex = cues.findIndex(cue => cue.start >= from);
+    if (cueIndex < 0) cueIndex = cues.length;
+    let phrase = 0;
+    const last = [-Infinity, -Infinity];
+
+    function add(event, pad, accent, limit, extra = {}) {
+      while (chart.phrases[phrase + 1]?.start <= event.start) phrase++;
+      strikes.push({ ...extra, pitch: drum[pad].pitch, pads: [pad], fixedPad: pad, start: event.start,
+        end: Math.min(limit, Math.max(event.start + .000001, event.end)), accent, downbeat: accent,
+        phrase, attackId: attackId(), family: "tamburo", pulse: true, hold: false,
+        ...(event.role === "D" ? { drumBacking: true } : {}) });
+      last[pad] = event.start;
+    }
+
+    for (let bar = 0; bar + 1 < bars.length; bar++) {
+      const start = bars[bar];
+      const limit = bars[bar + 1];
+      let next = first;
+      while (next < track.length && track[next].start < limit) next++;
+      let nextCue = cueIndex;
+      while (nextCue < cues.length && cues[nextCue].start < limit) nextCue++;
+      const seeds = track.slice(first, next);
+      const current = cues.slice(cueIndex, nextCue);
+      first = next;
+      cueIndex = nextCue;
+      if (!seeds.length) continue;
+      const beat = (limit - start) / meter || chart.beatDuration;
+      const events = drumPattern(seeds, current, start, limit, beat, level);
+      const close = Math.max(.095 * speed, beat * .11);
+      let sounded = 0;
+      for (const [index, raw] of events.entries()) {
+        const event = { ...raw, end: Math.min(raw.end, raw.start + beat * .28) };
+        const accent = index === 0 || raw.pitch === 38 && raw.start - start < beat * .12;
+        const preferred = raw.pitch ? Number(raw.pitch === 42) : Number(!accent && (level === "facile" || sounded % 2 === 1));
+        const previous = strikes.at(-1);
+        if (previous && event.start - previous.start < close) continue;
+        const pad = event.start - last[preferred] >= .105 * speed ? preferred : 1 - preferred;
+        if (event.start - last[pad] < .105 * speed) continue;
+        add(event, pad, accent, limit);
+        sounded++;
+        // A two-thumb accent uses two different sounds on the same downbeat.
+        // Leave the next player's contact clear, rather than imposing a third touch.
+        if (level === "esperto" && bar % 8 === 4 && index === 0 && event.start - start < beat * .40 &&
+            event.start - last[1 - pad] >= .14 * speed && (events[1]?.start ?? limit) - event.start >= .15 * speed) {
+          add(event, 1 - pad, accent, limit, { drumAccent: true });
+        }
+      }
+      if (level === "esperto" && bar % 4 === 3 && sounded > 0) {
+        const nextAttack = track[first]?.start ?? end;
+        // A cadence leaves room for a brief alternating response. The final beat
+        // gives it a real subdivision even when the source has no percussion part.
+        const positions = chart.compoundMeter ? [1 / 3, 1 / 6] : [1 / 2, 1 / 4];
+        for (const distance of positions) {
+          const time = limit - beat * distance;
+          const prior = strikes.at(-1);
+          const pad = 1 - prior.pads[0];
+          if (time - prior.start < .105 * speed || time - last[pad] < .12 * speed || nextAttack - time < .115 * speed) continue;
+          add({ start: time, end: time + beat * .13 }, pad, false, limit, { drumFill: true });
+        }
+      }
+    }
+    return strikes.length ? strikes : track;
+  }
+
+  function easyPhrases(notes, family, speed) {
+    if (["ocarina", "fisarmonica", "violoncello"].includes(family)) {
+      let changed = false;
+      const selected = notes.map((note, index) => {
+        const previous = notes[index - 1];
+        const next = notes[index + 1];
+        if (!note.hold || note.downbeat || previous?.phrase !== note.phrase || next?.phrase !== note.phrase ||
+            (note.end - note.start) / speed >= 1.8) return note;
+        changed = true;
+        return { ...note, hold: false, letRing: true };
+      });
+      return changed ? selected : notes;
+    }
+    if (!["arpa", "clavicembalo", "pianoforte"].includes(family)) return notes;
+    const selected = [];
+    for (let index = 0; index < notes.length;) {
+      const first = notes[index];
+      const next = notes[index + 1];
+      const last = notes[index + 2];
+      const gap = next && (next.start - first.start) / speed;
+      const attack = note => note && !note.compound && !note.hold && !note.pulse && (note.end - note.start) / speed < .24;
+      if (attack(first) && attack(next) && last && first.phrase === next.phrase && !next.accent &&
+          gap >= .09 && gap < .17 && last.start > next.start && (last.start - next.start) / speed > gap * 1.55 &&
+          notes[index - 1]?.start !== first.start && next.slideFrom !== first.attackId) {
+        selected.push(makeCompound([first, next], "arpeggio"));
+        index += 2;
+      } else {
+        selected.push(first);
+        index++;
+      }
+    }
+    return selected.length === notes.length ? notes : selected;
+  }
+
+  function expertVoicing(notes, layout, speed, mode, attackId, manual) {
+    const { family, lanes } = layout;
+    if (!["arpa", "clavicembalo", "pianoforte"].includes(family)) return notes;
+    const result = [];
+    const padsFor = note => family === "clavicembalo" && layout.compact ? manual(note) : candidates(note, family);
+    for (const [index, note] of notes.entries()) {
+      const chord = note.compound;
+      const previous = result.at(-1);
+      const next = notes[index + 1];
+      let split;
+      if (chord?.kind === "chord" && chord.notes.length >= 3 && !note.pulse && note.accent &&
+          previous?.start !== note.start && next?.start !== note.start &&
+          chord.notes.every(part => part.start === note.start)) {
+        const lead = chord.notes.reduce((high, part) => part.pitch > high.pitch ? part : high);
+        const rest = chord.notes.filter(part => part !== lead);
+        const background = { ...note, pitch: rest[0].pitch, end: Math.max(...rest.map(part => part.end)),
+          compound: { ...chord, notes: rest } };
+        const accompaniment = background.pitch === note.pitch ? note.pads : padsFor({ pitch: background.pitch });
+        for (const low of accompaniment) {
+          for (const pad of padsFor(lead)) {
+            if (low === pad) continue;
+            const lower = { ...background, pads: [low] };
+            const voice = { ...note, ...lead, compound: undefined, pads: [pad], rollFrom: note.attackId };
+            const preview = [previous, lower, voice, next].filter(Boolean);
+            if (thumbs.inspect(preview, lanes, speed, family, { mode }).overloads.length) continue;
+            split = [lower, { ...voice, attackId: attackId() }];
+            break;
+          }
+          if (split) break;
+        }
+      }
+      result.push(...(split ?? [note]));
+    }
+    return result.length === notes.length ? notes : result;
+  }
+
+  function expertArticulation(notes, family, speed) {
+    if (!["arpa", "fisarmonica", "violoncello"].includes(family)) return notes;
+    const byId = new Map(notes.map(note => [note.attackId, note]));
+    let changed = false;
+    const result = notes.map((note) => {
+      const previous = byId.get(note.slideFrom);
+      if (!previous || (note.start - previous.start) / speed < .18 || (note.start - previous.end) / speed < .055) return note;
+      changed = true;
+      const articulated = { ...note, separateAttack: true };
+      delete articulated.slideFrom;
+      return articulated;
+    });
+    return changed ? result : notes;
+  }
+
   function contactHints(notes, family, speed) {
     let slower = false;
     let previous;
@@ -194,7 +382,7 @@ const OcarinaHeroLayouts = ((thumbs) => {
       const hand = fixedHand(family, pad);
       const sameHand = hand !== null && hand === previousHand;
       if (gap > .000001 && gap < .095 && (pad === previous.pads[0] || sameHand)) slower = true;
-      if (alternating && previous && !queued && !previous.hold && !target.hold && !previous.compound && !target.compound &&
+      if (alternating && previous && !queued && !target.separateAttack && !previous.hold && !target.hold && !previous.compound && !target.compound &&
           previous.phrase === target.phrase && (hand === null || sameHand) &&
           Math.abs(previous.pads[0] - pad) === 1 && gap >= (family === "arpa" ? .08 : .105) &&
           gap <= (family === "arpa" ? .42 : .29)) target.slideFrom = previous.attackId;
@@ -329,11 +517,15 @@ const OcarinaHeroLayouts = ((thumbs) => {
     // windows and held gestures on their side of the change of instrument.
     const regions = chart.sections?.length ? [{ ...chart.sections[0], start: 0 }, ...chart.sections.slice(1)] :
       [{ start: 0, family: defaultFamily }];
-    const compact = version === 3 && regions.some(({ family }) => family === "clavicembalo");
+    const modern = version >= 3;
+    const skills = version === 4;
+    let nextAttack = skills ? input.reduce((latest, note) => Math.max(latest, (note.attackId ?? 0) + 1), 0) : 0;
+    const attackId = () => nextAttack++;
+    const compact = modern && regions.some(({ family }) => family === "clavicembalo");
     const cembaloPlan = compact ? thumbs.cembalo(input.filter(note => familyOf(note) === "clavicembalo"), cembalo, speed) : null;
     if (cembaloPlan) {
       layouts.clavicembalo = { ...forFamily("clavicembalo"), byPitch: cembaloPlan.byPitch };
-      usedVersion = 3;
+      usedVersion = Math.max(usedVersion, 3);
     }
     const compactLayout = layouts.clavicembalo?.compact ? layouts.clavicembalo : null;
     const manual = compactLayout ? note => {
@@ -356,7 +548,19 @@ const OcarinaHeroLayouts = ((thumbs) => {
       first = until;
       if (family === "tamburo") {
         const devoted = track.every(note => [36, 38, 42].includes(note.pitch) || note.family === "tamburo" && note.pulse);
+        const useBacking = track.every(note => note.pulse);
         track = devoted ? track.map(translateDrums) : makeDrumLine(track, speed);
+        if (skills) {
+          const scored = drumStrikes(track, chart, start, end, speed, level, attackId, useBacking);
+          if (scored.length !== track.length || scored.some((note, index) => {
+            const original = track[index];
+            return note.pitch !== original.pitch || note.start !== original.start || note.end !== original.end ||
+              Boolean(note.compound) !== Boolean(original.compound) || note.drumBacking;
+          })) {
+            track = scored;
+            usedVersion = 4;
+          }
+        }
       }
 
       let held = [];
@@ -389,11 +593,15 @@ const OcarinaHeroLayouts = ((thumbs) => {
       }
       const keyboardPart = family === "clavicembalo" || family === "pianoforte";
       layouts[family] ??= forFamily(family, { compact: version >= 3 });
-      if (version === 3 && family !== "ocarina") contactHints(adapted, family, speed);
-      const planned = version === 3 ? playableRuns(adapted, layouts[family], speed, mode, level) : null;
+      if (modern && family !== "ocarina") contactHints(adapted, family, speed);
+      const playable = skills && family !== "tamburo" && level === "facile" ? easyPhrases(adapted, family, speed) :
+        skills && level === "esperto" ? expertArticulation(
+          expertVoicing(adapted, layouts[family], speed, mode, attackId, manual), family, speed) : adapted;
+      if (playable !== adapted) usedVersion = 4;
+      const planned = modern ? playableRuns(playable, layouts[family], speed, mode, level) : null;
       const gestures = planned?.targets ?? (version === 2 && keyboardPart && (level === "facile" || level === "normale")
         ? consolidateKeyboardRuns(adapted, speed, level === "facile") : adapted);
-      if (gestures !== adapted) usedVersion = version;
+      if (gestures !== adapted) usedVersion = Math.max(usedVersion, modern ? 3 : version);
       if (family === "ocarina") needsSlowerTempo ||= chart.needsSlowerTempo;
       else needsSlowerTempo = contactHints(gestures, family, speed) || needsSlowerTempo;
       needsSlowerTempo ||= planned?.needsSlowerTempo ?? false;

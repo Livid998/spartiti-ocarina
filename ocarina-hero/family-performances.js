@@ -90,7 +90,7 @@ const OcarinaHeroFamilyPerformances = (() => {
       ...(track.performanceNotes ? { performanceNotes: [...track.performanceNotes, ...notes].sort(order) } : {}) };
   }
 
-  function track(item, original, backingRows) {
+  function standardTrack(item, original, backingRows) {
     if ((item.id !== habanera && item.id !== habaneraDrum) || !Array.isArray(backingRows) || !original.notes.length ||
         !original.sections?.length) return original;
     const ppq = original.ticksPerBeat ?? item.ticksPerBeat;
@@ -99,11 +99,31 @@ const OcarinaHeroFamilyPerformances = (() => {
     return item.id === habaneraDrum ? percussion(original, bass, ppq) : accordion(original, bass, ppq);
   }
 
+  function drumCues(backingRows, until) {
+    const cues = new Map();
+    for (const [tick, duration, role, gain, ...pitches] of backingRows ?? []) {
+      if (tick >= until || duration <= 0 || !pitches.length || !["B", "P", "D"].includes(role)) continue;
+      const weight = (role === "D" ? 1.1 : role === "B" ? .8 : .56) + Math.max(0, Math.min(1, gain ?? .5)) * .2;
+      if ((cues.get(tick)?.weight ?? 0) >= weight) continue;
+      cues.set(tick, { tick, endTick: Math.min(until, tick + duration), role, weight });
+    }
+    return [...cues.values()].sort((a, b) => a.tick - b.tick);
+  }
+
+  function track(item, original, backingRows, { layoutVersion } = {}) {
+    const prepared = standardTrack(item, original, backingRows);
+    if (layoutVersion !== 4 || !prepared.sections?.some(section => section.family === "tamburo")) return prepared;
+    const cues = drumCues(backingRows, prepared.endTick);
+    return cues.length ? { ...prepared, drumCues: cues } : prepared;
+  }
+
   function backingRows(rows, track) {
-    if (!track?.playerBacking?.length) return rows;
-    const played = new Set(track.playerBacking.map(([tick, pitch]) => tick + "|" + pitch));
+    if (!track?.playerBacking?.length && !track?.playerDrums?.length) return rows;
+    const played = new Set((track.playerBacking ?? []).map(([tick, pitch]) => tick + "|" + pitch));
+    const drums = new Set(track.playerDrums);
     return rows.flatMap(row => {
       const [tick, duration, role, volume, ...tones] = row;
+      if (role === "D" && drums.has(tick)) return [];
       if (role !== "B") return [row];
       const audible = tones.filter(pitch => !played.has(tick + "|" + pitch));
       return audible.length ? [[tick, duration, role, volume, ...audible]] : [];

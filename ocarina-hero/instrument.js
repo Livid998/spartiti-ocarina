@@ -1126,6 +1126,9 @@ const OcarinaHeroInstrument = (() => {
     if (!musical) latest.set(channel, lead);
     if (channel !== "guide" && volume > 0) {
       const [airLevel, airPosition, airLength] = ocarina.air;
+      const airEnd = Math.min(airLength, length);
+      const airAttack = Math.min(attack, airEnd * .7);
+      const airPeak = peak * airLevel * .55;
       const breath = context.createBufferSource();
       breath.buffer = breathBuffer;
       const filter = context.createBiquadFilter();
@@ -1134,7 +1137,7 @@ const OcarinaHeroInstrument = (() => {
       filter.Q.value = .7;
       breath.connect(filter);
       lead.layers.push(voice(breath, destination ?? ocarinaBus, start,
-        [[0, 0], [Math.min(attack * .5, .012), peak * airLevel], [Math.min(airLength, length), 0]], { nodes: [filter] }));
+        [[0, 0], [airAttack * .45, airPeak * .18], [airAttack, airPeak], [airEnd, 0]], { nodes: [filter] }));
     }
     if (channel !== "guide" && length > .42) {
       const oscillator = context.createOscillator();

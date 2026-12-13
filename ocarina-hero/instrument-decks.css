@@ -199,6 +199,12 @@
 :is(#pads, #free-pads, #bottega #shop-keyboard)[data-layout="clavicembalo"][data-compact-manual] {
   grid-template-columns: repeat(8, minmax(0, 1fr));
 }
+@media (orientation: portrait) {
+  :is(#pads, #free-pads, #bottega #shop-keyboard)[data-layout="clavicembalo"][data-compact-manual] {
+    --keyboard-depth: clamp(130px, 17.8dvh, 150px);
+    grid-template-rows: minmax(70px, 54%) minmax(54px, 1fr);
+  }
+}
 :is(#pads, #free-pads, #bottega #shop-keyboard)[data-layout="clavicembalo"][data-compact-manual] > button[data-key-kind="black"] {
   width: 86%;
 }

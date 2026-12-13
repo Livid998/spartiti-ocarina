@@ -633,6 +633,11 @@ body[data-round="result"] #gioca .stage::after { display: none; }
   white-space: normal;
   overflow-wrap: anywhere;
 }
+#gioca .result-actions .result-exit { flex: 1 1 74px; padding-inline: 5px; }
+#gioca .result-actions #retry-phrase { flex: 1 0 100%; min-height: 44px; }
+#gioca #retry-phrase img { width: 18px; height: 18px; }
+#gioca .result-actions #replay { padding-inline: 6px; gap: 5px; white-space: nowrap; }
+#gioca .result-actions #replay img { width: 20px; height: 20px; }
 #gioca .result-actions :is(#group-next-song, #next-concert)::after {
   content: "";
   width: 1.15em;
@@ -881,6 +886,7 @@ body[data-round="result"] #gioca .stage::after { display: none; }
   #ascolta .song-heading h1 { font-size: clamp(1.62rem, 6vw, 2.1rem); }
   #gioca .game-paused-panel { gap: 6px; padding: 8px; }
   #gioca .result-hero { height: clamp(92px, 23dvh, 135px); }
+  #gioca .result-card:has(#retry-phrase:not([hidden])) .result-hero { height: clamp(86px, 17dvh, 106px); }
 }
 
 @media (max-height: 535px) and (orientation: landscape) {
