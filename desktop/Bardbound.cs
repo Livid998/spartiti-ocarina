@@ -25,13 +25,23 @@ internal sealed class BardboundWindow : Form
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         BackColor = Color.FromArgb(13, 29, 36);
         MinimumSize = new Size(420, 420);
-        var area = Screen.FromPoint(Cursor.Position).WorkingArea;
-        Size = new Size(Math.Min(1300, area.Width), Math.Min(860, area.Height));
         StartPosition = FormStartPosition.CenterScreen;
         stage.Dock = DockStyle.Fill;
         stage.DefaultBackgroundColor = BackColor;
         Controls.Add(stage);
         Shown += StartGame;
+    }
+
+    protected override void OnLoad(EventArgs args)
+    {
+        var area = Screen.FromControl(this).WorkingArea;
+        using (var graphics = CreateGraphics())
+        {
+            int width = Math.Min(area.Width, (int)Math.Round(1300 * graphics.DpiX / 96.0));
+            int height = Math.Min(area.Height, (int)Math.Round(860 * graphics.DpiY / 96.0));
+            SetBounds(area.Left + (area.Width - width) / 2, area.Top + (area.Height - height) / 2, width, height);
+        }
+        base.OnLoad(args);
     }
 
     async void StartGame(object sender, EventArgs args)
