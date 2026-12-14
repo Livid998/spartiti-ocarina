@@ -14,7 +14,7 @@ const BardboundRepertoire = ((originals, music) => {
     Dm: [50, 53, 57], E: [52, 56, 59], Em: [52, 55, 59], F: [53, 57, 60],
     Fsm: [54, 57, 61], G: [43, 47, 50], G7: [43, 47, 50, 53], Gm: [43, 46, 50],
     A: [45, 49, 52], A7: [45, 49, 52, 55], Am: [45, 48, 52], Bb: [46, 50, 53],
-    Bm: [47, 50, 54], Am5: [45, 52, 57], E5: [40, 47, 52], F5: [41, 48, 53],
+    Bm: [47, 50, 54], B7: [47, 51, 54, 57], Am5: [45, 52, 57], E5: [40, 47, 52], F5: [41, 48, 53],
   };
   const patterns = {
     respiro: [[0, .88, "S", .42, [1, 2]], [.52, .23, "P", .46, [0, 2]]],
@@ -78,13 +78,16 @@ const BardboundRepertoire = ((originals, music) => {
     return { pitch, start: Math.round(start), end: Math.round(start + duration), ...addition };
   }
 
-  function drumLine(part, from, until, meter, ppq, feel) {
+  function drumLine(part, from, until, meter, ppq, data) {
     const length = barTicks(meter, ppq);
-    const rhythm = percussion[feel] ?? percussion.danza;
+    const fallback = percussion[data?.feel] ?? percussion.danza;
     const notes = [];
     for (let measure = from; measure < until; measure += length) {
       if (!part.notes.some(({ start, end }) => end > measure && start < measure + length)) continue;
-      const variation = (measure / length) % 4 === 3;
+      const bar = Math.floor(measure / length);
+      const written = data?.drums?.[(bar + Math.floor(bar / 8)) % data.drums.length];
+      const rhythm = written?.map(([eighth, pad]) => [eighth * ppq / 2 / length, pad]) ?? fallback;
+      const variation = !written && bar % 4 === 3;
       for (const [phase, pad] of rhythm) {
         const fixedPad = variation && pad === 1 ? 5 : pad;
         const at = measure + Math.round(phase * length);
@@ -100,7 +103,7 @@ const BardboundRepertoire = ((originals, music) => {
     const { fromTick, family } = section;
     const ppq = part.ticksPerBeat ?? source.ticksPerBeat;
     const meter = part.meter ?? source.meter ?? [4, 4];
-    if (family === "tamburo") return drumLine(part, fromTick, until, meter, ppq, scores.get(source.id)?.feel);
+    if (family === "tamburo") return drumLine(part, fromTick, until, meter, ppq, scores.get(source.id));
     return part.notes
       .filter(({ start }) => start >= fromTick && start < until)
       .map(({ pitch, start, end }) => ({

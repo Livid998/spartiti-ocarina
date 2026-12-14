@@ -1,6 +1,6 @@
 "use strict";
 
-const release = "storia-57";
+const release = "bardbound-58";
 importScripts("guest-scores.js?v=" + release, "concert-scores.js?v=" + release, "instrument-looks.js?v=" + release,
   "cover-art.js?v=" + release, "bardbound-cutscenes.js?v=" + release);
 const root = new URL("./", self.location.href);
@@ -34,7 +34,7 @@ const kitImages = {
   locations: ["bosco", "lago", "deserto", "borgo", "torre", "passo", "castello", "concerto", "festa", "mondo", "notturno", "orchestra", "salotto"],
   pictograms: [
     "back", "badge-base", "badge-ensemble", "battery", "book", "check", "chevron-left", "chevron-right", "close", "diamond", "diario", "edition-lock", "external",
-    "bow-cue", "camera", "copy", "delete", "download", "duplicate", "filter", "game", "gear", "headphones", "image",
+    "bow-cue", "bookmark", "calibration", "camera", "copy", "delete", "download", "duplicate", "filter", "game", "gear", "headphones", "image",
     "import", "info", "landscape", "lock", "map", "minus", "notes", "pause", "play",
     "plus", "portrait", "qr", "redo", "restart", "save", "search", "share", "shop", "star", "stop", "trophy", "undo", "warning", "wifi",
   ],
@@ -68,9 +68,13 @@ const assets = new Set([
   "instrument-decks.css?v=" + release,
   "listening-stage.css?v=" + release,
   "playing-studio.css?v=" + release,
+  "polish-desktop.css?v=" + release,
   ...["core", "library", "world", "game", "pads"].map((section) => "polish-" + section + ".css?v=" + release),
   "cover-art.js?v=" + release,
   "score-link.js?v=" + release,
+  "offline-audio.js?v=" + release,
+  "library-index.js?v=" + release,
+  "audio/offline-index.json?v=" + release,
   "score-qr.js?v=" + release,
   "game.js?v=" + release,
   "vendor/qrcode-generator.js?v=2.0.4",
@@ -157,7 +161,7 @@ const assets = new Set([
 
 const appAssets = [...assets].filter((asset) => {
   const { pathname } = new URL(asset);
-  return /\.(?:css|js|webmanifest)$/.test(pathname) && !pathname.includes("bardbound-scene-gallery");
+  return (/\.(?:css|js|webmanifest)$/.test(pathname) || pathname.endsWith("/audio/offline-index.json")) && !pathname.includes("bardbound-scene-gallery");
 });
 const required = new Set(appAssets);
 const contentAssets = [...assets].filter((asset) => !required.has(asset));
@@ -212,6 +216,7 @@ async function cacheContentFile(cache, url) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 12000);
   try {
+    if (await cache.match(url)) return true;
     const response = await fetch(url, { cache: "reload", signal: controller.signal });
     if (!response.ok) return false;
     await cache.put(url, response);
@@ -294,7 +299,10 @@ async function openAsset(request) {
   let online;
   try {
     online = await fetch(request);
-    if (online.ok) return online;
+    if (online.ok) {
+      await cache.put(request, online.clone()).catch(() => {});
+      return online;
+    }
   } catch {
     // Keep serving previously downloaded illustrations during an update.
   }
@@ -359,7 +367,7 @@ self.addEventListener("message", (event) => {
 });
 self.addEventListener("fetch", (event) => {
   const { request } = event;
-  if (request.method !== "GET") return;
+  if (request.method !== "GET" || request.headers.has("X-Bardbound-Cache-Fill")) return;
   const url = new URL(request.url);
   if (url.origin !== root.origin) return;
   const isAppPage = url.pathname === root.pathname || url.pathname === root.pathname + "index.html";

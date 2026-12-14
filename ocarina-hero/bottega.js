@@ -48,6 +48,7 @@ const OcarinaHeroShop = (() => {
     const plucks = new Map();
     const trailingVoices = new Set();
     const selections = new Map();
+    const pinnedComparisons = new Map();
     const coinText = (value) => value === 1 ? "1 gettone" : value.toLocaleString("it-IT") + " gettoni";
     let active = false;
     let family = "ocarina";
@@ -75,6 +76,27 @@ const OcarinaHeroShop = (() => {
 
     function message(text = "") {
       element("shop-message").textContent = text;
+    }
+
+    function comparisonA() {
+      return pinnedComparisons.get(family) ?? looks[family].find((option) => describe(family, option).equipped) ?? looks[family][0];
+    }
+
+    function paintComparison(playing = Boolean(audition && !audition.finished)) {
+      if (!look) return;
+      const first = comparisonA();
+      for (const [slot, option] of [["a", first], ["b", look]]) {
+        const control = element("shop-compare-" + slot);
+        const isPlaying = playing && audition.slot === slot;
+        const label = (isPlaying ? "Ferma " : "Ascolta ") + slot.toUpperCase() + " · " + option.title;
+        control.setAttribute("aria-label", label);
+        control.setAttribute("aria-pressed", String(isPlaying));
+        element("shop-compare-name-" + slot).textContent = option.title;
+      }
+      const same = first === look;
+      element("shop-compare-b").disabled = same;
+      element("shop-compare-pin").disabled = same;
+      element("shop-compare").hidden = looks[family].length < 2;
     }
 
     function choice(option, state) {
@@ -191,6 +213,7 @@ const OcarinaHeroShop = (() => {
       list.scrollLeft = scroll;
       sampleList.scrollLeft = sampleScroll;
       if (focus) screen.querySelector('[data-shop-variant="' + focus + '"]')?.focus({ preventScroll: true });
+      paintComparison();
     }
 
     function clearAudition() {
@@ -204,10 +227,12 @@ const OcarinaHeroShop = (() => {
     }
 
     function paintAudition(playing) {
-      element("shop-audition").setAttribute("aria-pressed", String(playing));
-      element("shop-audition-label").textContent = playing ? "Ferma" : "Ascolta";
-      element("shop-audition-icon").src = playing ? "assets/kit/pictograms/stop.webp" : "assets/kit/pictograms/play.webp";
+      const mainPlaying = playing && !audition.slot;
+      element("shop-audition").setAttribute("aria-pressed", String(mainPlaying));
+      element("shop-audition-label").textContent = mainPlaying ? "Ferma" : "Ascolta";
+      element("shop-audition-icon").src = mainPlaying ? "assets/kit/pictograms/stop.webp" : "assets/kit/pictograms/play.webp";
       element("shop-phrase").hidden = !playing;
+      paintComparison(playing);
       if (playing) return;
       for (const marker of markers) marker.className = "";
       for (const pad of pads) {
@@ -289,20 +314,20 @@ const OcarinaHeroShop = (() => {
       if (!ready.has(option.timbre)) throw new Error("Campioni audio non disponibili");
     }
 
-    async function listen() {
-      if (audition && !audition.finished) {
+    async function listen(option = look, slot) {
+      if (!option) return;
+      if (audition && !audition.finished && audition.slot === slot) {
         clearAudition();
         return;
       }
       clearAudition();
       clearPlaying();
-      const option = look;
       const scale = controls(family);
       const motif = phrase.map(([index, offset, length], step) => ({
         lane: scale.find(({ id }) => id === (motifs[family]?.[step] ?? index)) ?? scale[0], offset, length,
       }));
       message(option.sample ? "Caricamento dei campioni…" : "");
-      const current = { timers: [], releases: [] };
+      const current = { timers: [], releases: [], slot };
       audition = current;
       paintAudition(true);
       try {
@@ -456,7 +481,17 @@ const OcarinaHeroShop = (() => {
     list.addEventListener("click", chooseVariant);
     sampleList.addEventListener("click", chooseVariant);
     element("shop-action").addEventListener("click", activate);
-    element("shop-audition").addEventListener("click", listen);
+    element("shop-audition").addEventListener("click", () => listen());
+    element("shop-compare-a").addEventListener("click", () => listen(comparisonA(), "a"));
+    element("shop-compare-b").addEventListener("click", () => listen(look, "b"));
+    element("shop-compare-pin").addEventListener("click", () => {
+      clearAudition();
+      pinnedComparisons.set(family, look);
+      paintComparison();
+    });
+    element("shop-compare").addEventListener("toggle", (event) => {
+      if (!event.currentTarget.open && audition?.slot) clearAudition();
+    });
     element("shop-try").addEventListener("click", () => {
       setKeyboard(keyboard.hidden);
       if (!keyboard.hidden) keyboard.scrollIntoView({ block: "nearest" });

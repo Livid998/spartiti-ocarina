@@ -50,6 +50,22 @@ const OcarinaHeroScoreQR = ((generateCode, scoreLink) => {
   }
 
   function wire({ getShareScore, shareAddress, getEditionLink, editionLabel, onScan, onChallenge, onEdition }) {
+    let decoderLoad;
+    function loadDecoder() {
+      if (typeof globalThis.jsQR === "function") return Promise.resolve();
+      if (!decoderLoad) decoderLoad = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "vendor/jsQR.js?v=1.4.0";
+        script.onload = resolve;
+        script.onerror = () => {
+          decoderLoad = undefined;
+          script.remove();
+          reject(new Error("Lettore QR non disponibile."));
+        };
+        document.head.append(script);
+      });
+      return decoderLoad;
+    }
     const $ = (id) => document.getElementById(id);
     const share = $("share-dialog");
     const frame = $("share-frame");
@@ -226,6 +242,8 @@ const OcarinaHeroScoreQR = ((generateCode, scoreLink) => {
       cameraButton.disabled = true;
       message("Avvio la fotocamera…");
       try {
+        await loadDecoder();
+        if (!scan.open || run !== scanRun || document.hidden) return;
         const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" } } });
         if (!scan.open || run !== scanRun || document.hidden) {
           for (const track of stream.getTracks()) track.stop();
@@ -257,7 +275,7 @@ const OcarinaHeroScoreQR = ((generateCode, scoreLink) => {
       try {
         const image = new Image();
         image.src = url;
-        await image.decode();
+        await Promise.all([image.decode(), loadDecoder()]);
         if (!scan.open || run !== scanRun) return;
         const code = decode(image, image.naturalWidth, image.naturalHeight, "attemptBoth");
         if (code) acceptCode(code);

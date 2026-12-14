@@ -40,6 +40,14 @@ const OcarinaHeroLayouts = ((thumbs) => {
     return { id: family === "arpa" ? "lira" : family, family, lanes: simple[family] ?? keyboard, capacity };
   }
 
+  function shortcutsFor(lanes, saved = []) {
+    const shortcuts = lanes.map(({ id, key }) => {
+      const custom = saved[id];
+      return typeof custom === "string" && /^[A-Z0-9]$/.test(custom) ? custom : key;
+    });
+    return new Set(shortcuts).size === lanes.length ? shortcuts : lanes.map(({ key }) => key);
+  }
+
   function drumPitch(note) {
     if (note.pitch === 38 || note.pitch === 42) return note.pitch;
     return note.downbeat ? 38 : 42;
@@ -622,7 +630,7 @@ const OcarinaHeroLayouts = ((thumbs) => {
     return { ...chart, targets, layouts, layoutVersion: usedVersion, layoutFamily: defaultFamily, needsSlowerTempo };
   }
 
-  return { forFamily, adapt, capacity };
+  return { forFamily, shortcutsFor, adapt, capacity };
 })(typeof module === "object" ? require("./thumb-planner.js") : OcarinaHeroThumbPlanner);
 
 if (typeof module === "object") module.exports = OcarinaHeroLayouts;

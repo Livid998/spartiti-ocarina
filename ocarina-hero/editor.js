@@ -892,7 +892,9 @@ function OcarinaHeroEditor({ onSave, onTry, onPlay, onPreview, onStop, now }) {
     const id = onSave(score());
     if (!id) {
       persist();
-      message("Salvataggio nella libreria non riuscito.", true);
+      message(draftSaved && !draftDirty
+        ? "Lo spartito non è stato aggiunto a Brani. La bozza è salvata su questo dispositivo."
+        : "Lo spartito non è stato aggiunto a Brani. Tieni aperto l’editor e riprova a salvare.", true);
       return;
     }
     clearDraft();

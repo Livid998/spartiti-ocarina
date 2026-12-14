@@ -69,6 +69,7 @@ window.BardboundCutscenePlayer = (() => {
     dialog.innerHTML = `
       <div class="bardbound-cutscene-frame" data-part="frame">
         <img class="bardbound-cutscene-scenery" data-part="background" alt="" draggable="false" hidden>
+        <img class="bardbound-cutscene-effect" data-part="stageEffect" alt="" draggable="false" hidden>
         <div class="bardbound-cutscene-shade" aria-hidden="true"></div>
         <header class="bardbound-cutscene-header">
           <button type="button" class="bardbound-cutscene-top" data-part="leave">
@@ -91,6 +92,7 @@ window.BardboundCutscenePlayer = (() => {
           <img class="bardbound-cutscene-spola" data-part="spola" width="320" height="320" alt="" draggable="false" hidden>
         </div>
         <section class="bardbound-cutscene-panel" data-part="speech" aria-label="Dialogo">
+          <div class="bardbound-cutscene-copy" data-part="copy" tabindex="0" role="region" aria-label="Battuta e scaletta">
           <div aria-live="polite" aria-atomic="true">
             <header class="bardbound-cutscene-linehead">
               <h3 class="bardbound-cutscene-speaker" data-part="speaker"></h3>
@@ -103,6 +105,7 @@ window.BardboundCutscenePlayer = (() => {
             <summary>Scaletta</summary>
             <ol data-part="lineup"></ol>
           </details>
+          </div>
           <div class="bardbound-cutscene-controls">
             <button type="button" data-part="previous"><i class="bardbound-cutscene-chevron" data-back aria-hidden="true"></i>Indietro</button>
             <button type="button" class="bardbound-cutscene-primary" data-part="next"><span data-part="nextLabel">Avanti</span><i class="bardbound-cutscene-chevron" aria-hidden="true"></i></button>
@@ -181,6 +184,9 @@ window.BardboundCutscenePlayer = (() => {
     active = undefined;
     stopRhythm(state);
     if (view.dialog.open) view.dialog.close();
+    if (state.returnFocus?.isConnected && state.returnFocus.getClientRects().length) {
+      state.returnFocus.focus({ preventScroll: true });
+    }
     state.resolve(completed);
   }
 
@@ -235,7 +241,11 @@ window.BardboundCutscenePlayer = (() => {
     displayImage(view.spola, [((line.spola ?? scene.spola) === true) && storyAssets + "spola.webp"], { keep: true });
     view.prop.alt = line.prop?.alt ?? "";
     displayImage(view.prop, [storyImage("props", line.prop?.src)]);
+    view.stage.dataset.piece = line.setPiece ?? "";
+    view.setPiece.alt = line.setPieceAlt ?? "";
+    view.stageEffect.alt = line.stageEffectAlt ?? "";
     displayImage(view.setPiece, [storyImage("props", line.setPiece)], { keep: state.hasFrame });
+    displayImage(view.stageEffect, [storyImage("props", line.stageEffect)], { keep: state.hasFrame });
     const [left, right] = castFor(state, line);
     const figures = [portrait(view.left, left, line, state.hasFrame), portrait(view.right, right, line, state.hasFrame)];
     state.hasFrame = true;
@@ -252,7 +262,7 @@ window.BardboundCutscenePlayer = (() => {
   }
 
   function renderLine(state) {
-    view.dialog.scrollTop = 0;
+    view.copy.scrollTop = 0;
     const line = state.scene.lines[state.index];
     const indices = visibleIndices(state);
     const position = indices.indexOf(state.index);
@@ -509,7 +519,7 @@ window.BardboundCutscenePlayer = (() => {
       const hasRhythm = Boolean(tutorial && (scene.id === "bosco.tutorial" || Number.isInteger(scene.tutorialAt)));
       const rhythmPoint = Math.min(scene.lines.length - 1, scene.tutorialAt ?? 3);
       const state = { scene, name: name || "Viandante", song: song || "questo brano", tutorial, hasRhythm, rhythmPoint,
-        rhythmResult: null, resolve, onLine: typeof onLine === "function" ? onLine : null };
+        rhythmResult: null, resolve, returnFocus: document.activeElement, onLine: typeof onLine === "function" ? onLine : null };
       const indices = visibleIndices(state);
       const limit = hasRhythm ? Math.min(startAt, rhythmPoint) : startAt;
       state.index = indices.findLast((index) => index <= limit) ?? indices[0];

@@ -634,7 +634,7 @@ body[data-round="result"] #gioca .stage::after { display: none; }
   overflow-wrap: anywhere;
 }
 #gioca .result-actions .result-exit { flex: 1 1 74px; padding-inline: 5px; }
-#gioca .result-actions #retry-phrase { flex: 1 0 100%; min-height: 44px; }
+#gioca .result-actions .button.primary { flex: 1 0 100%; }
 #gioca #retry-phrase img { width: 18px; height: 18px; }
 #gioca .result-actions #replay { padding-inline: 6px; gap: 5px; white-space: nowrap; }
 #gioca .result-actions #replay img { width: 20px; height: 20px; }
@@ -644,11 +644,6 @@ body[data-round="result"] #gioca .stage::after { display: none; }
   height: 1.15em;
   flex: none;
   background: url("assets/kit/pictograms/chevron-right.webp") center / contain no-repeat;
-}
-#gioca .result-actions:has(:is(#group-next-song, #editor-trial-result-back, #next-concert):not([hidden])) #replay {
-  background: #1d343a;
-  border-color: var(--play-binding);
-  color: var(--play-paper);
 }
 
 #ascolta {
@@ -809,6 +804,55 @@ body[data-round="result"] #gioca .stage::after { display: none; }
 #audio-settings .calibration .button { min-height: 44px; }
 #audio-settings #calibrate img { flex: 0 0 24px; width: 24px; height: 24px; object-fit: contain; }
 #audio-settings #calibration-reset { color: var(--play-mist); }
+
+.keyboard-legend { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .keyboard-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 4px 10px;
+    margin-block: 4px;
+  }
+}
+.keyboard-keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.keyboard-keys kbd {
+  min-width: 20px;
+  padding: 2px 3px;
+  border: 1px solid var(--play-binding);
+  border-radius: 4px;
+  color: var(--play-paper);
+  text-align: center;
+  font: 650 .71rem/1.2 system-ui, sans-serif;
+}
+.keyboard-keys kbd[data-key-kind="black"] { color: #dec7f5; background: #312645; }
+.keyboard-legend button { min-height: 30px; padding: 0 5px; font-size: .76rem; }
+#keyboard-settings .game-sheet-heading { grid-template-columns: 1fr auto; }
+#keyboard-settings .keyboard-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 4px 12px;
+  margin-block: 10px;
+}
+#keyboard-settings .keyboard-fields label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  min-height: 44px;
+  border-block-end: 1px solid var(--play-binding);
+}
+#keyboard-settings .keyboard-fields input {
+  width: 3rem;
+  min-height: 40px;
+  border: 1px solid var(--play-binding);
+  border-radius: 6px;
+  background: #0d1d24;
+  color: var(--play-paper);
+  text-align: center;
+}
+#keyboard-status { min-height: 1.5em; }
 #audio-settings .calibration:has(#calibration-tap:not([hidden])) #calibrate { display: none; }
 
 #practice-checkpoint #practice-summary { margin: 11px 0; }

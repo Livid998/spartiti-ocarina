@@ -53,10 +53,12 @@ const OcarinaHeroEnsembleHUD = (() => {
       const index = Math.max(0, firstAfter(sections, position + edge, ({ start }) => start) - 1);
       const current = sections[index]?.family ?? null;
       if (!visible || !current) {
-        element.hidden = true;
+        if (!element.hidden) element.hidden = true;
         lastState = undefined;
-        lastAnnouncement = "";
-        announcement.textContent = "";
+        if (lastAnnouncement) {
+          lastAnnouncement = "";
+          announcement.textContent = "";
+        }
         return current;
       }
 

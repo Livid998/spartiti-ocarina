@@ -9,7 +9,7 @@ window.BardboundLoading = (() => {
   const offlineMessage = document.getElementById("bardbound-offline-status");
   const offlineNumber = document.getElementById("bardbound-offline-number");
   const release = document.querySelector('meta[name="ocarina-build"]')?.dataset.version;
-  const worker = navigator.serviceWorker;
+  const worker = location.hostname === "bardbound.example" ? null : navigator.serviceWorker;
   const transitions = new WeakMap();
   const minimumOpening = 1000;
   let bootPending = Boolean(startup);
@@ -78,7 +78,7 @@ window.BardboundLoading = (() => {
   function requestOffline() {
     if (!worker || !release) return;
     const prepare = navigator.onLine !== false && !navigator.connection?.saveData;
-    worker.controller?.postMessage({ type: "BardboundOfflinePrepare", release, prepare });
+    startupDone.then(() => worker.controller?.postMessage({ type: "BardboundOfflinePrepare", release, prepare }));
   }
 
   function watchStartupModules() {

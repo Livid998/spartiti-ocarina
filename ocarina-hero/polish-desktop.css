@@ -1,0 +1,166 @@
+.desktop-only { display: none; }
+
+.library-workbench { min-width: 0; container-type: inline-size; }
+.library-screen .song-list { grid-template-columns: minmax(0, 1fr); }
+.library-screen .song-card {
+  --song-thumb: clamp(68px, 23cqw, 92px);
+  gap: clamp(8px, 3cqw, 14px);
+}
+.library-screen .song-card .song-description strong {
+  font-size: clamp(1.25rem, 5.3cqw, 1.65rem);
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+.library-screen .song-card .song-edition-icons img { width: 26px; height: 24px; }
+.library-screen .song-card .song-edition-icons .edition-marker { width: 19px; height: 19px; }
+.library-screen .genre-chips {
+  flex-wrap: wrap;
+  gap: 0 6px;
+}
+.library-screen .genre-chips button { min-height: 40px; white-space: normal; }
+
+@container (min-width: 690px) {
+  .library-screen .song-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 1000px) and (hover: hover) and (pointer: fine) {
+  body[data-screen] .app-shell {
+    --desktop-rail: clamp(127px, 12vw, 185px);
+    width: min(100%, 1500px);
+    grid-template-columns: var(--desktop-rail) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .app-shell > .app-bar { grid-area: 1 / 1 / 2 / -1; padding-inline: 23px; }
+  .app-shell > .app-main { grid-area: 2 / 2; }
+  body:not([data-round="live"]) .app-shell > .navigation {
+    grid-area: 2 / 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    justify-content: flex-start;
+    align-items: stretch;
+    padding: 18px 9px;
+    overflow: auto;
+    border-top: 0;
+    border-inline-end: 1px solid var(--polish-line);
+    background: linear-gradient(175deg, #1a3037aa, #0c202aee 85%), var(--polish-stitched-cloth) center / 260px;
+  }
+  .app-shell > .navigation::before { content: none; }
+  .app-shell > .navigation a {
+    flex: none;
+    display: grid;
+    grid-template-columns: 39px minmax(0, 1fr);
+    grid-template-rows: auto;
+    justify-items: start;
+    align-items: center;
+    gap: 7px;
+    min-height: 49px;
+    padding: 5px 7px;
+    border-radius: 6px;
+  }
+  .app-shell > .navigation .tab-glyph { width: 39px; height: 39px; }
+  .app-shell > .navigation .tab-label { font-size: .88rem; overflow-wrap: anywhere; }
+  .app-shell > .navigation a[aria-current="page"] {
+    border: 1px solid #bc9a625e;
+    border-radius: 6px;
+    background: linear-gradient(110deg, #56422a86, #2c302d50);
+  }
+  .app-shell > .navigation a[aria-current="page"]::after { content: none; }
+
+  .app-main > :is(#percorso, #profilo, #inventario, #brano, #catalogo, #editor, #bottega) {
+    width: min(100%, 1050px);
+    justify-self: center;
+    padding-inline: clamp(20px, 3vw, 44px);
+  }
+  #editor { width: min(100%, 1160px); }
+  #brani {
+    display: grid;
+    align-items: start;
+    grid-template-columns: minmax(0, 1.46fr) minmax(0, .86fr);
+    gap: clamp(18px, 3vw, 46px);
+    padding: 25px clamp(21px, 3vw, 44px);
+  }
+  #brani:has(#library-preview[hidden]) { grid-template-columns: minmax(0, 1fr); }
+  .library-preview {
+    position: sticky;
+    top: 0;
+    display: grid;
+    gap: 0;
+    width: min(100%, 378px);
+    margin-inline: auto;
+    overflow: hidden;
+    border: 1px solid #b799626e;
+    border-radius: 10px;
+    background: var(--woven-panel);
+    box-shadow: 0 7px 22px #09171db3;
+  }
+  .library-preview > img {
+    width: 100%;
+    height: auto;
+    max-height: 37dvh;
+    object-fit: cover;
+  }
+  .library-preview-copy { min-width: 0; display: grid; gap: 7px; padding: 14px 15px 16px; }
+  .library-preview h2 {
+    color: #ffedc5;
+    font: 710 clamp(1.42rem, 2.45vw, 2.15rem)/1.13 var(--display, Georgia, serif);
+    overflow-wrap: anywhere;
+  }
+  #library-preview-access { color: #efc783; }
+  #library-preview-editions .song-edition-icons { margin: 0; gap: 7px; }
+  #library-preview-editions img { width: 30px; height: 29px; object-fit: contain; }
+  .library-preview-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .library-preview-actions button { min-height: 44px; flex: 1 1 105px; padding-inline: 7px; }
+  .library-screen .song-card[aria-pressed="true"] { background: #d3a46926; box-shadow: inset 3px 0 #e8ba74; }
+  .library-screen .song-card { padding-inline: 8px; }
+
+  #ascolta {
+    grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 14px;
+    width: min(100%, 1120px);
+    justify-self: center;
+  }
+  #ascolta .listen-player { min-height: 0; }
+  #ascolta .listen-viz { min-height: 0; }
+  #suona { width: min(100%, 1000px); justify-self: center; }
+
+  #gioca:not([data-game-orientation]) {
+    grid-template-columns: minmax(0, 1fr) clamp(390px, 38vw, 512px) minmax(0, 1fr);
+    column-gap: clamp(10px, 2.6vw, 35px);
+    padding-inline: clamp(15px, 2.7vw, 38px);
+  }
+  #gioca > :is(.gamebar, .game-settings, .game-strip, .stage, .game-floor) { grid-column: 2; }
+  body[data-round="live"][data-screen="gioca"] .app-shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  body[data-round="live"][data-screen="gioca"] .app-main { grid-area: 1 / 1; }
+  #gioca:not([data-game-orientation]) > :is(.desktop-game-poster, .desktop-game-guide) {
+    display: block;
+    grid-row: 1 / -1;
+    align-self: center;
+    width: 100%;
+    max-width: 260px;
+    min-width: 0;
+  }
+  #gioca .desktop-game-poster { grid-column: 1; justify-self: end; }
+  #gioca .desktop-game-poster img {
+    width: 100%;
+    height: auto;
+    border: 1px solid #c09b6576;
+    border-radius: 10px;
+    box-shadow: 0 8px 26px #050e15a0;
+  }
+  #gioca .desktop-game-poster img:not([src]) { visibility: hidden; }
+  #gioca .desktop-game-guide {
+    grid-column: 3;
+    padding: clamp(9px, 1.5vw, 19px);
+    border-block: 1px solid #ba9b6576;
+    overflow-wrap: anywhere;
+  }
+  .desktop-game-guide h2 { font: 700 1.13rem/1.1 var(--display, Georgia, serif); color: #f3d9a1; }
+  .desktop-game-guide dl { margin: 11px 0 0; font-size: .86rem; }
+  .desktop-game-guide dt { font-weight: 700; margin-top: 10px; }
+  .desktop-game-guide dd { margin: 2px 0 0; color: var(--muted); line-height: 1.35; }
+}

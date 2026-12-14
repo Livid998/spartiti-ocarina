@@ -4275,6 +4275,7 @@ const OcarinaHeroConcertPerformances = (() => {
     const { number, editor, family, label, ticksPerBeat, meter, tempoChanges, endTick, polyphonic,
       notes, backingRows = [] } = scores[source.id];
     const reference = "https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=" + number;
+    let writtenNotes;
     return [{
       ...source,
       id: source.id + "-" + family + "-partitura",
@@ -4291,7 +4292,9 @@ const OcarinaHeroConcertPerformances = (() => {
       meter,
       parts: [{
         label,
-        notes: notes.map(([pitch, start, end]) => ({ pitch, start, end })),
+        get notes() {
+          return writtenNotes ??= notes.map(([pitch, start, end]) => ({ pitch, start, end }));
+        },
         polyphonic,
         sections: [{ fromTick: 0, family }],
         endTick,

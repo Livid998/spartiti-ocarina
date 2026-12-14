@@ -81,6 +81,8 @@ Le opere di Paolo Scaglia, i relativi spartiti e le registrazioni sono elencati 
 
 ## Repertorio di Bardbound
 
+**Rame sulle dune**, **Il filo nella neve**, **Corrente sotto il ghiaccio** e **La finestra della sala** sono composizioni originali per Bardbound. Hanno parti scritte per tamburo, violoncello e pianoforte, accompagnamenti e, dove previsto, edizioni per arpa e violoncello. Gli identificativi conservano la compatibilità con scalette, backup e collegamenti del catalogo.
+
 Le singole schede indicano autore, fonte e interventi sulla partitura. I crediti per le nuove riduzioni sono riportati anche nei [dati del repertorio](bardbound-music-data.js). Gli interventi includono la riduzione per il ritmo di gioco, la distribuzione delle voci fra gli strumenti e, dove indicato, un accompagnamento nuovo.
 
 | Brani | Fonte e termini |

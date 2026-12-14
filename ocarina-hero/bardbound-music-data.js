@@ -1,5 +1,95 @@
 "use strict";
 
+// Composizioni originali per il gioco. Gli ID delle caselle del catalogo sono
+// stabili per i collegamenti, le qualifiche e le scalette già salvate.
+const BardboundNewCompositions = (() => {
+  const ppq = 480;
+
+  function compose({ id, title, family, palette, meter, bpm, feel, bars, drums }) {
+    let start = 0;
+    const melody = bars.flatMap(([, notes]) => notes.split(" ").map((note) => {
+      const [pitch, eighths] = note.split(":").map(Number);
+      const from = start;
+      start += eighths * ppq / 2;
+      return [pitch, from, start - 18];
+    }).filter(([pitch]) => pitch !== 0));
+    return { id, title, family, palette, meter, feel, ppq, end: start, melody,
+      author: "Bardbound", attribution: "Composizione originale per Bardbound",
+      category: "originali", tempo: [[0, Math.round(60000000 / bpm)]],
+      harmony: bars.map(([chord]) => chord).join(" "), drums };
+  }
+
+  const dunes = [
+    ["Dm", "62:2 65:1 67:2 69:1 65:2"], ["Bb", "65:3 70:1 69:2 65:2"],
+    ["Gm", "67:2 70:2 72:1 70:1 67:2"], ["A7", "64:2 67:1 69:2 73:1 69:2"],
+    ["Dm", "74:2 72:1 69:2 67:1 65:2"], ["F", "65:2 69:2 72:2 74:2"],
+    ["Bb", "77:2 74:1 72:1 70:2 65:2"], ["A7", "69:1 67:2 64:1 73:2 69:2"],
+  ];
+  const dunesBridge = [
+    ["Gm", "67:3 74:1 72:2 70:2"], ["Dm", "69:3 77:1 76:2 74:2"],
+    ["Bb", "70:2 65:1 67:1 70:2 74:2"], ["F", "72:3 69:1 65:2 69:2"],
+    ["Gm", "67:2 69:1 70:1 74:2 77:2"], ["Bb", "77:3 74:1 70:1 69:1 67:2"],
+    ["A7", "69:2 67:2 64:2 73:2"], ["Dm", "74:6 0:2"],
+  ];
+  const thread = [
+    ["Gm", "55:2 62:3 65:1"], ["Bb", "65:2 70:2 69:1 65:1"],
+    ["F", "64:1 65:2 69:2 72:1"], ["Dm", "69:3 65:1 62:2"],
+    ["Gm", "67:2 70:3 69:1"], ["Bb", "70:2 74:1 72:1 70:2"],
+    ["A7", "69:2 67:1 64:1 61:2"], ["Dm", "62:5 0:1"],
+  ];
+  const threadBridge = [
+    ["F", "69:2 65:1 69:1 72:2"], ["C", "67:3 64:1 60:2"],
+    ["Bb", "62:1 65:2 70:2 72:1"], ["F", "69:4 65:2"],
+    ["Gm", "70:2 74:1 72:1 70:2"], ["Dm", "69:2 65:2 62:1 65:1"],
+    ["A7", "64:2 67:1 69:1 61:2"], ["Dm", "62:6"],
+  ];
+  const ice = [
+    ["Em", "64:1 67:1 71:1 67:2 64:1"], ["C", "60:1 64:1 67:1 72:2 71:1"],
+    ["G", "67:1 69:1 71:1 74:1 71:1 67:1"], ["D", "69:2 66:1 62:1 64:1 66:1"],
+    ["Em", "67:1 71:1 76:1 74:1 71:1 67:1"], ["Am", "69:1 72:1 76:1 77:1 76:1 72:1"],
+    ["B7", "71:1 69:1 66:1 63:1 66:1 69:1"], ["Em", "67:2 64:3 0:1"],
+  ];
+  const iceBridge = [
+    ["G", "74:2 79:1 76:1 74:1 71:1"], ["D", "69:1 74:1 78:1 81:1 78:1 74:1"],
+    ["C", "76:2 79:1 76:1 72:2"], ["Am", "69:1 72:1 76:1 74:1 72:1 69:1"],
+    ["C", "72:1 76:1 79:1 83:1 79:1 76:1"], ["G", "74:3 71:1 67:1 71:1"],
+    ["B7", "78:1 76:1 75:1 71:1 69:1 66:1"], ["Em", "67:2 64:4"],
+  ];
+  const window = [
+    ["Dm", "65:2 69:1 72:2 74:1 69:2"], ["Bb", "70:3 74:1 77:2 74:2"],
+    ["F", "72:2 69:2 65:2 67:1 69:1"], ["C", "67:3 64:1 67:2 72:2"],
+    ["Gm", "74:2 70:1 67:1 74:2 77:2"], ["Bb", "77:3 74:1 70:2 65:2"],
+    ["A7", "67:2 69:1 73:2 76:1 73:2"], ["Dm", "74:4 69:2 65:2"],
+  ];
+  const windowBridge = [
+    ["F", "72:3 77:1 81:2 77:2"], ["C", "79:2 76:2 72:2 67:2"],
+    ["Dm", "69:1 74:2 77:1 81:2 77:2"], ["Am", "76:3 72:1 69:2 67:2"],
+    ["Bb", "65:2 70:1 74:2 77:1 74:2"], ["F", "72:2 69:1 65:2 69:1 72:2"],
+    ["Gm", "74:3 77:1 79:2 74:2"], ["A7", "73:2 76:2 81:3 0:1"],
+  ];
+
+  return [
+    compose({ id: "stage-1-level-24", title: "Rame sulle dune", family: "tamburo", palette: "ambra",
+      meter: [4, 4], bpm: 112, feel: "cavalcata", bars: [...dunes, ...dunesBridge, ...dunes, ...dunesBridge,
+        ["Bb", "74:2 70:2 65:1 67:1 70:2"], ["A7", "69:2 73:2 76:2 73:2"], ["Dm", "74:7 0:1"]],
+      drums: [
+        [[0, 0], [1.5, 1], [3, 3], [4, 4], [6.5, 2]],
+        [[0, 3], [2, 1], [3.5, 5], [5, 0], [7, 4]],
+        [[0, 0], [1, 2], [2.5, 4], [4, 3], [5.5, 1], [7, 5]],
+        [[0, 3], [2.5, 1], [4, 0], [5, 2], [6, 4], [7.5, 5]],
+      ] }),
+    compose({ id: "hiraeth", title: "Il filo nella neve", family: "violoncello", palette: "blu",
+      meter: [3, 4], bpm: 89, feel: "valzer", bars: [...thread, ...threadBridge, ...thread, ...threadBridge,
+        ["Gm", "67:3 65:1 62:2"], ["Bb", "65:3 62:1 58:2"], ["Gm", "55:6"]] }),
+    compose({ id: "the-great-sea", title: "Corrente sotto il ghiaccio", family: "violoncello", palette: "blu",
+      meter: [6, 8], bpm: 110, feel: "onda", bars: [...ice, ...iceBridge, ...iceBridge, ...ice, ...iceBridge,
+        ["C", "72:2 67:1 64:1 67:2"], ["B7", "69:1 66:1 63:1 59:3"], ["Em", "64:6"]] }),
+    compose({ id: "the-long-dark", title: "La finestra della sala", family: "pianoforte", palette: "ambra",
+      meter: [4, 4], bpm: 103, feel: "fioritura", bars: [...window, ...windowBridge, ...window, ...windowBridge,
+        ["Bb", "77:2 74:1 70:1 74:2 77:2"], ["A7", "76:2 73:2 69:2 73:2"], ["Dm", "74:8"]] }),
+  ];
+})();
+
 const BardboundMusicData = {
   catalog: [
     {"id":"martino","title":"Fra Martino","zone":"Bosco","unlock":"Da subito","category":"tradizionali","family":"ocarina","grade":"tranquillo","editions":[{"families":["clavicembalo"],"implemented":false}],"published":true},
@@ -24,7 +114,7 @@ const BardboundMusicData = {
     {"id":"when-the-saints-go-marching-in","title":"When the Saints Go Marching In","zone":"Deserto","unlock":"All’arrivo","category":"ragtime","family":"ocarina","grade":"medio","editions":[{"families":["tamburo"],"implemented":false},{"families":["fisarmonica"],"implemented":false}],"published":false},
     {"id":"la-cavalcata-delleroe-oltre-lorizzonte","title":"La cavalcata dell’eroe – Oltre l’orizzonte","zone":"Deserto","unlock":"All’arrivo","category":"originali","family":"tamburo","grade":"medio","editions":[{"families":["ocarina"],"implemented":false},{"families":["tamburo","ocarina"],"implemented":false}],"published":false},
     {"id":"la-danza-tarantella-napoletana","title":"La danza (Tarantella napoletana)","zone":"Deserto","unlock":"Prima stella in zona","category":"classica","family":"tamburo","grade":"medio","editions":[{"families":["fisarmonica"],"implemented":false}],"published":false},
-    {"id":"stage-1-level-24","title":"Stage 1 Level 24","zone":"Deserto","unlock":"Prima stella in zona","category":"contemporanea","family":"tamburo","grade":"impegnativo","editions":[],"published":false},
+    {"id":"stage-1-level-24","title":"Rame sulle dune","zone":"Deserto","unlock":"Prima stella in zona","category":"originali","family":"tamburo","grade":"impegnativo","editions":[],"published":true},
     {"id":"sangue-dei-gerudo","title":"Danza di fuoco","zone":"Deserto","unlock":"Prima stella in zona","category":"originali","family":"ocarina","grade":"impegnativo","editions":[{"families":["ocarina","tamburo"],"implemented":true}],"published":true},
     {"id":"valzer-di-vetro","title":"Valzer di vetro","zone":"Borgo della Festa","unlock":"Da subito","category":"contemporanea","family":"ocarina","grade":"medio","editions":[{"families":["fisarmonica"],"implemented":false},{"families":["ocarina","fisarmonica"],"implemented":true}],"published":true},
     {"id":"torna-a-surriento","title":"Torna a Surriento","zone":"Borgo della Festa","unlock":"All’arrivo","category":"tradizionali","family":"fisarmonica","grade":"tranquillo","editions":[{"families":["ocarina"],"implemented":false}],"published":false},
@@ -45,9 +135,9 @@ const BardboundMusicData = {
     {"id":"sentiero-delle-stelle","title":"Il sentiero delle stelle","zone":"Passo delle Nevi","unlock":"Da subito","category":"originali","family":"ocarina","grade":"medio","editions":[{"families":["violoncello"],"implemented":false},{"families":["arpa"],"implemented":false}],"published":true},
     {"id":"the-skye-boat-song","title":"The Skye Boat Song","zone":"Passo delle Nevi","unlock":"All’arrivo","category":"tradizionali","family":"violoncello","grade":"tranquillo","editions":[{"families":["ocarina"],"implemented":false}],"published":false},
     {"id":"londonderry-air","title":"Londonderry Air","zone":"Passo delle Nevi","unlock":"All’arrivo","category":"tradizionali","family":"ocarina","grade":"tranquillo","editions":[{"families":["violoncello"],"implemented":false}],"published":true},
-    {"id":"hiraeth","title":"Hiraeth","zone":"Passo delle Nevi","unlock":"All’arrivo","category":"contemporanea","family":"violoncello","grade":"medio","editions":[{"families":["violoncello","arpa"],"implemented":false}],"published":false},
+    {"id":"hiraeth","title":"Il filo nella neve","zone":"Passo delle Nevi","unlock":"All’arrivo","category":"originali","family":"violoncello","grade":"medio","editions":[{"families":["violoncello","arpa"],"implemented":false}],"published":true},
     {"id":"il-cigno","title":"Il cigno","zone":"Passo delle Nevi","unlock":"Prima stella in zona","category":"classica","family":"violoncello","grade":"medio","editions":[{"families":["arpa"],"implemented":false}],"published":false},
-    {"id":"the-great-sea","title":"The Great Sea","zone":"Passo delle Nevi","unlock":"Prima stella in zona","category":"contemporanea","family":"violoncello","grade":"impegnativo","editions":[{"families":["violoncello","arpa"],"implemented":false}],"published":false},
+    {"id":"the-great-sea","title":"Corrente sotto il ghiaccio","zone":"Passo delle Nevi","unlock":"Prima stella in zona","category":"originali","family":"violoncello","grade":"impegnativo","editions":[{"families":["violoncello","arpa"],"implemented":false}],"published":true},
     {"id":"preludio-della-suite-i-bwv-1007","title":"Preludio della Suite I, BWV 1007","zone":"Passo delle Nevi","unlock":"Prima stella in zona","category":"classica","family":"violoncello","grade":"impegnativo","editions":[{"families":["clavicembalo"],"implemented":false}],"published":false},
     {"id":"air-bach","title":"Aria sulla quarta corda","zone":"Passo delle Nevi","unlock":"Da subito","category":"classica","family":"violoncello","grade":"medio","editions":[{"families":["violoncello","ocarina"],"implemented":true},{"families":["ocarina"],"implemented":true}],"published":true},
     {"id":"first-light","title":"Prima luce","zone":"Sale del Castello","unlock":"Da subito","category":"contemporanea","family":"pianoforte","grade":"tranquillo","editions":[{"families":["ocarina"],"implemented":true},{"families":["arpa"],"implemented":false}],"published":true},
@@ -55,7 +145,7 @@ const BardboundMusicData = {
     {"id":"al-chiaro-di-luna-i-movimento","title":"Al chiaro di luna (I movimento)","zone":"Sale del Castello","unlock":"All’arrivo","category":"classica","family":"pianoforte","grade":"medio","editions":[{"families":["arpa"],"implemented":false}],"published":false},
     {"id":"sonatina-op-36-n-1","title":"Sonatina op. 36 n. 1","zone":"Sale del Castello","unlock":"All’arrivo","category":"classica","family":"pianoforte","grade":"medio","editions":[{"families":["clavicembalo"],"implemented":false}],"published":false},
     {"id":"il-valzer-della-principessa","title":"Il valzer della principessa","zone":"Sale del Castello","unlock":"Prima stella in zona","category":"originali","family":"pianoforte","grade":"medio","editions":[{"families":["arpa"],"implemented":false}],"published":false},
-    {"id":"the-long-dark","title":"The Long Dark","zone":"Sale del Castello","unlock":"Prima stella in zona","category":"contemporanea","family":"pianoforte","grade":"medio","editions":[{"families":["violoncello"],"implemented":false}],"published":false},
+    {"id":"the-long-dark","title":"La finestra della sala","zone":"Sale del Castello","unlock":"Prima stella in zona","category":"originali","family":"pianoforte","grade":"medio","editions":[{"families":["violoncello"],"implemented":false}],"published":true},
     {"id":"the-entertainer","title":"The Entertainer","zone":"Sale del Castello","unlock":"All’arrivo","category":"ragtime","family":"ocarina","grade":"impegnativo","editions":[{"families":["pianoforte"],"implemented":false},{"families":["fisarmonica"],"implemented":false}],"published":true},
     {"id":"la-ballata-delle-sette-terre","title":"La ballata delle sette terre","zone":"Sale del Castello","unlock":"Prima stella in zona","category":"originali","family":"pianoforte","grade":"medio","editions":[{"families":["pianoforte","violoncello","arpa"],"implemented":false}],"published":false},
     {"id":"au-clair","title":"Au clair de la lune","zone":"Livelli","unlock":"Livello 2","category":"tradizionali","family":"ocarina","grade":"tranquillo","editions":[{"families":["arpa"],"implemented":false}],"published":true},
@@ -109,6 +199,7 @@ const BardboundMusicData = {
     "rondo-all-hyruliana": [[0,"ocarina"],[16,"violoncello"],[32,"arpa"],[48,"ocarina"]],
   },
   transcriptions: [
+    ...BardboundNewCompositions,
     {
       id: "tico-tico-no-fuba",
       title: "Tico-Tico no Fubá",

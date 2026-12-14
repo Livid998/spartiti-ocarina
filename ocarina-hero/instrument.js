@@ -1283,6 +1283,7 @@ const OcarinaHeroInstrument = (() => {
 
   return {
     prepare, prepareSamples, isSampleTimbre, backingSampleTimbre, setSampleMix, prepareNotes, setMix, balancedMix, note, playBacking, playGoldAccent, click, stop,
+    get ready() { return context?.state === "running"; },
     get time() { return context?.currentTime ?? 0; },
   };
 })();

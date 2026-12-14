@@ -163,19 +163,29 @@ const BardboundJourney = (() => {
       });
     }
 
+    function sceneChapter(id) {
+      if (id === opening) return "bosco";
+      if (id === epilogue) return "castello";
+      return id?.split(".")[0];
+    }
+
+    function pendingScene(story, chapterId) {
+      return book()?.all.find(({ id }) => id !== shopScene && story.scenes[id]?.status === "pending" &&
+        !id.endsWith(".preconcerto") && (!chapterId || sceneChapter(id) === chapterId))?.id;
+    }
+
     function readyScene(state) {
-      if (!hasStory()) return null;
+      if (!hasStory() || !state?.unlocked) return null;
       const story = readStory();
       if (!story.entry) return null;
-      if (story.entry !== "continue" && !seen(story, opening)) return opening;
-      if (story.entry === "beginning" && !seen(story, "bosco.arrivo")) return "bosco.arrivo";
-      const waiting = book().all.find(({ id }) => id !== shopScene && story.scenes[id]?.status === "pending" && !id.endsWith(".preconcerto"));
-      if (waiting) return waiting.id;
-      const savedConcert = chapters.find(({ id }) => seen(story, id + ".preconcerto") && !seen(story, id + ".dopoconcerto") && view(id).best);
-      if (savedConcert) return savedConcert.id + ".dopoconcerto";
-      if (seen(story, "castello.dopoconcerto") && !seen(story, epilogue)) return epilogue;
-      if (!state?.unlocked || state.active || state.best || state.qualified.length) return null;
       const { id } = state.chapter;
+      if (id === "bosco" && story.entry !== "continue" && !seen(story, opening)) return opening;
+      if (id === "bosco" && story.entry === "beginning" && !seen(story, "bosco.arrivo")) return "bosco.arrivo";
+      const waiting = pendingScene(story, id);
+      if (waiting) return waiting;
+      if (seen(story, id + ".preconcerto") && !seen(story, id + ".dopoconcerto") && state.best) return id + ".dopoconcerto";
+      if (id === "castello" && seen(story, "castello.dopoconcerto") && !seen(story, epilogue)) return epilogue;
+      if (state.active || state.best || state.qualified.length) return null;
       if (chapters.findIndex((chapter) => chapter.id === id) < legacyArrival()) return null;
       if (!seen(story, id + ".arrivo")) return id + ".arrivo";
       return id === "bosco" && !seen(story, lessonScene) ? lessonScene : null;
@@ -193,7 +203,14 @@ const BardboundJourney = (() => {
         return storyAllowed();
       } finally {
         reading = false;
-        if (storyAllowed()) render();
+        if (storyAllowed()) {
+          const previousFocus = document.activeElement;
+          render();
+          if (previousFocus === document.body || !previousFocus?.isConnected) {
+            (host.querySelector("[data-story-resume] button")
+              ?? host.querySelector(".bardbound-zone-copy h2"))?.focus({ preventScroll: true });
+          }
+        }
       }
     }
 
@@ -550,9 +567,12 @@ const BardboundJourney = (() => {
       }
       map.hidden = false;
       const states = chapters.map(({ id }) => view(id));
+      const waitingFor = sceneChapter(pendingScene(readStory()));
       const restored = states.find(({ unlocked, best }, index) => index >= legacyArrival() && unlocked && !best);
       const selected = states.find(({ chapter }) => chapter.id === activeChapter)
-        ?? states.find(({ active }) => active) ?? restored ?? states.at(-1);
+        ?? states.find(({ active }) => active)
+        ?? states.find(({ chapter, unlocked }) => unlocked && chapter.id === waitingFor)
+        ?? restored ?? states.at(-1);
       renderedChapter = selected;
       const { chapter, unlocked, qualified, solos, best, active } = selected;
       const position = states.indexOf(selected);
@@ -567,6 +587,7 @@ const BardboundJourney = (() => {
         for (const [label, entry] of [["Leggi dall’inizio", "beginning"], ["Continua il viaggio", "continue"]]) {
           choice.append(button(label, () => {
             changeStory((story) => { story.entry = entry; });
+            if (entry === "beginning") activeChapter = "bosco";
             render();
             enter();
           }, { primary: entry === "continue" }));
@@ -577,8 +598,12 @@ const BardboundJourney = (() => {
       const currentScene = readyScene(selected);
       if (currentScene) {
         const scene = book().get(currentScene);
-        if (scene) content.push(chapterAction(scene.title, readStory().scenes[currentScene] ? "Riprendi la scena" : "Leggi la scena",
-          () => { void showJourneyScenes(); }));
+        if (scene) {
+          const action = chapterAction(scene.title, readStory().scenes[currentScene] ? "Riprendi la scena" : "Leggi la scena",
+            () => { void showJourneyScenes(); });
+          action.dataset.storyResume = "";
+          content.push(action);
+        }
       }
       const lesson = unlocked && trial(chapter.family);
       let featuredSolo;

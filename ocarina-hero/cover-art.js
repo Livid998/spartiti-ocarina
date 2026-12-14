@@ -12,12 +12,17 @@ const OcarinaHeroCoverArt = (() => {
     "tamburi-del-mercato", "the-easy-winners", "the-irish-washerwoman", "the-ragtime-dance", "the-skye-boat-song", "tico-tico-no-fuba",
     "torna-a-surriento", "when-the-saints-go-marching-in",
   ]);
+  const chapterEmblems = new Map([
+    ["stage-1-level-24", "deserto"], ["hiraeth", "passo"],
+    ["the-great-sea", "notturno"], ["the-long-dark", "castello"],
+  ]);
   const path = id => "assets/polish/covers/" + id + ".webp";
   const personal = (id = "") => "assets/polish/personali/" +
     ((id.startsWith("midi-") || id.startsWith("import-")) ? "midi" : id.startsWith("qr-") ? "qr" : "personale") + ".webp";
 
   return {
-    find: id => illustrated.has(id) ? path(id) : null,
+    find: id => illustrated.has(id) ? path(id)
+      : chapterEmblems.has(id) ? "assets/kit/locations/" + chapterEmblems.get(id) + ".webp" : null,
     personal,
     paths: [...[...illustrated].map(path), ...["personale", "midi", "qr"].map(key => "assets/polish/personali/" + key + ".webp")],
   };

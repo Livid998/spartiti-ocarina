@@ -101,19 +101,27 @@ const OcarinaHeroClassicalPerformances = ((midi, repertoire, music, accompanimen
     return [...unique.values()].sort((a, b) => a.start - b.start || a.pitch - b.pitch);
   }
 
-  function midiMovement(source, index, info, plan) {
+  function midiMovement(source, index, info, plan, written = {}) {
     const [family, title, , kind, selected, band = []] = plan;
     const original = source.parts[index] ?? source.parts[0];
     const target = selected ?? info.staves.map((_, staff) => staff);
     const adaptation = kind === "arrangiamento";
-    const notes = deduplicate(target.flatMap((staff) => notesFrom(info.staves[staff], adaptation ? family : undefined)));
     const roles = (staff) => band[staff] ?? "pianoforte";
-    const backingRows = info.staves.flatMap((staff, j) => target.includes(j) ? [] :
-      staff.map(([pitch, start, end, velocity]) => [start, end - start, roles(j), velocity / 127, pitch]));
+    let notes;
+    let backingRows;
     const label = source.movements && original.label ? original.label + " · " + title : title;
     const endTick = info.staves.reduce((last, staff) => staff.reduce((max, [, , end]) => Math.max(max, end), last), 0);
     return {
-      ...credits(source, index), label, notes, backingRows, endTick, editionKind: kind, sections: [{ fromTick: 0, family }],
+      ...credits(source, index), label,
+      get notes() {
+        return notes ??= written.notes?.() ?? deduplicate(target.flatMap((staff) =>
+          notesFrom(info.staves[staff], adaptation ? family : undefined)));
+      },
+      get backingRows() {
+        return backingRows ??= written.backingRows?.() ?? info.staves.flatMap((staff, j) => target.includes(j) ? [] :
+          staff.map(([pitch, start, end, velocity]) => [start, end - start, roles(j), velocity / 127, pitch]));
+      },
+      endTick, editionKind: kind, sections: [{ fromTick: 0, family }],
       ticksPerBeat: info.ppq, tempoChanges: info.tempo.map(([tick, microseconds]) => ({ tick, microseconds })),
       meter: info.meter ?? original.meter ?? source.meter, polyphonic: true,
     };
@@ -130,15 +138,16 @@ const OcarinaHeroClassicalPerformances = ((midi, repertoire, music, accompanimen
 
   function canonEnsemble(source, info) {
     const handoff = info.staves[1][0][1];
-    const track = midiMovement(source, 0, info, ["violoncello", "Basso continuo e ingresso della lira", false,
-      "arrangiamento", [3], ["violino", "violino", "violino"]]);
     const isPlayed = (staff, tick) => tick < handoff ? staff === 3 : staff === 1;
     const roles = ["violino", "violino", "violino", "violoncello"];
-    track.notes = deduplicate(info.staves.flatMap((staff, j) => notesFrom(
-      staff.filter(([, start]) => isPlayed(j, start)), j === 1 ? "arpa" : undefined)));
-    track.backingRows = info.staves.flatMap((staff, j) => staff
-      .filter(([, start]) => !isPlayed(j, start))
-      .map(([pitch, start, end, velocity]) => [start, end - start, roles[j], velocity / 127, pitch]));
+    const track = midiMovement(source, 0, info, ["violoncello", "Basso continuo e ingresso della lira", false,
+      "arrangiamento", [3], ["violino", "violino", "violino"]], {
+      notes: () => deduplicate(info.staves.flatMap((staff, j) => notesFrom(
+        staff.filter(([, start]) => isPlayed(j, start)), j === 1 ? "arpa" : undefined))),
+      backingRows: () => info.staves.flatMap((staff, j) => staff
+        .filter(([, start]) => !isPlayed(j, start))
+        .map(([pitch, start, end, velocity]) => [start, end - start, roles[j], velocity / 127, pitch])),
+    });
     track.sections.push({ fromTick: handoff, family: "arpa" });
     track.preview = { fromTick: Math.max(0, handoff - 4 * info.ppq), untilTick: handoff + 8 * info.ppq };
     return {

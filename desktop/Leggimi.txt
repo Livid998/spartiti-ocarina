@@ -1,0 +1,13 @@
+Bardbound · Edizione Windows x64
+
+Estrai tutto lo ZIP e apri Bardbound.exe. Il gioco usa Microsoft Edge WebView2 Runtime,
+disponibile normalmente su Windows 10 e 11. Dopo l’installazione del runtime
+puoi suonare anche senza Internet fin dal primo avvio. Il pacchetto contiene
+gli spartiti, i campioni originali, le registrazioni e le scene del gioco.
+
+Il Diario viene conservato nel profilo Windows, anche se sposti la cartella
+o estrai una nuova versione del gioco. Per passare da iPhone a PC apri
+Profilo → Salvataggi, esporta una copia del Diario e importala sul PC.
+
+Crediti dei brani e delle illustrazioni nella cartella web/ocarina-hero.
+Le licenze dei campioni si trovano in web/ocarina-hero/audio/samples.

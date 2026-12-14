@@ -311,25 +311,73 @@ body:is([data-screen="percorso"], [data-screen="suona"]) .inventory-bag { displa
   color: #ffe6bc;
   font: 650 .85rem/1.1 var(--ui-font);
 }
-.inventory-items, .inventory-objects { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
-.inventory-items li, .inventory-objects li {
+.inventory-selection {
   display: grid;
-  grid-template-columns: 48px minmax(0, 1fr) auto;
+  grid-template-columns: minmax(91px, .9fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: clamp(8px, 3vw, 22px);
+  margin: 0 0 12px;
+  padding: clamp(8px, 2.5vw, 18px);
+  border: 1px solid #a8865490;
+  border-radius: 12px;
+  background: radial-gradient(ellipse at 24% 54%, #80644c75, transparent 56%), #202d30;
+}
+.inventory-selection > img {
+  width: 100%;
+  height: clamp(108px, 35vw, 190px);
+  object-fit: contain;
+  filter: drop-shadow(0 5px 5px #0e1618be);
+}
+.inventory-selection-copy { min-width: 0; display: grid; justify-items: start; gap: 6px; }
+.inventory-selection-copy h3 { margin: 0; font: 700 clamp(1.17rem, 3.8vw, 1.75rem)/1.15 var(--display); }
+.inventory-selection-copy p { margin: 0; font-size: .85rem; color: #e6d5bd; }
+.inventory-selection-copy .button { min-height: 44px; padding-inline: 8px; white-space: normal; }
+.inventory-items, .inventory-objects { display: grid; gap: 6px; }
+.inventory-items { grid-template-columns: repeat(auto-fill, minmax(min(88px, 100%), 1fr)); }
+.inventory-items li { display: block; min-width: 0; padding: 0; border: 0; background: none; }
+.inventory-choice {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 2px;
+  width: 100%;
+  min-height: 100%;
+  padding: 6px 3px;
+  border: 1px solid #ac925850;
+  border-radius: 8px;
+  background: #182b32;
+  color: #f9e3bf;
+  text-align: center;
+  cursor: pointer;
+}
+.inventory-choice img { width: min(100%, 70px); height: 64px; object-fit: contain; }
+.inventory-choice strong { line-height: 1.12; }
+.inventory-choice small { color: #c9c0aa; font-size: .72rem; }
+.inventory-choice[aria-pressed="true"] { border-color: #dbb477; background: #493627; }
+.inventory-equipped { padding: 2px 6px; border-left: 1px solid #b5c98966; color: #e3efbb; font-size: .78rem; }
+.inventory-objects { grid-template-columns: minmax(0, 1fr); }
+.inventory-objects li {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
   gap: 8px;
   min-height: 60px;
   padding: 5px 7px;
   border-color: #a886544f;
   border-radius: 8px;
-  background: #182b32;
+  background: #302a24;
 }
-.inventory-items li[data-equipped] { border-color: #b5c989; background: #2a4036; }
-.inventory-items li > img { width: 48px; height: 45px; }
-.inventory-equip { min-height: 44px; padding-inline: 6px; font-size: .79rem; }
-.inventory-equipped { padding: 4px 6px; border-left: 1px solid #b5c98966; color: #e3efbb; font-size: .78rem; }
-.inventory-objects li { grid-template-columns: 64px minmax(0, 1fr); background: #302a24; }
 .inventory-objects li > img { width: 64px; height: 56px; }
-.inventory-items li.world-empty, .inventory-objects li.world-empty { display: block; min-height: auto; padding: 12px; }
-.inventory-items li:focus-visible { outline: 2px solid #f7d596; outline-offset: -2px; }
+.inventory-items li.world-empty, .inventory-objects li.world-empty { display: block; grid-column: 1 / -1; min-height: auto; padding: 12px; }
+.inventory-choice:focus-visible { outline: 2px solid #f7d596; outline-offset: -2px; }
+
+.bottega-compare { padding-block: 4px; }
+.bottega-compare summary { width: fit-content; min-height: 44px; padding-block: 11px; color: #ffdf9f; cursor: pointer; }
+.bottega-compare p { margin: 0 0 8px; color: #e6d5bd; font-size: .86rem; }
+.bottega-compare-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.bottega-compare .button { min-height: 44px; padding-inline: 8px; white-space: normal; }
+.bottega-compare-options .button[aria-pressed="true"] { border-color: #dbb477; background: #493627; }
+.bottega-compare-options .button span:first-child { color: #ffda92; font-weight: 800; }
+#shop-compare-pin { margin-top: 6px; }
 
 #bottega { --bottega-bench: url("assets/story/backgrounds/bottega.webp"); }
 
